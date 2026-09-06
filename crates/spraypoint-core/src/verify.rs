@@ -1,5 +1,5 @@
 use crate::*;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Validates all choices, independently of waypoint calculation and flow hashing.
 pub fn validate_forwarding(
@@ -9,7 +9,7 @@ pub fn validate_forwarding(
 ) -> Result<(), String> {
     topology.validate(hosts).map_err(|e| e.to_string())?;
     let g = topology.graph();
-    let mut bfs = crate::index::Bfs::new(&g);
+    let graph = crate::index::DenseGraph::new(&g);
     if state.routers.keys().ne(g.adj.keys()) {
         return Err("installed router set differs from active topology".into());
     }
@@ -56,19 +56,27 @@ pub fn validate_forwarding(
             }
         }
     }
+    let mut reverse = vec![Vec::new(); graph.ids.len()];
+    let mut remaining = vec![0; graph.ids.len()];
+    let mut queue = Vec::with_capacity(graph.ids.len());
     for host in hosts {
-        let reachable = if g.host_up(host) {
-            bfs.distances([host.router])
+        let component = if g.host_up(host) {
+            Some(graph.components[graph.indices[&host.router]])
         } else {
-            BTreeMap::new()
+            None
         };
-        let mut reverse: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
-        let mut remaining = BTreeMap::new();
-        let mut queue = VecDeque::new();
-        for (&u, fib) in &state.routers {
+        for parents in &mut reverse {
+            parents.clear();
+        }
+        remaining.fill(0);
+        queue.clear();
+        let mut reachable = 0;
+        for (index, (&u, fib)) in state.routers.iter().enumerate() {
+            let is_reachable = component == Some(graph.components[index]);
+            reachable += usize::from(is_reachable);
             for context in [Context::Spray, Context::Pointing] {
                 let action = &fib.table(context)[&host.id].action;
-                if !reachable.contains_key(&u) {
+                if !is_reachable {
                     if *action != Action::Unreachable {
                         return Err(format!(
                             "router {u}: physically unreachable destination has a route"
@@ -82,16 +90,15 @@ pub fn validate_forwarding(
                         interface,
                     } if *id == host.id && u == host.router && *interface == host.interface => {
                         if context == Context::Pointing {
-                            queue.push_back(u);
-                            remaining.insert(u, 0);
+                            queue.push(index);
                         }
                     }
                     Action::Group { id } if u != host.router => {
                         let hops = fib.groups.get(id).ok_or("missing nexthop group")?;
                         if context == Context::Pointing {
-                            remaining.insert(u, hops.len());
+                            remaining[index] = hops.len();
                             for hop in hops {
-                                reverse.entry(hop.neighbor).or_default().push(u);
+                                reverse[graph.indices[&hop.neighbor]].push(index);
                             }
                         }
                     }
@@ -105,17 +112,18 @@ pub fn validate_forwarding(
             }
         }
         let mut resolved = 0;
-        while let Some(u) = queue.pop_front() {
+        while resolved < queue.len() {
+            let u = queue[resolved];
             resolved += 1;
-            for p in reverse.get(&u).into_iter().flatten() {
-                let n = remaining.get_mut(p).unwrap();
+            for &p in &reverse[u] {
+                let n = &mut remaining[p];
                 *n -= 1;
                 if *n == 0 {
-                    queue.push_back(*p);
+                    queue.push(p);
                 }
             }
         }
-        if resolved != reachable.len() {
+        if resolved != reachable {
             return Err(format!(
                 "pointing cycle or nonterminating branch for host {}",
                 host.id

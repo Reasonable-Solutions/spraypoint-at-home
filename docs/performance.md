@@ -77,3 +77,59 @@ Reproduce with:
 nix develop -c cargo bench -p spraypoint-sim --bench scale --bench phases
 nix flake check
 ```
+
+## Second pass: dense construction and persistent observation caches
+
+JJ change `uumxmllv`, based on `rkyomyyy` revision `b74040be`, keeps distances,
+waypoint membership, and verifier reverse edges in dense arrays. Connected
+components are computed once per graph, selection partitions the best candidates,
+and each destination's parent groups are moved into the portable FIB immediately.
+This removes the all-destination parent-map intermediate without changing the FIB
+schema or the independent verification rules.
+
+The simulator retains its graph, host map, connected components, link-load index,
+and prefix-to-route-key indices across observations. Prefix caches are invalidated
+by membership/prefix changes or router removal; actions and groups are read from
+the current FIB. Events with unchanged physical state, installed state, and active
+traffic reuse the observation but still produce a complete snapshot.
+
+The same exploratory release harness, same machine and large accepted fixture:
+
+| Measurement | First pass | Second pass |
+| --- | ---: | ---: |
+| Calculate and verify (`scale`) | 4.10 s | 1.04 s |
+| Two-event run, 31,984 flows (`scale`) | 5.25 s | 2.22 s |
+| Independent verifier (`phases`) | 0.93 s | 0.43 s |
+| Canonical fabric-wide FIB | 295,333,146 bytes | 295,333,146 bytes |
+
+Separate before/after CLI executables were also measured in three sequential
+pairs, including result hashing and JSON output to `/dev/null`. The following are
+medians, not confidence intervals. Other work on the machine can affect timings.
+
+| Input | First pass | Second pass |
+| --- | ---: | ---: |
+| 1,000 routers, degree 64, 16,000 permutation flows | 7.870 s | 4.468 s |
+| 100 routers, degree 6, 200 flows, 66 steady-state events | 0.155 s | 0.083 s |
+| Same small fabric, 66 events alternately starting/stopping four flows | 0.154 s | 0.101 s |
+
+Large-input median peak RSS increased slightly from 697 MiB to 715 MiB. Calculator
+intermediates are smaller, but the run now retains additional caches. The overall
+result and FIB ownership model is unchanged; this pass primarily improves CPU
+time. Small-case RSS is omitted because the comparison harness's pre-exec memory
+footprint obscures those measurements.
+
+All 120 differential scenarios matched exit status, result digest, and SHA-256 of
+the complete canonical JSON output. The corpus covered 4–100 routers, four seeds,
+SPF and several SprayPoint parameter sets, sparse IDs, multiple active/inactive
+host attachments per router, partitions, stale views, topology updates, router and
+interface failures, partial reconciliation, and repeated traffic/state events.
+All three timed inputs also retained identical result digests across revisions.
+
+All 34 Rust tests and all native x86_64-linux Nix checks pass. Added checks cover
+partial selection with hash ties, shared destination groups, sparse IDs, persistent
+prefix-index equivalence, and warm-versus-fresh observation caches after mutations.
+The `phases` harness now includes 66-event steady and changing-traffic workloads
+with 1,600 flows, in addition to the isolated large-fabric measurements.
+
+VM tests and Nix infrastructure changes are separate work; this change does not
+modify the flake, dependency manifests, or lockfiles.

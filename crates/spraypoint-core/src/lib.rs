@@ -5,7 +5,7 @@ mod reconcile;
 mod routing;
 mod verify;
 
-pub use index::PrefixIndex;
+pub use index::{PrefixIndex, PrefixRoutes};
 pub use model::*;
 pub use reconcile::*;
 pub use routing::*;

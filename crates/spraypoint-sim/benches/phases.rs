@@ -75,4 +75,41 @@ fn main() {
             .operations
             .is_empty());
     });
+    // Event-heavy fixtures distinguish reuse across observations from fast
+    // one-off tracing. Output still includes every requested snapshot.
+    for changing in [false, true] {
+        let mut repeated = generated_with_traffic(100, 6, 42, 16, "permutation").unwrap();
+        for time in 1..=64 {
+            let action = if changing {
+                if time % 2 == 0 {
+                    EventAction::TrafficStart {
+                        flow_ids: Some(vec![0, 1, 2, 3]),
+                    }
+                } else {
+                    EventAction::TrafficStop {
+                        flow_ids: Some(vec![0, 1, 2, 3]),
+                    }
+                }
+            } else {
+                EventAction::ObserveTopology
+            };
+            repeated.events.push(Event {
+                time,
+                sequence: 0,
+                action,
+            });
+        }
+        let phase = if changing {
+            "changing_traffic_66_events"
+        } else {
+            "steady_traffic_66_events"
+        };
+        let result = measure(phase, || run(&repeated).unwrap());
+        assert!(result.failures.is_empty());
+        assert_eq!(result.timeline.len(), 66);
+        assert!(result
+            .flow_results
+            .iter()
+            .all(|flow| flow.outcome == Outcome::Delivered));
+    }
 }

@@ -73,13 +73,17 @@ Schema/hash changes require a version change and new golden vectors. Hashing str
 into BLAKE3 through a bounded buffer to avoid tiny hasher updates and materializing
 another million-entry JSON tree. CLI JSON output uses the same buffered stream.
 
-Execution indices are separate from serialized state. Repeated calculator and
-verifier BFS queries use dense scratch arrays keyed by an explicit ID mapping.
-Flow batches borrow prefix indices from installed tables, preserving longest-prefix
-lookup even for stale or incomplete state. A run reuses successful calculations
-while its supplied topology is unchanged, and reuses the forwarding digest until
-installed state changes. Per-router reconciliation diffs only that router. These
-optimizations preserve schema-v1 bytes, hashes, events, and failure reporting.
+Execution indices are separate from serialized state. Destination construction and
+verification use dense router IDs, component labels, and reusable scratch arrays.
+Parent groups are moved into the portable FIB one destination at a time. The run
+retains physical graph data until physical status changes and prefix-to-route-key
+indices until table membership or prefixes change. Actions and groups are always
+read from current installed state, including when an index is reused. Unchanged
+traffic/physical/installed state reuses the observation while still emitting each
+event's snapshot. Successful calculations are reused while the supplied topology
+is unchanged, and the forwarding digest is reused until installed state changes.
+Per-router reconciliation diffs only that router. These optimizations preserve
+schema-v1 bytes, hashes, events, and failure reporting.
 
 The independent verifier checks real topology edges and delivery attachments, then
 removes destination-rooted sinks from each pointing graph. All reachable nodes must

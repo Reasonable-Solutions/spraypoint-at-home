@@ -1,24 +1,22 @@
 use crate::*;
 use std::collections::BTreeMap;
 
-/// Borrowed longest-prefix index. Rebuild after editing the source table;
-/// the borrow prevents mutation while an index is in use.
-pub struct PrefixIndex<'a> {
-    lengths: Vec<(u8, BTreeMap<u32, &'a Entry>)>,
+// Both borrowed and persistent indices use the same prefix and tie semantics.
+struct PrefixTable<T> {
+    lengths: Vec<(u8, BTreeMap<u32, T>)>,
 }
 
-impl<'a> PrefixIndex<'a> {
-    pub fn new(table: &'a BTreeMap<Id, Entry>) -> Self {
-        let mut lengths: BTreeMap<u8, BTreeMap<u32, &'a Entry>> = BTreeMap::new();
-        for entry in table.values() {
-            let p = entry.prefix;
-            if p.length <= 32 {
-                // Match Prefix::contains even for noncanonical installed prefixes.
-                // Later host IDs win equal-length ties, like Iterator::max_by_key.
+impl<T> PrefixTable<T> {
+    fn new(entries: impl IntoIterator<Item = (Prefix, T)>) -> Self {
+        let mut lengths: BTreeMap<u8, BTreeMap<u32, T>> = BTreeMap::new();
+        for (prefix, value) in entries {
+            if prefix.length <= 32 {
+                // Ignore host bits just like Prefix::contains. Equal prefixes
+                // retain the last value, matching max_by_key's tie behavior.
                 lengths
-                    .entry(p.length)
+                    .entry(prefix.length)
                     .or_default()
-                    .insert(p.network & mask(p.length), entry);
+                    .insert(prefix.network & mask(prefix.length), value);
             }
         }
         Self {
@@ -26,10 +24,46 @@ impl<'a> PrefixIndex<'a> {
         }
     }
 
-    pub fn lookup(&self, address: u32) -> Option<&'a Entry> {
+    fn lookup(&self, address: u32) -> Option<&T> {
         self.lengths
             .iter()
-            .find_map(|(length, prefixes)| prefixes.get(&(address & mask(*length))).copied())
+            .find_map(|(length, prefixes)| prefixes.get(&(address & mask(*length))))
+    }
+}
+
+/// Borrowed longest-prefix index. Its borrow prevents editing the source table.
+pub struct PrefixIndex<'a> {
+    table: PrefixTable<&'a Entry>,
+}
+
+impl<'a> PrefixIndex<'a> {
+    pub fn new(table: &'a BTreeMap<Id, Entry>) -> Self {
+        Self {
+            table: PrefixTable::new(table.values().map(|entry| (entry.prefix, entry))),
+        }
+    }
+
+    pub fn lookup(&self, address: u32) -> Option<&'a Entry> {
+        self.table.lookup(address).copied()
+    }
+}
+
+/// Owned prefix-to-route-key index for caches spanning observations.
+/// Rebuild whenever entries are added, removed, or their prefixes change.
+/// Actions and nexthop groups must still be read from the current installed FIB.
+pub struct PrefixRoutes {
+    table: PrefixTable<Id>,
+}
+
+impl PrefixRoutes {
+    pub fn new(table: &BTreeMap<Id, Entry>) -> Self {
+        Self {
+            table: PrefixTable::new(table.iter().map(|(&id, entry)| (entry.prefix, id))),
+        }
+    }
+
+    pub fn lookup(&self, address: u32) -> Option<Id> {
+        self.table.lookup(address).copied()
     }
 }
 
@@ -41,46 +75,76 @@ fn mask(length: u8) -> u32 {
     }
 }
 
-/// Dense scratch space for repeated BFS queries on one immutable graph.
-/// Public topology IDs need not be contiguous or small.
-pub(crate) struct Bfs {
-    ids: Vec<Id>,
-    indices: BTreeMap<Id, usize>,
-    neighbors: Vec<Vec<usize>>,
-    distances: Vec<usize>,
-    queue: Vec<usize>,
+/// One ID mapping shared by all destination calculations on an immutable graph.
+pub(crate) struct DenseGraph<'a> {
+    pub ids: Vec<Id>,
+    pub indices: BTreeMap<Id, usize>,
+    pub neighbors: Vec<Vec<usize>>,
+    pub hops: Vec<&'a [Nexthop]>,
+    pub components: Vec<usize>,
 }
 
-impl Bfs {
-    pub(crate) fn new(graph: &Graph) -> Self {
+impl<'a> DenseGraph<'a> {
+    pub fn new(graph: &'a Graph) -> Self {
         let ids: Vec<_> = graph.adj.keys().copied().collect();
         let indices: BTreeMap<_, _> = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
-        let neighbors = graph
+        let neighbors: Vec<Vec<usize>> = graph
             .adj
             .values()
             .map(|hops| hops.iter().map(|hop| indices[&hop.neighbor]).collect())
             .collect();
+        let mut components = vec![usize::MAX; ids.len()];
+        let mut queue = Vec::with_capacity(ids.len());
+        for root in 0..ids.len() {
+            if components[root] != usize::MAX {
+                continue;
+            }
+            components[root] = root;
+            queue.clear();
+            queue.push(root);
+            let mut cursor = 0;
+            while cursor < queue.len() {
+                let u = queue[cursor];
+                cursor += 1;
+                for &v in &neighbors[u] {
+                    if components[v] == usize::MAX {
+                        components[v] = root;
+                        queue.push(v);
+                    }
+                }
+            }
+        }
         Self {
-            distances: vec![usize::MAX; ids.len()],
-            queue: Vec::with_capacity(ids.len()),
             ids,
             indices,
             neighbors,
+            hops: graph.adj.values().map(Vec::as_slice).collect(),
+            components,
+        }
+    }
+}
+
+/// Scratch is reused and results stay dense until the portable FIB is assembled.
+pub(crate) struct Bfs {
+    pub distances: Vec<usize>,
+    queue: Vec<usize>,
+}
+
+impl Bfs {
+    pub fn new(size: usize) -> Self {
+        Self {
+            distances: vec![usize::MAX; size],
+            queue: Vec::with_capacity(size),
         }
     }
 
-    pub(crate) fn distances(
-        &mut self,
-        starts: impl IntoIterator<Item = Id>,
-    ) -> BTreeMap<Id, usize> {
+    pub fn run(&mut self, graph: &DenseGraph<'_>, starts: impl IntoIterator<Item = usize>) {
         self.distances.fill(usize::MAX);
         self.queue.clear();
-        for start in starts {
-            if let Some(&i) = self.indices.get(&start) {
-                if self.distances[i] == usize::MAX {
-                    self.distances[i] = 0;
-                    self.queue.push(i);
-                }
+        for i in starts {
+            if self.distances[i] == usize::MAX {
+                self.distances[i] = 0;
+                self.queue.push(i);
             }
         }
         let mut cursor = 0;
@@ -88,19 +152,13 @@ impl Bfs {
             let u = self.queue[cursor];
             cursor += 1;
             let next = self.distances[u] + 1;
-            for &v in &self.neighbors[u] {
+            for &v in &graph.neighbors[u] {
                 if self.distances[v] == usize::MAX {
                     self.distances[v] = next;
                     self.queue.push(v);
                 }
             }
         }
-        self.ids
-            .iter()
-            .copied()
-            .zip(self.distances.iter().copied())
-            .filter(|&(_, d)| d != usize::MAX)
-            .collect()
     }
 }
 
@@ -133,7 +191,8 @@ mod tests {
                     bit += 1;
                 }
             }
-            let mut bfs = Bfs::new(&graph);
+            let dense = DenseGraph::new(&graph);
+            let mut bfs = Bfs::new(ids.len());
             for starts in [
                 vec![],
                 vec![999],
@@ -144,7 +203,29 @@ mod tests {
             .into_iter()
             .chain(ids.map(|id| vec![id]))
             {
-                assert_eq!(bfs.distances(starts.clone()), graph.distances(starts));
+                bfs.run(
+                    &dense,
+                    starts
+                        .iter()
+                        .filter_map(|id| dense.indices.get(id).copied()),
+                );
+                let distances: BTreeMap<_, _> = dense
+                    .ids
+                    .iter()
+                    .copied()
+                    .zip(bfs.distances.iter().copied())
+                    .filter(|&(_, d)| d != usize::MAX)
+                    .collect();
+                assert_eq!(distances, graph.distances(starts));
+            }
+            for (u, &id) in dense.ids.iter().enumerate() {
+                let reachable = graph.distances([id]);
+                for (v, &other) in dense.ids.iter().enumerate() {
+                    assert_eq!(
+                        dense.components[u] == dense.components[v],
+                        reachable.contains_key(&other)
+                    );
+                }
             }
         }
     }

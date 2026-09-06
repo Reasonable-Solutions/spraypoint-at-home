@@ -112,9 +112,12 @@ proptest! {
             });
         }
         let index = PrefixIndex::new(&fib.spray);
+        let routes = PrefixRoutes::new(&fib.spray);
         prop_assert_eq!(index.lookup(address), fib.lookup(Context::Spray, address));
+        prop_assert_eq!(routes.lookup(address).and_then(|id| fib.spray.get(&id)), fib.lookup(Context::Spray, address));
         for entry in fib.spray.values() {
             prop_assert_eq!(index.lookup(entry.prefix.network), fib.lookup(Context::Spray, entry.prefix.network));
+            prop_assert_eq!(routes.lookup(entry.prefix.network).and_then(|id| fib.spray.get(&id)), fib.lookup(Context::Spray, entry.prefix.network));
         }
     }
 }
