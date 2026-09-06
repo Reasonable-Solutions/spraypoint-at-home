@@ -65,4 +65,6 @@ digest covers normalized input, including algorithm and all routing parameters.
 The runtime has no clocks, threads, async machinery, sleeps, OS network calls, or
 ambient RNG. Only CLI file I/O and test/benchmark harnesses interact with the OS.
 Benchmarks use wall-clock timing outside the simulator. Property runners use fixed
-seeds, disabled time limits, bounded shrinking, and complete JSON replay artifacts.
+seeds by default, disabled time limits, bounded shrinking, and complete JSON replay
+artifacts. An explicit extra seed enables fresh exploration without changing runtime
+determinism; see [property testing](testing.md).

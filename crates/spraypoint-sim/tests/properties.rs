@@ -1,7 +1,5 @@
-use proptest::{
-    prelude::*,
-    test_runner::{Config, RngSeed, TestError, TestRunner},
-};
+mod support;
+use proptest::prelude::*;
 use spraypoint_core::Strategy;
 use spraypoint_core::*;
 use spraypoint_sim::*;
@@ -175,72 +173,186 @@ fn check(s: &Scenario) -> Result<bool, TestCaseError> {
     prop_assert_eq!(canonical(&r).unwrap(), canonical(&replay).unwrap());
     Ok(r.failures.is_empty())
 }
-fn save(s: &Scenario, invariant: &str) {
-    let r = run(s).unwrap();
-    let artifact = FailureArtifact {
-        scenario: s.clone(),
-        invariant: invariant.into(),
-        expected_result_digest: r.digest().unwrap(),
-    };
-    let dir =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/spraypoint-failures");
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("{}.json", r.scenario_digest));
-    std::fs::write(&path, canonical(&artifact).unwrap()).unwrap();
-    eprintln!(
-        "replay artifact: {}\n{}",
-        path.display(),
-        String::from_utf8(canonical(&artifact).unwrap()).unwrap()
-    );
-}
-
 #[test]
 fn unfiltered_connected_graphs_and_failure_sequences() {
-    // Four reproducible batches; shrinking is iteration-bounded, never wall-clock bounded.
     let accepted = Cell::new(0);
     let rejected = Cell::new(0);
-    for seed in [0, 1, 42, 72555] {
-        let config = Config {
-            cases: 256,
-            rng_seed: RngSeed::Fixed(seed),
-            failure_persistence: None,
-            max_shrink_iters: 4096,
-            max_shrink_time: 0,
-            ..Config::default()
-        };
-        let mut runner = TestRunner::new(config);
-        let inputs = (
-            2u32..14,
-            any::<u64>(),
-            prop::collection::vec((any::<u8>(), any::<u8>()), 0..25),
-            prop::collection::vec((any::<bool>(), any::<u8>(), any::<bool>()), 0..5),
-        );
-        let result = runner.run(&inputs, |input| {
-            let s = scenario(&input);
-            if check(&s)? {
-                accepted.set(accepted.get() + 1)
-            } else {
-                rejected.set(rejected.get() + 1)
-            }
-            let mut spf = s;
-            spf.strategy = Strategy::SpfEcmp;
-            prop_assert!(check(&spf)?);
-            Ok(())
-        });
-        if let Err(TestError::Fail(reason, input)) = &result {
-            save(&scenario(input), &reason.to_string());
+    for seed in support::runner::seeds() {
+        for spf in [false, true] {
+            let inputs = (
+                2u32..14,
+                any::<u64>(),
+                prop::collection::vec((any::<u8>(), any::<u8>()), 0..25),
+                prop::collection::vec((any::<bool>(), any::<u8>(), any::<bool>()), 0..5),
+            );
+            let result = support::runner::run_generated(
+                support::runner::config(seed, 256),
+                &inputs,
+                |input| {
+                    let mut s = scenario(input);
+                    if spf {
+                        s.strategy = Strategy::SpfEcmp;
+                    }
+                    s
+                },
+                |s| {
+                    let success = check(s)?;
+                    if spf {
+                        prop_assert!(success);
+                    } else if success {
+                        accepted.set(accepted.get() + 1);
+                    } else {
+                        rejected.set(rejected.get() + 1);
+                    }
+                    Ok(())
+                },
+            );
+            support::runner::finish(result);
         }
-        result.unwrap();
     }
     eprintln!(
         "unfiltered scenarios: accepted={}, unsupported={} (no rejected inputs discarded)",
         accepted.get(),
         rejected.get()
     );
-    assert!(accepted.get() > 0);
-    assert!(rejected.get() > 0);
+    // Fixed default batches exercise both outcomes. Tiny diagnostic runs need
+    // not happen to include both categories.
+    if std::env::var_os("SPRAYPOINT_PROPTEST_CASES").is_none() {
+        assert!(accepted.get() > 0);
+        assert!(rejected.get() > 0);
+    }
 }
 
+#[test]
+fn generated_graphs_events_recovery_sharing_and_json() {
+    use std::cell::RefCell;
+    let families = RefCell::new(BTreeSet::new());
+    let event_kinds = RefCell::new(BTreeSet::new());
+    let largest = Cell::new(0);
+    let cases = Cell::new(0);
+    for seed in support::runner::seeds() {
+        for spf in [false, true] {
+            let result = support::runner::run_generated(
+                support::runner::config(seed, 64),
+                &support::generated::inputs(),
+                |input| {
+                    families.borrow_mut().insert(input.family);
+                    event_kinds
+                        .borrow_mut()
+                        .extend(input.steps.iter().map(|s| s.0));
+                    largest.set(largest.get().max(input.n));
+                    cases.set(cases.get() + 1);
+                    support::generated::scenario(input, spf)
+                },
+                support::model::check,
+            );
+            support::runner::finish(result);
+        }
+    }
+    eprintln!(
+        "stateful generated cases={}, graph families={:?}, event kinds={:?}, largest fabric={}",
+        cases.get(),
+        families.borrow(),
+        event_kinds.borrow(),
+        largest.get()
+    );
+    if std::env::var_os("SPRAYPOINT_PROPTEST_CASES").is_none() {
+        assert_eq!(*families.borrow(), (0..6).collect());
+        assert_eq!(*event_kinds.borrow(), (0..10).collect());
+        assert!(largest.get() > 32);
+    }
+}
+
+#[test]
+fn shrinking_preserves_the_failing_spf_strategy_and_cli_replay() {
+    let result = support::runner::run_generated(
+        proptest::test_runner::Config {
+            cases: 32,
+            rng_seed: proptest::test_runner::RngSeed::Fixed(42),
+            failure_persistence: None,
+            max_shrink_iters: 4096,
+            max_shrink_time: 0,
+            ..proptest::test_runner::Config::default()
+        },
+        &(0u64..16),
+        |seed| {
+            let mut s = cube_scenario(*seed, 1);
+            s.strategy = Strategy::SpfEcmp;
+            s
+        },
+        |s| {
+            if s.strategy == Strategy::SpfEcmp && s.seed >= 3 {
+                return Err(TestCaseError::fail("injected SPF-only failure"));
+            }
+            Ok(())
+        },
+    );
+    let failure = result.unwrap_err();
+    let s = failure.scenario.as_ref().unwrap();
+    assert_eq!(s.strategy, Strategy::SpfEcmp);
+    assert_eq!(s.seed, 3);
+    let directory =
+        std::env::temp_dir().join(format!("spraypoint-property-replay-{}", std::process::id()));
+    support::runner::save(&failure, &directory).unwrap();
+    let path = directory.join(format!(
+        "{}.json",
+        digest("spraypoint-scenario-v1", s).unwrap()
+    ));
+    let bytes = std::fs::read(&path).unwrap();
+    let artifact: FailureArtifact = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(&artifact.scenario, s);
+    assert_eq!(artifact.invariant, failure.reason);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_spraypoint-sim"))
+        .arg("replay")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, canonical(&run(s).unwrap()).unwrap());
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(directory).unwrap();
+}
+
+#[test]
+fn simulation_errors_still_produce_a_plain_scenario_reproducer() {
+    let mut s = cube_scenario(42, 1);
+    s.version = 0;
+    let bytes = support::runner::replay_bytes(&s, "simulation returned an error").unwrap();
+    assert_eq!(serde_json::from_slice::<Scenario>(&bytes).unwrap(), s);
+}
+
+#[test]
+fn graph_families_include_stars_branches_and_disconnected_fabrics() {
+    use support::generated::{edges, scenario, Input};
+    let mut input = Input {
+        n: 8,
+        family: 0,
+        seed: 42,
+        sparse: true,
+        parents: vec![0, 0, 0, 1, 1, 2, 2, 3],
+        extra: vec![],
+        attachments: vec![0, 0, 7],
+        flows: vec![(0, 2, 1), (1, 2, 3)],
+        params: (2, 2, 1, 3, false),
+        steps: (0..10).map(|kind| (kind, 0, false)).collect(),
+    };
+    for family in 0..6 {
+        input.family = family;
+        let s = scenario(&input, true);
+        s.normalized().unwrap();
+        support::model::check(&s).unwrap();
+        match family {
+            1 => assert_eq!(edges(&input), (1..8).map(|id| (0, id)).collect::<Vec<_>>()),
+            3 => assert!(edges(&input).is_empty()),
+            4 => assert!(edges(&input).iter().all(|&(a, b)| (a < 4) == (b < 4))),
+            _ => {}
+        }
+    }
+}
 #[test]
 fn sparse_regular_and_near_regular_graphs_through_hundreds() {
     for (n, d) in [(8, 3), (16, 4), (32, 6), (100, 4), (200, 8)] {

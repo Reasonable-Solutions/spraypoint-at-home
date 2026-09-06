@@ -42,7 +42,7 @@ without expanding traffic to a million flows.
 
 ```sh
 nix develop -c cargo test --workspace
-nix develop -c cargo test -p spraypoint-sim --test properties -- --nocapture
+nix develop -c cargo test -p spraypoint-sim --test properties --release -- --nocapture
 nix develop -c cargo bench -p spraypoint-sim --bench scale
 nix develop -c cargo bench -p spraypoint-sim --bench phases
 nix flake check
@@ -70,6 +70,10 @@ It reports supported and unsupported counts, checks SPF on every input, and fail
 on an invalid forwarding graph. A failing property is shrunk with an iteration
 budget and writes its complete scenario to `target/spraypoint-failures/`; the same
 JSON is printed in test output for sandboxed CI. Pass that file to `replay`.
+Generated coverage includes six graph families, varied routing parameters and host
+attachments, stale views, interleaved failures and traffic, per-router reconciliation,
+interrupted operation recovery, copy-on-write isolation, and complete JSON round trips.
+See [property testing](docs/testing.md) for bounds, extra seeds, and remaining gaps.
 
 The cube seed is deliberately a compatible demonstration fixture. It does **not**
 establish support for every small graph or seed. Some connected graphs cannot
