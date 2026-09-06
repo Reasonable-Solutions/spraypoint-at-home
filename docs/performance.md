@@ -274,7 +274,10 @@ complete `SimulationResult`: numeric ingress-map keys inside the internally tagg
 `ForwardingOperation::SetIngress` fail with `invalid type: string "0", expected u32`.
 The same probe fails on the unchanged `uumxmllv` baseline. Direct FIB JSON round
 trips pass and are measured above; this experiment does not claim full-result
-JSON deserialization support or fix that pre-existing issue.
+JSON deserialization support. The subsequent JSON round-trip fix in JJ change
+`woxlmnyu` explicitly decodes buffered ingress-map keys as interface IDs. Complete
+SprayPoint and SPF results now round-trip through bytes, readers and JSON values,
+preserving canonical output and digests; invalid IDs and contexts are rejected.
 The `phases` harness now includes 66-event steady and changing-traffic workloads
 with 1,600 flows, in addition to the isolated large-fabric measurements.
 

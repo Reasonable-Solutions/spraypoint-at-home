@@ -10,6 +10,7 @@ pub enum ForwardingOperation {
     },
     SetIngress {
         router: Id,
+        #[serde(deserialize_with = "deserialize_ingress")]
         ingress: BTreeMap<Id, Context>,
     },
     PutGroup {
@@ -35,6 +36,52 @@ pub enum ForwardingOperation {
     DeleteRouter {
         router: Id,
     },
+}
+
+// Internally tagged enums buffer fields before decoding the selected variant.
+// JSON object keys remain strings in that buffer, without serde_json's usual
+// numeric-map-key adapter. Accept those strings and native integer map keys.
+fn deserialize_ingress<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<Id, Context>, D::Error> {
+    use serde::de::{self, MapAccess, Visitor};
+    use std::fmt;
+
+    struct InterfaceId(Id);
+    impl<'de> Deserialize<'de> for InterfaceId {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct IdVisitor;
+            impl Visitor<'_> for IdVisitor {
+                type Value = InterfaceId;
+                fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    f.write_str("an unsigned 32-bit interface ID or its decimal string")
+                }
+                fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                    Id::try_from(value).map(InterfaceId).map_err(E::custom)
+                }
+                fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                    value.parse::<Id>().map(InterfaceId).map_err(E::custom)
+                }
+            }
+            deserializer.deserialize_any(IdVisitor)
+        }
+    }
+
+    struct IngressVisitor;
+    impl<'de> Visitor<'de> for IngressVisitor {
+        type Value = BTreeMap<Id, Context>;
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a map of interface IDs to ingress contexts")
+        }
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+            let mut ingress = BTreeMap::new();
+            while let Some((InterfaceId(id), context)) = map.next_entry()? {
+                ingress.insert(id, context);
+            }
+            Ok(ingress)
+        }
+    }
+    deserializer.deserialize_map(IngressVisitor)
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ReconcilePlan {
