@@ -122,9 +122,9 @@ pub struct Snapshot {
     pub topology_synchronized: bool,
     pub reconciled: bool,
     pub operations: Vec<ForwardingOperation>,
-    pub flow_results: Vec<FlowResult>,
-    pub link_utilization: Vec<LinkLoad>,
-    pub metrics: Metrics,
+    pub flow_results: Shared<Vec<FlowResult>>,
+    pub link_utilization: Shared<Vec<LinkLoad>>,
+    pub metrics: Shared<Metrics>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Failure {
@@ -140,10 +140,10 @@ pub struct SimulationResult {
     pub final_known_topology: Topology,
     pub final_forwarding_state: ForwardingState,
     pub final_desired_state: ForwardingState,
-    pub flow_results: Vec<FlowResult>,
-    pub link_utilization: Vec<LinkLoad>,
+    pub flow_results: Shared<Vec<FlowResult>>,
+    pub link_utilization: Shared<Vec<LinkLoad>>,
     pub failures: Vec<Failure>,
-    pub metrics: Metrics,
+    pub metrics: Shared<Metrics>,
     pub warnings: Vec<String>,
     pub timeline: Vec<Snapshot>,
 }
@@ -448,7 +448,11 @@ fn add(a: &mut u64, b: u64) -> Result<(), String> {
     *a = a.checked_add(b).ok_or("demand accounting overflow")?;
     Ok(())
 }
-type Observation = (Vec<FlowResult>, Vec<LinkLoad>, Metrics);
+type Observation = (
+    Shared<Vec<FlowResult>>,
+    Shared<Vec<LinkLoad>>,
+    Shared<Metrics>,
+);
 struct ObservationCache {
     graph: Graph,
     hosts: BTreeMap<Id, Host>,
@@ -621,7 +625,7 @@ impl ObservationCache {
                 .get(&h.router)
                 .zip(lookup(h.router, Context::Spray, host_map[&dst].address))
                 .and_then(|(f, e)| match e.action {
-                    Action::Group { id } => f.groups.get(&id).map(Vec::len),
+                    Action::Group { id } => f.groups.get(&id).map(|hops| hops.len()),
                     _ => Some(0),
                 })
                 .unwrap_or(0);
@@ -643,7 +647,7 @@ impl ObservationCache {
             }
         }
         metrics.delivered_hops.sort();
-        Ok((results, loads, metrics))
+        Ok((results.into(), loads.into(), metrics.into()))
     }
 }
 
@@ -743,7 +747,19 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
                         observation_changed = true;
                     }
                     observations.before_apply(&installed, &plan);
-                    plan.apply(&mut installed)?;
+                    // The desired FIB has already passed the independent verifier.
+                    // Keep the operation log, but install shared router values instead
+                    // of rebuilding identical maps one operation at a time.
+                    match router {
+                        Some(router) => {
+                            if let Some(fib) = desired.routers.get(router) {
+                                installed.routers.insert(*router, fib.clone());
+                            } else {
+                                installed.routers.remove(router);
+                            }
+                        }
+                        None => installed = desired.clone(),
+                    }
                     operations = plan.operations;
                 }
             }
@@ -886,7 +902,7 @@ mod cache_tests {
             ForwardingOperation::PutGroup {
                 router: 0,
                 id: 0,
-                hops: vec![original.routers[&0].groups[&0][0].clone()],
+                hops: vec![original.routers[&0].groups[&0][0].clone()].into(),
             },
             ForwardingOperation::DeleteRouter { router: 0 },
         ];

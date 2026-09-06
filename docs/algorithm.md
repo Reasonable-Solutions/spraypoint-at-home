@@ -75,7 +75,11 @@ another million-entry JSON tree. CLI JSON output uses the same buffered stream.
 
 Execution indices are separate from serialized state. Destination construction and
 verification use dense router IDs, component labels, and reusable scratch arrays.
-Parent groups are moved into the portable FIB one destination at a time. The run
+Parent groups are copied from reusable scratch into compact shared slices one
+destination at a time. Hosts attached to the same destination share those slices.
+Router FIBs, operation-log groups, and unchanged observations share storage with
+copy-on-write value semantics; editing one result cannot change another. Prefix
+indices use sorted arrays with binary search at each populated prefix length. The run
 retains physical graph data until physical status changes and prefix-to-route-key
 indices until table membership or prefixes change. Actions and groups are always
 read from current installed state, including when an index is reused. Unchanged
@@ -101,7 +105,8 @@ the future Linux adapter must map these to OS interfaces and gateway addresses.
 ForwardingBackend exposes read and apply operations. ReconcilePlan diffs observed
 and desired state, creates groups before referencing them, updates/removes entries,
 and removes unreferenced groups. Re-read and re-plan after partial failure. The
-simulator applies a complete plan within one event, optionally to one router; it
+simulator records a complete plan within one event and installs the independently
+validated desired router values through shared storage, optionally for one router; it
 does not claim network-wide atomic updates or model control-plane propagation.
 Linux's ECMP hash need not select the identical path: initial differential tests
 should compare allowed paths, context behavior, installed groups, and connectivity.

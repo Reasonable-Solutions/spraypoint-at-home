@@ -137,7 +137,7 @@ fn source_revisit_is_not_a_loop_but_pointing_cycle_is() {
     let b = g.adj[&1].iter().find(|h| h.neighbor == 0).unwrap().clone();
     for (router, hop) in [(0, a), (1, b)] {
         let f = state.routers.get_mut(&router).unwrap();
-        f.groups.insert(999, vec![hop]);
+        f.groups.insert(999, vec![hop].into());
         f.pointing.get_mut(&7).unwrap().action = Action::Group { id: 999 };
         f.spray.get_mut(&7).unwrap().action = Action::Group { id: 999 };
     }

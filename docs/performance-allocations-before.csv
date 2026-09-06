@@ -1,0 +1,4 @@
+phase,allocation_and_reallocation_calls,requested_bytes,peak_extra_live_bytes,retained_extra_live_bytes
+calculate_1000,2657669,399557752,254259048,245385928
+simulate_1000,5654536,1068490932,715637776,664762240
+steady_66_events_1600_flows,170047,30998299,25654359,24963727

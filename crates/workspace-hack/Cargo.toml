@@ -5,4 +5,7 @@ edition = "2021"
 publish = false
 
 ### BEGIN HAKARI SECTION
+[build-dependencies]
+syn = { version = "2", default-features = false, features = ["clone-impls", "derive", "full", "parsing", "printing", "proc-macro"] }
+
 ### END HAKARI SECTION

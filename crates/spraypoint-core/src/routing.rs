@@ -305,7 +305,7 @@ pub fn calculate(
     };
     let mut state = ForwardingState::default();
     for &u in g.adj.keys() {
-        state.routers.insert(u, RouterFib::default());
+        state.routers.insert(u, RouterFib::default().into());
     }
     for i in g.interfaces.values().filter(|i| i.up) {
         if let Some(fib) = state.routers.get_mut(&i.router) {
@@ -324,8 +324,8 @@ pub fn calculate(
         let graph = crate::index::DenseGraph::new(&g);
         let mut workspace = RoutingWorkspace::new(graph.ids.len());
         // Process destinations in external ID order, including deterministic errors.
-        // Move their parent groups into the FIB instead of retaining an all-destination
-        // intermediate graph. Multiple hosts on one router still share calculation.
+        // Reuse parent scratch; retain each group once in a compact shared slice.
+        // Multiple hosts on one router share both calculation and group storage.
         for (destination, hosts) in attached {
             let last_up = hosts.iter().rposition(|(_, up)| *up);
             if last_up.is_some() {
@@ -340,7 +340,8 @@ pub fn calculate(
                 workspace.clear_parents();
             }
             for (u, (&router, fib)) in state.routers.iter_mut().enumerate() {
-                for (i, &(host, up)) in hosts.iter().enumerate() {
+                let parents: SharedSlice<_> = workspace.parents[u].as_slice().into();
+                for &(host, up) in &hosts {
                     let point = if !up {
                         Action::Unreachable
                     } else if router == destination {
@@ -348,14 +349,9 @@ pub fn calculate(
                             host: host.id,
                             interface: host.interface,
                         }
-                    } else if !workspace.parents[u].is_empty() {
+                    } else if !parents.is_empty() {
                         let id = host.id as u64 + 1;
-                        let hops = if Some(i) == last_up {
-                            std::mem::take(&mut workspace.parents[u])
-                        } else {
-                            workspace.parents[u].clone()
-                        };
-                        fib.groups.insert(id, hops);
+                        fib.groups.insert(id, parents.clone());
                         Action::Group { id }
                     } else {
                         Action::Unreachable
@@ -365,7 +361,7 @@ pub fn calculate(
                     {
                         fib.groups
                             .entry(0)
-                            .or_insert_with(|| g.adj[&router].clone());
+                            .or_insert_with(|| g.adj[&router].as_slice().into());
                         Action::Group { id: 0 }
                     } else {
                         point.clone()

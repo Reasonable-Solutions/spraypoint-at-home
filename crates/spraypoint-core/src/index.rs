@@ -3,31 +3,46 @@ use std::collections::BTreeMap;
 
 // Both borrowed and persistent indices use the same prefix and tie semantics.
 struct PrefixTable<T> {
-    lengths: Vec<(u8, BTreeMap<u32, T>)>,
+    entries: Vec<(u8, u32, T)>,
+    lengths: Vec<(u8, std::ops::Range<usize>)>,
 }
 
 impl<T> PrefixTable<T> {
     fn new(entries: impl IntoIterator<Item = (Prefix, T)>) -> Self {
-        let mut lengths: BTreeMap<u8, BTreeMap<u32, T>> = BTreeMap::new();
-        for (prefix, value) in entries {
-            if prefix.length <= 32 {
-                // Ignore host bits just like Prefix::contains. Equal prefixes
-                // retain the last value, matching max_by_key's tie behavior.
-                lengths
-                    .entry(prefix.length)
-                    .or_default()
-                    .insert(prefix.network & mask(prefix.length), value);
+        let mut entries: Vec<_> = entries
+            .into_iter()
+            .filter(|(prefix, _)| prefix.length <= 32)
+            .map(|(prefix, value)| (prefix.length, prefix.network & mask(prefix.length), value))
+            .collect();
+        // Stable ordering preserves the last route for duplicate normalized prefixes.
+        entries.sort_by_key(|&(length, network, _)| (std::cmp::Reverse(length), network));
+        entries.dedup_by(|a, b| {
+            if (a.0, a.1) == (b.0, b.1) {
+                std::mem::swap(&mut a.2, &mut b.2);
+                true
+            } else {
+                false
             }
+        });
+        let mut lengths = Vec::new();
+        let mut start = 0;
+        while start < entries.len() {
+            let length = entries[start].0;
+            let end = start + entries[start..].partition_point(|e| e.0 == length);
+            lengths.push((length, start..end));
+            start = end;
         }
-        Self {
-            lengths: lengths.into_iter().rev().collect(),
-        }
+        Self { entries, lengths }
     }
 
     fn lookup(&self, address: u32) -> Option<&T> {
-        self.lengths
-            .iter()
-            .find_map(|(length, prefixes)| prefixes.get(&(address & mask(*length))))
+        self.lengths.iter().find_map(|(length, range)| {
+            let entries = &self.entries[range.clone()];
+            entries
+                .binary_search_by_key(&(address & mask(*length)), |e| e.1)
+                .ok()
+                .map(|i| &entries[i].2)
+        })
     }
 }
 

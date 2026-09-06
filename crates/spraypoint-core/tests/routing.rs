@@ -263,8 +263,16 @@ fn independent_verifier_rejects_a_cycle_and_invalid_edge() {
         .find(|h| h.neighbor == 0)
         .unwrap()
         .clone();
-    s.routers.get_mut(&0).unwrap().groups.insert(3, vec![a]);
-    s.routers.get_mut(&1).unwrap().groups.insert(3, vec![b]);
+    s.routers
+        .get_mut(&0)
+        .unwrap()
+        .groups
+        .insert(3, vec![a].into());
+    s.routers
+        .get_mut(&1)
+        .unwrap()
+        .groups
+        .insert(3, vec![b].into());
     assert!(validate_forwarding(&t, &h, &s)
         .unwrap_err()
         .contains("cycle"));

@@ -1,5 +1,5 @@
 use crate::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Validates all choices, independently of waypoint calculation and flow hashing.
 pub fn validate_forwarding(
@@ -20,6 +20,7 @@ pub fn validate_forwarding(
             bindings.insert(i.id, i.context);
         }
     }
+    let mut seen = Vec::new();
     for (&u, fib) in &state.routers {
         if fib.ingress != ingress[&u] {
             return Err(format!("router {u}: incorrect ingress contexts"));
@@ -28,10 +29,10 @@ pub fn validate_forwarding(
             if hops.is_empty() {
                 return Err(format!("router {u}: empty group"));
             }
-            let mut seen = BTreeSet::new();
+            seen.clear();
             for hop in hops {
                 if hop.weight == 0
-                    || !seen.insert((hop.link, hop.interface))
+                    || seen.contains(&(hop.link, hop.interface))
                     || !g.adj[&u].iter().any(|h| {
                         h.link == hop.link
                             && h.neighbor == hop.neighbor
@@ -40,6 +41,7 @@ pub fn validate_forwarding(
                 {
                     return Err(format!("router {u}: invalid nexthop {hop:?}"));
                 }
+                seen.push((hop.link, hop.interface));
             }
         }
         for table in [&fib.spray, &fib.pointing] {

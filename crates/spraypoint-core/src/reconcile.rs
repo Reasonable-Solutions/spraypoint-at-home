@@ -15,7 +15,7 @@ pub enum ForwardingOperation {
     PutGroup {
         router: Id,
         id: u64,
-        hops: Vec<Nexthop>,
+        hops: SharedSlice<Nexthop>,
     },
     PutEntry {
         router: Id,
@@ -55,7 +55,7 @@ impl ReconcilePlan {
             .iter()
             .filter(|(&r, _)| only.is_none_or(|id| id == r))
         {
-            let empty = RouterFib::default();
+            let empty = Shared::<RouterFib>::default();
             let have = actual.routers.get(&router).unwrap_or(&empty);
             if !actual.routers.contains_key(&router) {
                 operations.push(ForwardingOperation::EnsureRouter { router });

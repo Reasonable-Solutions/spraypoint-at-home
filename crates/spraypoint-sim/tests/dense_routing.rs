@@ -56,7 +56,7 @@ fn multiple_attachments_sparse_ids_and_input_order_preserve_routes() {
                     .filter(|hop| distances[&hop.neighbor] + 1 == distances[&router])
                     .cloned()
                     .collect();
-                assert_eq!(fib.groups[&id], expected);
+                assert_eq!(*fib.groups[&id], expected);
             } else {
                 assert_eq!(router, host.router);
             }

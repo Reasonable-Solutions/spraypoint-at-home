@@ -3,12 +3,14 @@ mod index;
 mod model;
 mod reconcile;
 mod routing;
+mod shared;
 mod verify;
 
 pub use index::{PrefixIndex, PrefixRoutes};
 pub use model::*;
 pub use reconcile::*;
 pub use routing::*;
+pub use shared::{Shared, SharedSlice};
 pub use verify::*;
 
 /// Frozen v1 mixing function; never use Rust's unspecified DefaultHasher.

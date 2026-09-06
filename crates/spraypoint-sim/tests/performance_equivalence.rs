@@ -3,6 +3,51 @@ use spraypoint_sim::*;
 use std::collections::BTreeMap;
 
 #[test]
+fn retained_snapshots_operations_and_desired_state_are_isolated_from_mutations() {
+    let mut s = cube_scenario(72555, 4);
+    s.events = [
+        EventAction::Reconcile { router: None },
+        EventAction::TrafficStart { flow_ids: None },
+        EventAction::ObserveTopology,
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(time, action)| Event {
+        time: time as u64,
+        sequence: 0,
+        action,
+    })
+    .collect();
+    let mut result = run(&s).unwrap();
+    let original = canonical(&result.final_desired_state).unwrap();
+    let last = result.timeline.last().unwrap();
+    assert!(std::ptr::eq(&*result.flow_results, &*last.flow_results));
+    assert!(std::ptr::eq(
+        &*result.final_forwarding_state.routers[&0],
+        &*result.final_desired_state.routers[&0]
+    ));
+    let desired = result.final_desired_state.clone();
+    let timeline = result.timeline.clone();
+    result
+        .final_forwarding_state
+        .routers
+        .get_mut(&0)
+        .unwrap()
+        .groups
+        .get_mut(&0)
+        .unwrap()[0]
+        .weight += 1;
+    result.flow_results[0].path.clear();
+    result.link_utilization[0].demand += 1;
+    result.metrics.offered_demand += 1;
+    assert_eq!(result.final_desired_state, desired);
+    assert_eq!(result.timeline, timeline);
+    let restored: ForwardingState = serde_json::from_slice(&original).unwrap();
+    assert_eq!(canonical(&restored).unwrap(), original);
+    assert_eq!(restored, desired);
+}
+
+#[test]
 fn batch_tracing_matches_one_off_on_stale_and_incomplete_fibs() {
     let mut s = cube_scenario(72555, 4);
     let state = calculate(&s.topology, &s.hosts, s.seed, &s.strategy)
