@@ -1,0 +1,74 @@
+# spraypoint-at-home
+
+A Rust research prototype of AWS SprayPoint routing, starting with a deterministic
+flow simulator. The calculator produces portable forwarding state; the simulator
+only interprets that state. Linux/rtnetlink and NixOS VM tests are the next backend.
+
+## Run
+
+All tooling is pinned by `flake.lock` and `Cargo.lock`.
+
+```sh
+nix run . -- run scenarios/cube.json --output /tmp/cube-result.json
+nix run . -- compare scenarios/cube.json --output /tmp/cube-comparison.json
+nix run . -- replay scenarios/cube.json --output /tmp/cube-replay.json
+```
+
+The CLI prints a result digest to stderr; stdout (or `--output`) is canonical JSON.
+Exit status is 0 for a completed run without calculation errors, 1 when the run
+records a calculation error, and 2 for invalid input, I/O errors, or a replay
+digest mismatch. Expected transient drops are observations, not CLI errors.
+
+```sh
+# Full milestone: 256 independent flow IDs for each ordered host pair.
+nix run . -- cube --seed 72555 --flows-per-pair 256 --output /tmp/cube-full.json
+nix run . -- run /tmp/cube-full.json --output /tmp/cube-full-result.json
+
+# Paper-reference topology and routing parameters. The generator keeps a fixed seed.
+nix run . -- generate --seed 42 --routers 1000 --degree 64 --p 4 --h 2 --traffic permutation --flows-per-pair 16 --output /tmp/paper.json
+nix run . -- run /tmp/paper.json --output /tmp/paper-result.json
+
+# Experimental sparse profile with explicit levels for p=1.
+nix run . -- generate --seed 42 --routers 100 --degree 4 --p 1 --h 2 --levels 1 --output /tmp/sparse.json
+```
+
+Large all-pairs scenarios produce large JSON results. The benchmark harness uses
+O(n) permutation and hub traffic at 1,000 routers to measure routing and simulation
+without expanding traffic to a million flows.
+`generate --traffic` also accepts `all-pairs` (default), `hub`, and `clique`.
+
+## Validate
+
+```sh
+nix develop -c cargo test --workspace
+nix develop -c cargo test -p spraypoint-sim --test properties -- --nocapture
+nix develop -c cargo bench -p spraypoint-sim --bench scale
+nix flake check
+```
+
+Tests cover every single cube link/router failure, restoration, stale FIB drops,
+all-choice pointing termination, reconciliation retries after partial application,
+100 identical in-process runs, and 100 identical separate-process replays. The
+high-flow cube test verifies that each host pair exercises all three spray neighbors.
+
+The property suite never filters inputs according to the calculator's verdict.
+It reports supported and unsupported counts, checks SPF on every input, and fails
+on an invalid forwarding graph. A failing property is shrunk with an iteration
+budget and writes its complete scenario to `target/spraypoint-failures/`; the same
+JSON is printed in test output for sandboxed CI. Pass that file to `replay`.
+
+The cube seed is deliberately a compatible demonstration fixture. It does **not**
+establish support for every small graph or seed. Some connected graphs cannot
+complete the strict construction; those are returned as typed `Unsupported`
+results. No automatic SPF fallback is used. See [algorithm decisions](docs/algorithm.md)
+and [scenario semantics](docs/scenarios.md).
+
+## Layout
+
+- `spraypoint-core`: topology validation, SprayPoint/SPF calculation, portable FIB,
+  independent graph verifier, deterministic hashing/serialization, reconciliation.
+- `spraypoint-sim`: virtual event runner, flow tracing, accounting, graph generator,
+  comparison and replay CLI.
+- `scenarios`: versioned, reproducible examples and golden digests.
+
+This project is outside Nits Work tracking. This milestone has no deployment target.
