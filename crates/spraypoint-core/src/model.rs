@@ -1,3 +1,4 @@
+use crate::{Shared, SharedSlice};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -5,6 +6,10 @@ pub type Id = u32;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub enum Context {
     Spray,
     Pointing,
@@ -40,6 +45,10 @@ pub struct Link {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub struct Prefix {
     pub network: u32,
     pub length: u8,
@@ -99,6 +108,10 @@ pub fn invalid(detail: impl Into<String>) -> CalculationError {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub struct Nexthop {
     pub neighbor: Id,
     pub interface: Id,
@@ -107,6 +120,10 @@ pub struct Nexthop {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub enum Action {
     Deliver { host: Id, interface: Id },
     Group { id: u64 },
@@ -114,15 +131,23 @@ pub enum Action {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub struct Entry {
     pub prefix: Prefix,
     pub action: Action,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub struct RouterFib {
     pub ingress: BTreeMap<Id, Context>,
-    pub groups: BTreeMap<u64, Vec<Nexthop>>,
+    pub groups: BTreeMap<u64, SharedSlice<Nexthop>>,
     pub spray: BTreeMap<Id, Entry>,
     pub pointing: BTreeMap<Id, Entry>,
 }
@@ -147,8 +172,12 @@ impl RouterFib {
     }
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "rkyv-bench",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub struct ForwardingState {
-    pub routers: BTreeMap<Id, RouterFib>,
+    pub routers: BTreeMap<Id, Shared<RouterFib>>,
 }
 
 /// Indexed active physical graph, reusable by validators and traffic evaluation.

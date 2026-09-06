@@ -122,9 +122,9 @@ pub struct Snapshot {
     pub topology_synchronized: bool,
     pub reconciled: bool,
     pub operations: Vec<ForwardingOperation>,
-    pub flow_results: Vec<FlowResult>,
-    pub link_utilization: Vec<LinkLoad>,
-    pub metrics: Metrics,
+    pub flow_results: Shared<Vec<FlowResult>>,
+    pub link_utilization: Shared<Vec<LinkLoad>>,
+    pub metrics: Shared<Metrics>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Failure {
@@ -140,10 +140,10 @@ pub struct SimulationResult {
     pub final_known_topology: Topology,
     pub final_forwarding_state: ForwardingState,
     pub final_desired_state: ForwardingState,
-    pub flow_results: Vec<FlowResult>,
-    pub link_utilization: Vec<LinkLoad>,
+    pub flow_results: Shared<Vec<FlowResult>>,
+    pub link_utilization: Shared<Vec<LinkLoad>>,
     pub failures: Vec<Failure>,
-    pub metrics: Metrics,
+    pub metrics: Shared<Metrics>,
     pub warnings: Vec<String>,
     pub timeline: Vec<Snapshot>,
 }
@@ -448,122 +448,207 @@ fn add(a: &mut u64, b: u64) -> Result<(), String> {
     *a = a.checked_add(b).ok_or("demand accounting overflow")?;
     Ok(())
 }
-type Observation = (Vec<FlowResult>, Vec<LinkLoad>, Metrics);
-fn observe(
-    physical: &Topology,
-    hosts: &[Host],
-    flows: &[Flow],
-    active: &BTreeSet<u64>,
-    state: &ForwardingState,
-    seed: u64,
-) -> Result<Observation, String> {
-    let g = physical.graph();
-    let host_map: BTreeMap<_, _> = hosts.iter().map(|h| (h.id, h.clone())).collect();
-    let mut tracer = FlowTracer::new(&g, &host_map, state);
+type Observation = (
+    Shared<Vec<FlowResult>>,
+    Shared<Vec<LinkLoad>>,
+    Shared<Metrics>,
+);
+struct ObservationCache {
+    graph: Graph,
+    hosts: BTreeMap<Id, Host>,
+    components: BTreeMap<Id, Id>,
+    prefixes: BTreeMap<(Id, Context), PrefixRoutes>,
+    empty_loads: Vec<LinkLoad>,
+    load_indices: BTreeMap<(Id, Id, Id), usize>,
+}
+
+fn components(graph: &Graph) -> BTreeMap<Id, Id> {
     let mut components = BTreeMap::new();
-    for &u in g.adj.keys() {
+    for &u in graph.adj.keys() {
         if !components.contains_key(&u) {
-            for v in g.distances([u]).keys() {
+            for v in graph.distances([u]).keys() {
                 components.insert(*v, u);
             }
         }
     }
-    let mut loads: BTreeMap<(Id, Id, Id), LinkLoad> = BTreeMap::new();
-    for l in &physical.links {
-        let a = g.interfaces[&l.a].router;
-        let b = g.interfaces[&l.b].router;
-        for (from, to) in [(a, b), (b, a)] {
-            loads.insert(
-                (l.id, from, to),
-                LinkLoad {
-                    link: l.id,
+    components
+}
+
+impl ObservationCache {
+    fn new(physical: &Topology, hosts: &[Host]) -> Self {
+        let graph = physical.graph();
+        let mut empty_loads = Vec::with_capacity(physical.links.len() * 2);
+        for link in &physical.links {
+            let a = graph.interfaces[&link.a].router;
+            let b = graph.interfaces[&link.b].router;
+            for (from, to) in [(a, b), (b, a)] {
+                empty_loads.push(LinkLoad {
+                    link: link.id,
                     from,
                     to,
                     demand: 0,
-                    capacity: l.capacity,
-                },
-            );
-        }
-    }
-    let mut metrics = Metrics {
-        offered_demand: 0,
-        delivered_demand: 0,
-        dropped_demand: 0,
-        looped_demand: 0,
-        delivered_hops: vec![],
-        max_link_utilization: Ratio {
-            numerator: 0,
-            denominator: 1,
-        },
-        diversity: vec![],
-    };
-    type PathSet = BTreeSet<Vec<(Id, Id, Id)>>;
-    let mut diversity: BTreeMap<(Id, Id), PathSet> = BTreeMap::new();
-    let mut results = vec![];
-    for flow in flows.iter().filter(|f| active.contains(&f.flow_id)) {
-        let s = &host_map[&flow.src];
-        let d = &host_map[&flow.dst];
-        let reachable =
-            g.host_up(s) && g.host_up(d) && components.get(&s.router) == components.get(&d.router);
-        let result = tracer.trace(seed, flow, reachable);
-        add(&mut metrics.offered_demand, flow.demand)?;
-        match result.outcome {
-            Outcome::Delivered => {
-                add(&mut metrics.delivered_demand, flow.demand)?;
-                metrics.delivered_hops.push(result.hop_count);
+                    capacity: link.capacity,
+                });
             }
-            Outcome::Looped { .. } => add(&mut metrics.looped_demand, flow.demand)?,
-            _ => add(&mut metrics.dropped_demand, flow.demand)?,
         }
-        for h in &result.path {
-            add(
-                &mut loads.get_mut(&(h.link, h.router, h.next)).unwrap().demand,
-                flow.demand,
-            )?;
-        }
-        let paths = diversity.entry((flow.src, flow.dst)).or_default();
-        if result.outcome == Outcome::Delivered {
-            paths.insert(
-                result
-                    .path
-                    .iter()
-                    .map(|h| (h.link, h.router, h.next))
-                    .collect(),
-            );
-        }
-        results.push(result);
-    }
-    for ((src, dst), paths) in diversity {
-        let first: BTreeSet<_> = paths.iter().filter_map(|p| p.first()).collect();
-        let h = &host_map[&src];
-        let exposed = state
-            .routers
-            .get(&h.router)
-            .zip(tracer.lookup(h.router, Context::Spray, host_map[&dst].address))
-            .and_then(|(f, e)| match e.action {
-                Action::Group { id } => f.groups.get(&id).map(Vec::len),
-                _ => Some(0),
-            })
-            .unwrap_or(0);
-        metrics.diversity.push(Diversity {
-            src,
-            dst,
-            sampled_paths: paths.len(),
-            sampled_first_hops: first.len(),
-            exposed_first_hops: exposed,
-        });
-    }
-    for l in loads.values() {
-        let r = &metrics.max_link_utilization;
-        if l.demand as u128 * r.denominator as u128 > r.numerator as u128 * l.capacity as u128 {
-            metrics.max_link_utilization = Ratio {
-                numerator: l.demand,
-                denominator: l.capacity,
-            };
+        empty_loads.sort_by_key(|load| (load.link, load.from, load.to));
+        let load_indices = empty_loads
+            .iter()
+            .enumerate()
+            .map(|(i, load)| ((load.link, load.from, load.to), i))
+            .collect();
+        Self {
+            components: components(&graph),
+            graph,
+            hosts: hosts.iter().map(|host| (host.id, host.clone())).collect(),
+            prefixes: BTreeMap::new(),
+            empty_loads,
+            load_indices,
         }
     }
-    metrics.delivered_hops.sort();
-    Ok((results, loads.into_values().collect(), metrics))
+
+    fn refresh_physical(&mut self, physical: &Topology) {
+        self.graph = physical.graph();
+        self.components = components(&self.graph);
+        // v1 physical wiring, capacities and host attachments are immutable.
+    }
+
+    fn remove_router(&mut self, router: Id) {
+        self.prefixes.remove(&(router, Context::Spray));
+        self.prefixes.remove(&(router, Context::Pointing));
+    }
+
+    fn before_apply(&mut self, state: &ForwardingState, plan: &ReconcilePlan) {
+        if self.prefixes.is_empty() {
+            return;
+        }
+        for operation in &plan.operations {
+            match operation {
+                ForwardingOperation::PutEntry {
+                    router,
+                    context,
+                    host,
+                    entry,
+                } => {
+                    let previous = state
+                        .routers
+                        .get(router)
+                        .and_then(|fib| fib.table(*context).get(host));
+                    if previous.map(|e| e.prefix) != Some(entry.prefix) {
+                        self.prefixes.remove(&(*router, *context));
+                    }
+                }
+                ForwardingOperation::DeleteEntry {
+                    router, context, ..
+                } => {
+                    self.prefixes.remove(&(*router, *context));
+                }
+                ForwardingOperation::DeleteRouter { router } => self.remove_router(*router),
+                _ => {}
+            }
+        }
+    }
+
+    fn observe(
+        &mut self,
+        flows: &[Flow],
+        active: &BTreeSet<u64>,
+        state: &ForwardingState,
+        seed: u64,
+    ) -> Result<Observation, String> {
+        let g = &self.graph;
+        let host_map = &self.hosts;
+        let components = &self.components;
+        let prefixes = &mut self.prefixes;
+        let mut lookup = |router, context, address| {
+            let table = state.routers.get(&router)?.table(context);
+            let index = prefixes
+                .entry((router, context))
+                .or_insert_with(|| PrefixRoutes::new(table));
+            table.get(&index.lookup(address)?)
+        };
+        let mut loads = self.empty_loads.clone();
+        let mut metrics = Metrics {
+            offered_demand: 0,
+            delivered_demand: 0,
+            dropped_demand: 0,
+            looped_demand: 0,
+            delivered_hops: vec![],
+            max_link_utilization: Ratio {
+                numerator: 0,
+                denominator: 1,
+            },
+            diversity: vec![],
+        };
+        type PathSet = BTreeSet<Vec<(Id, Id, Id)>>;
+        let mut diversity: BTreeMap<(Id, Id), PathSet> = BTreeMap::new();
+        let mut results = vec![];
+        for flow in flows.iter().filter(|f| active.contains(&f.flow_id)) {
+            let s = &host_map[&flow.src];
+            let d = &host_map[&flow.dst];
+            let reachable = g.host_up(s)
+                && g.host_up(d)
+                && components.get(&s.router) == components.get(&d.router);
+            let result = trace_flow_using(g, host_map, state, seed, flow, reachable, &mut lookup);
+            add(&mut metrics.offered_demand, flow.demand)?;
+            match result.outcome {
+                Outcome::Delivered => {
+                    add(&mut metrics.delivered_demand, flow.demand)?;
+                    metrics.delivered_hops.push(result.hop_count);
+                }
+                Outcome::Looped { .. } => add(&mut metrics.looped_demand, flow.demand)?,
+                _ => add(&mut metrics.dropped_demand, flow.demand)?,
+            }
+            for h in &result.path {
+                add(
+                    &mut loads[self.load_indices[&(h.link, h.router, h.next)]].demand,
+                    flow.demand,
+                )?;
+            }
+            let paths = diversity.entry((flow.src, flow.dst)).or_default();
+            if result.outcome == Outcome::Delivered {
+                paths.insert(
+                    result
+                        .path
+                        .iter()
+                        .map(|h| (h.link, h.router, h.next))
+                        .collect(),
+                );
+            }
+            results.push(result);
+        }
+        for ((src, dst), paths) in diversity {
+            let first: BTreeSet<_> = paths.iter().filter_map(|p| p.first()).collect();
+            let h = &host_map[&src];
+            let exposed = state
+                .routers
+                .get(&h.router)
+                .zip(lookup(h.router, Context::Spray, host_map[&dst].address))
+                .and_then(|(f, e)| match e.action {
+                    Action::Group { id } => f.groups.get(&id).map(|hops| hops.len()),
+                    _ => Some(0),
+                })
+                .unwrap_or(0);
+            metrics.diversity.push(Diversity {
+                src,
+                dst,
+                sampled_paths: paths.len(),
+                sampled_first_hops: first.len(),
+                exposed_first_hops: exposed,
+            });
+        }
+        for l in &loads {
+            let r = &metrics.max_link_utilization;
+            if l.demand as u128 * r.denominator as u128 > r.numerator as u128 * l.capacity as u128 {
+                metrics.max_link_utilization = Ratio {
+                    numerator: l.demand,
+                    denominator: l.capacity,
+                };
+            }
+        }
+        metrics.delivered_hops.sort();
+        Ok((results.into(), loads.into(), metrics.into()))
+    }
 }
 
 pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
@@ -574,53 +659,64 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
     let mut desired = ForwardingState::default();
     let mut active = BTreeSet::new();
     let mut failures = vec![];
-    let mut timeline = vec![];
+    let mut timeline: Vec<Snapshot> = vec![];
+    let mut observations = ObservationCache::new(&physical, &s.hosts);
     let mut warnings = BTreeSet::new();
     let mut desired_view = None;
     let mut forwarding_digest: Option<String> = None;
     for e in &s.events {
         let mut operations = vec![];
+        let mut physical_changed = false;
+        let mut observation_changed = false;
         match &e.action {
             EventAction::LinkState { link, up } => {
-                physical
-                    .links
-                    .iter_mut()
-                    .find(|l| l.id == *link)
-                    .unwrap()
-                    .up = *up
+                let link = physical.links.iter_mut().find(|l| l.id == *link).unwrap();
+                physical_changed = link.up != *up;
+                link.up = *up;
             }
             EventAction::RouterState { router, up } => {
-                physical
+                let node = physical
                     .routers
                     .iter_mut()
                     .find(|r| r.id == *router)
-                    .unwrap()
-                    .up = *up;
+                    .unwrap();
+                physical_changed = node.up != *up;
+                node.up = *up;
                 if !up && installed.routers.remove(router).is_some() {
                     forwarding_digest = None;
+                    observations.remove_router(*router);
+                    observation_changed = true;
                 }
             }
             EventAction::InterfaceState { interface, up } => {
-                physical
+                let interface = physical
                     .interfaces
                     .iter_mut()
                     .find(|i| i.id == *interface)
-                    .unwrap()
-                    .up = *up
+                    .unwrap();
+                physical_changed = interface.up != *up;
+                interface.up = *up;
             }
             EventAction::TopologyUpdate { topology } => known = topology.clone(),
             EventAction::ObserveTopology => known = physical.clone(),
-            EventAction::TrafficStart { flow_ids } => active.extend(
-                flow_ids
-                    .clone()
-                    .unwrap_or_else(|| s.flows.iter().map(|f| f.flow_id).collect()),
-            ),
+            EventAction::TrafficStart { flow_ids } => {
+                if let Some(ids) = flow_ids {
+                    for &id in ids {
+                        observation_changed |= active.insert(id);
+                    }
+                } else {
+                    for flow in &s.flows {
+                        observation_changed |= active.insert(flow.flow_id);
+                    }
+                }
+            }
             EventAction::TrafficStop { flow_ids } => {
                 if let Some(ids) = flow_ids {
                     for id in ids {
-                        active.remove(id);
+                        observation_changed |= active.remove(id);
                     }
                 } else {
+                    observation_changed = !active.is_empty();
                     active.clear();
                 }
             }
@@ -648,14 +744,39 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
                     };
                     if !plan.operations.is_empty() {
                         forwarding_digest = None;
+                        observation_changed = true;
                     }
-                    plan.apply(&mut installed)?;
+                    observations.before_apply(&installed, &plan);
+                    // The desired FIB has already passed the independent verifier.
+                    // Keep the operation log, but install shared router values instead
+                    // of rebuilding identical maps one operation at a time.
+                    match router {
+                        Some(router) => {
+                            if let Some(fib) = desired.routers.get(router) {
+                                installed.routers.insert(*router, fib.clone());
+                            } else {
+                                installed.routers.remove(router);
+                            }
+                        }
+                        None => installed = desired.clone(),
+                    }
                     operations = plan.operations;
                 }
             }
         }
-        let (flow_results, link_utilization, metrics) =
-            observe(&physical, &s.hosts, &s.flows, &active, &installed, s.seed)?;
+        if physical_changed {
+            observations.refresh_physical(&physical);
+            observation_changed = true;
+        }
+        let previous = timeline.last().filter(|_| !observation_changed);
+        let (flow_results, link_utilization, metrics) = match previous {
+            Some(last) => (
+                last.flow_results.clone(),
+                last.link_utilization.clone(),
+                last.metrics.clone(),
+            ),
+            None => observations.observe(&s.flows, &active, &installed, s.seed)?,
+        };
         let current_digest = match &forwarding_digest {
             Some(value) => value.clone(),
             None => {
@@ -682,7 +803,7 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
             last.link_utilization.clone(),
             last.metrics.clone(),
         ),
-        None => observe(&physical, &s.hosts, &s.flows, &active, &installed, s.seed)?,
+        None => observations.observe(&s.flows, &active, &installed, s.seed)?,
     };
     Ok(SimulationResult {
         version: 1,
@@ -716,4 +837,104 @@ pub fn compare(scenario: &Scenario) -> Result<Comparison, String> {
         spraypoint,
         spf_ecmp: run(&baseline)?,
     })
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn warm_observations_match_fresh_after_prefix_action_group_and_physical_changes() {
+        let mut scenario = crate::cube_scenario(72555, 4);
+        let original = calculate(
+            &scenario.topology,
+            &scenario.hosts,
+            scenario.seed,
+            &scenario.strategy,
+        )
+        .unwrap()
+        .forwarding;
+        let mut installed = original.clone();
+        let active = scenario.flows.iter().map(|f| f.flow_id).collect();
+        let mut cache = ObservationCache::new(&scenario.topology, &scenario.hosts);
+        cache
+            .observe(&scenario.flows, &active, &installed, scenario.seed)
+            .unwrap();
+        let operations = [
+            ForwardingOperation::PutEntry {
+                router: 0,
+                context: Context::Spray,
+                host: 1,
+                entry: Entry {
+                    prefix: scenario.hosts[1].prefix,
+                    action: Action::Unreachable,
+                },
+            },
+            ForwardingOperation::PutEntry {
+                router: 0,
+                context: Context::Spray,
+                host: 999,
+                entry: Entry {
+                    prefix: Prefix {
+                        network: scenario.hosts[2].address,
+                        length: 32,
+                    },
+                    action: Action::Unreachable,
+                },
+            },
+            ForwardingOperation::DeleteEntry {
+                router: 0,
+                context: Context::Spray,
+                host: 999,
+            },
+            ForwardingOperation::PutEntry {
+                router: 0,
+                context: Context::Spray,
+                host: 1,
+                entry: Entry {
+                    prefix: Prefix {
+                        network: scenario.hosts[3].address,
+                        length: 32,
+                    },
+                    action: Action::Unreachable,
+                },
+            },
+            ForwardingOperation::PutGroup {
+                router: 0,
+                id: 0,
+                hops: vec![original.routers[&0].groups[&0][0].clone()].into(),
+            },
+            ForwardingOperation::DeleteRouter { router: 0 },
+        ];
+        for operation in operations {
+            let plan = ReconcilePlan {
+                operations: vec![operation],
+            };
+            cache.before_apply(&installed, &plan);
+            plan.apply(&mut installed).unwrap();
+            assert_eq!(
+                cache
+                    .observe(&scenario.flows, &active, &installed, scenario.seed)
+                    .unwrap(),
+                ObservationCache::new(&scenario.topology, &scenario.hosts)
+                    .observe(&scenario.flows, &active, &installed, scenario.seed)
+                    .unwrap()
+            );
+        }
+        let plan = ReconcilePlan::between(&installed, &original);
+        cache.before_apply(&installed, &plan);
+        plan.apply(&mut installed).unwrap();
+        for up in [true, false, false, true] {
+            scenario.topology.links[0].up = up;
+            cache.refresh_physical(&scenario.topology);
+            assert_eq!(
+                cache
+                    .observe(&scenario.flows, &active, &installed, scenario.seed)
+                    .unwrap(),
+                ObservationCache::new(&scenario.topology, &scenario.hosts)
+                    .observe(&scenario.flows, &active, &installed, scenario.seed)
+                    .unwrap()
+            );
+        }
+    }
 }

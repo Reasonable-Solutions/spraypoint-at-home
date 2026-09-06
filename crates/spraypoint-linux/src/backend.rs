@@ -477,7 +477,7 @@ impl ForwardingBackend for LinuxBackend {
                 hops.push(self.expected_hop(iface)?);
             }
             hops.sort();
-            fib.groups.insert((id - GROUP_BASE) as u64, hops);
+            fib.groups.insert((id - GROUP_BASE) as u64, hops.into());
         }
         for b in &rules {
             let a = attrs(&b[12..])?;
@@ -597,7 +597,7 @@ impl ForwardingBackend for LinuxBackend {
         let exists = !routes.is_empty() || !rules.is_empty() || !fib.groups.is_empty();
         Ok(ForwardingState {
             routers: if exists {
-                [(self.bindings.router, fib)].into()
+                [(self.bindings.router, fib.into())].into()
             } else {
                 BTreeMap::new()
             },

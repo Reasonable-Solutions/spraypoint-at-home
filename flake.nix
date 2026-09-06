@@ -53,11 +53,11 @@
         formatter = pkgs.nixfmt-tree;
         checks = {
           inherit spraypoint-sim;
-          tests = craneLib.cargoNextest withArtifacts;
+          tests = craneLib.cargoNextest (withArtifacts // { cargoExtraArgs = "--all-features"; });
           clippy = craneLib.cargoClippy (
             withArtifacts
             // {
-              cargoClippyExtraArgs = "--workspace --all-targets -- --deny warnings";
+              cargoClippyExtraArgs = "--workspace --all-targets --all-features -- --deny warnings";
             }
           );
           docs = craneLib.cargoDoc (
@@ -91,7 +91,7 @@
             // {
               pname = "spraypoint-benchmarks";
               doInstallCargoArtifacts = false;
-              buildPhaseCargoCommand = "cargo bench --workspace --no-run";
+              buildPhaseCargoCommand = "cargo bench --workspace --all-features --no-run";
             }
           );
         }

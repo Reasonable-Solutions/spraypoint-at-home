@@ -4,7 +4,11 @@ version.workspace = true
 edition.workspace = true
 license = "MIT"
 
+[features]
+rkyv-bench = ["dep:rkyv", "spraypoint-core/rkyv-bench"]
+
 [dependencies]
+rkyv = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 spraypoint-core = { path = "../spraypoint-core" }
@@ -19,4 +23,13 @@ harness = false
 
 [[bench]]
 name = "phases"
+harness = false
+
+[[bench]]
+name = "archive"
+harness = false
+required-features = ["rkyv-bench"]
+
+[[bench]]
+name = "allocations"
 harness = false

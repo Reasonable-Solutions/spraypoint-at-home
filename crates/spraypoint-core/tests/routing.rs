@@ -112,9 +112,12 @@ proptest! {
             });
         }
         let index = PrefixIndex::new(&fib.spray);
+        let routes = PrefixRoutes::new(&fib.spray);
         prop_assert_eq!(index.lookup(address), fib.lookup(Context::Spray, address));
+        prop_assert_eq!(routes.lookup(address).and_then(|id| fib.spray.get(&id)), fib.lookup(Context::Spray, address));
         for entry in fib.spray.values() {
             prop_assert_eq!(index.lookup(entry.prefix.network), fib.lookup(Context::Spray, entry.prefix.network));
+            prop_assert_eq!(routes.lookup(entry.prefix.network).and_then(|id| fib.spray.get(&id)), fib.lookup(Context::Spray, entry.prefix.network));
         }
     }
 }
@@ -260,8 +263,16 @@ fn independent_verifier_rejects_a_cycle_and_invalid_edge() {
         .find(|h| h.neighbor == 0)
         .unwrap()
         .clone();
-    s.routers.get_mut(&0).unwrap().groups.insert(3, vec![a]);
-    s.routers.get_mut(&1).unwrap().groups.insert(3, vec![b]);
+    s.routers
+        .get_mut(&0)
+        .unwrap()
+        .groups
+        .insert(3, vec![a].into());
+    s.routers
+        .get_mut(&1)
+        .unwrap()
+        .groups
+        .insert(3, vec![b].into());
     assert!(validate_forwarding(&t, &h, &s)
         .unwrap_err()
         .contains("cycle"));

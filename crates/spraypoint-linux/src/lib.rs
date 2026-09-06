@@ -140,7 +140,11 @@ mod tests {
     #[test]
     fn projection_does_not_keep_other_routers() {
         let mut s = ForwardingState {
-            routers: [(1, RouterFib::default()), (2, RouterFib::default())].into(),
+            routers: [
+                (1, RouterFib::default().into()),
+                (2, RouterFib::default().into()),
+            ]
+            .into(),
         };
         assert_eq!(local_state(&mut s, 1).routers.len(), 1);
         assert!(!s.routers.contains_key(&1));
