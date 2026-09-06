@@ -1,9 +1,11 @@
 //! Pure routing, portable forwarding state, and reconciliation for SprayPoint.
+mod index;
 mod model;
 mod reconcile;
 mod routing;
 mod verify;
 
+pub use index::PrefixIndex;
 pub use model::*;
 pub use reconcile::*;
 pub use routing::*;
@@ -30,6 +32,18 @@ pub fn canonical<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, serde_json::
     Ok(bytes)
 }
 
+/// Streams canonical JSON with bounded buffering, including its final newline.
+pub fn write_canonical<T: serde::Serialize>(
+    value: &T,
+    writer: impl std::io::Write,
+) -> Result<(), serde_json::Error> {
+    use std::io::Write;
+    let mut writer = std::io::BufWriter::with_capacity(64 * 1024, writer);
+    serde_json::to_writer(&mut writer, value)?;
+    writer.write_all(b"\n").map_err(serde_json::Error::io)?;
+    writer.flush().map_err(serde_json::Error::io)
+}
+
 pub fn digest<T: serde::Serialize>(domain: &str, value: &T) -> Result<String, serde_json::Error> {
     let mut h = blake3::Hasher::new();
     h.update(domain.as_bytes());
@@ -44,7 +58,6 @@ pub fn digest<T: serde::Serialize>(domain: &str, value: &T) -> Result<String, se
             Ok(())
         }
     }
-    serde_json::to_writer(Sink(&mut h), value)?;
-    h.update(b"\n");
+    write_canonical(value, Sink(&mut h))?;
     Ok(h.finalize().to_hex().to_string())
 }

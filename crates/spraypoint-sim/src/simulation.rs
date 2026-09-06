@@ -253,7 +253,52 @@ impl Scenario {
     }
 }
 
-/// Interpretation only: no routing strategy, waypoint, or shortest-path decisions.
+/// Reuses prefix indices across flows borrowing the same installed state.
+/// Dropping the tracer before mutation prevents stale lookup indices.
+pub struct FlowTracer<'a> {
+    graph: &'a Graph,
+    hosts: &'a BTreeMap<Id, Host>,
+    state: &'a ForwardingState,
+    prefixes: BTreeMap<(Id, Context), PrefixIndex<'a>>,
+}
+
+impl<'a> FlowTracer<'a> {
+    pub fn new(
+        graph: &'a Graph,
+        hosts: &'a BTreeMap<Id, Host>,
+        state: &'a ForwardingState,
+    ) -> Self {
+        Self {
+            graph,
+            hosts,
+            state,
+            prefixes: BTreeMap::new(),
+        }
+    }
+
+    fn lookup(&mut self, router: Id, context: Context, address: u32) -> Option<&'a Entry> {
+        let fib = self.state.routers.get(&router)?;
+        self.prefixes
+            .entry((router, context))
+            .or_insert_with(|| PrefixIndex::new(fib.table(context)))
+            .lookup(address)
+    }
+
+    pub fn trace(&mut self, seed: u64, flow: &Flow, physically_reachable: bool) -> FlowResult {
+        trace_flow_using(
+            self.graph,
+            self.hosts,
+            self.state,
+            seed,
+            flow,
+            physically_reachable,
+            |router, context, address| self.lookup(router, context, address),
+        )
+    }
+}
+
+/// One-off interpretation; use FlowTracer to amortize prefix indexing across a batch.
+/// No routing strategy, waypoint, or shortest-path decisions are made here.
 pub fn trace_flow(
     g: &Graph,
     hosts: &BTreeMap<Id, Host>,
@@ -261,6 +306,26 @@ pub fn trace_flow(
     seed: u64,
     flow: &Flow,
     physically_reachable: bool,
+) -> FlowResult {
+    trace_flow_using(
+        g,
+        hosts,
+        state,
+        seed,
+        flow,
+        physically_reachable,
+        |router, context, address| state.routers[&router].lookup(context, address),
+    )
+}
+
+fn trace_flow_using<'a>(
+    g: &Graph,
+    hosts: &BTreeMap<Id, Host>,
+    state: &'a ForwardingState,
+    seed: u64,
+    flow: &Flow,
+    physically_reachable: bool,
+    mut lookup: impl FnMut(Id, Context, u32) -> Option<&'a Entry>,
 ) -> FlowResult {
     let src = &hosts[&flow.src];
     let dst = &hosts[&flow.dst];
@@ -293,7 +358,7 @@ pub fn trace_flow(
         if let Some(start) = visited.insert((router, context), path.len()) {
             break Outcome::Looped { cycle_start: start };
         }
-        let Some(entry) = fib.lookup(context, dst.address) else {
+        let Some(entry) = lookup(router, context, dst.address) else {
             break fail("no_route");
         };
         match entry.action {
@@ -394,6 +459,7 @@ fn observe(
 ) -> Result<Observation, String> {
     let g = physical.graph();
     let host_map: BTreeMap<_, _> = hosts.iter().map(|h| (h.id, h.clone())).collect();
+    let mut tracer = FlowTracer::new(&g, &host_map, state);
     let mut components = BTreeMap::new();
     for &u in g.adj.keys() {
         if !components.contains_key(&u) {
@@ -439,7 +505,7 @@ fn observe(
         let d = &host_map[&flow.dst];
         let reachable =
             g.host_up(s) && g.host_up(d) && components.get(&s.router) == components.get(&d.router);
-        let result = trace_flow(&g, &host_map, state, seed, flow, reachable);
+        let result = tracer.trace(seed, flow, reachable);
         add(&mut metrics.offered_demand, flow.demand)?;
         match result.outcome {
             Outcome::Delivered => {
@@ -473,10 +539,7 @@ fn observe(
         let exposed = state
             .routers
             .get(&h.router)
-            .and_then(|f| {
-                f.lookup(Context::Spray, host_map[&dst].address)
-                    .map(|e| (f, e))
-            })
+            .zip(tracer.lookup(h.router, Context::Spray, host_map[&dst].address))
             .and_then(|(f, e)| match e.action {
                 Action::Group { id } => f.groups.get(&id).map(Vec::len),
                 _ => Some(0),
@@ -514,6 +577,7 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
     let mut timeline = vec![];
     let mut warnings = BTreeSet::new();
     let mut desired_view = None;
+    let mut forwarding_digest: Option<String> = None;
     for e in &s.events {
         let mut operations = vec![];
         match &e.action {
@@ -532,8 +596,8 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
                     .find(|r| r.id == *router)
                     .unwrap()
                     .up = *up;
-                if !up {
-                    installed.routers.remove(router);
+                if !up && installed.routers.remove(router).is_some() {
+                    forwarding_digest = None;
                 }
             }
             EventAction::InterfaceState { interface, up } => {
@@ -561,38 +625,49 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
                 }
             }
             EventAction::Reconcile { router } => {
-                match calculate(&known, &s.hosts, s.seed, &s.strategy) {
-                    Err(error) => failures.push(Failure {
-                        time: e.time,
-                        sequence: e.sequence,
-                        error,
-                    }),
-                    Ok(calculation) => {
-                        warnings.extend(calculation.warnings);
-                        desired = calculation.forwarding;
-                        desired_view = Some(known.clone());
-                        let mut target = desired.clone();
-                        if let Some(router) = router {
-                            target = installed.clone();
-                            if let Some(fib) = desired.routers.get(router) {
-                                target.routers.insert(*router, fib.clone());
-                            } else {
-                                target.routers.remove(router);
-                            }
+                // Hosts, seed and strategy are fixed for this run. Cache only successful
+                // calculations of the supplied view; failed attempts still emit failures.
+                if desired_view.as_ref() != Some(&known) {
+                    match calculate(&known, &s.hosts, s.seed, &s.strategy) {
+                        Err(error) => failures.push(Failure {
+                            time: e.time,
+                            sequence: e.sequence,
+                            error,
+                        }),
+                        Ok(calculation) => {
+                            warnings.extend(calculation.warnings);
+                            desired = calculation.forwarding;
+                            desired_view = Some(known.clone());
                         }
-                        let plan = ReconcilePlan::between(&installed, &target);
-                        plan.apply(&mut installed)?;
-                        operations = plan.operations;
                     }
+                }
+                if desired_view.as_ref() == Some(&known) {
+                    let plan = match router {
+                        Some(router) => ReconcilePlan::for_router(&installed, &desired, *router),
+                        None => ReconcilePlan::between(&installed, &desired),
+                    };
+                    if !plan.operations.is_empty() {
+                        forwarding_digest = None;
+                    }
+                    plan.apply(&mut installed)?;
+                    operations = plan.operations;
                 }
             }
         }
         let (flow_results, link_utilization, metrics) =
             observe(&physical, &s.hosts, &s.flows, &active, &installed, s.seed)?;
+        let current_digest = match &forwarding_digest {
+            Some(value) => value.clone(),
+            None => {
+                let value = digest("forwarding-v1", &installed).map_err(|e| e.to_string())?;
+                forwarding_digest = Some(value.clone());
+                value
+            }
+        };
         timeline.push(Snapshot {
             time: e.time,
             sequence: e.sequence,
-            forwarding_digest: digest("forwarding-v1", &installed).map_err(|e| e.to_string())?,
+            forwarding_digest: current_digest,
             topology_synchronized: known == physical,
             reconciled: desired_view.as_ref() == Some(&known) && installed == desired,
             operations,
@@ -601,8 +676,14 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
             metrics,
         });
     }
-    let (flow_results, link_utilization, metrics) =
-        observe(&physical, &s.hosts, &s.flows, &active, &installed, s.seed)?;
+    let (flow_results, link_utilization, metrics) = match timeline.last() {
+        Some(last) => (
+            last.flow_results.clone(),
+            last.link_utilization.clone(),
+            last.metrics.clone(),
+        ),
+        None => observe(&physical, &s.hosts, &s.flows, &active, &installed, s.seed)?,
+    };
     Ok(SimulationResult {
         version: 1,
         scenario_digest: digest("spraypoint-scenario-v1", &s).map_err(|e| e.to_string())?,

@@ -1,3 +1,4 @@
+use proptest::prelude::*;
 use spraypoint_core::*;
 
 fn square() -> (Topology, Vec<Host>) {
@@ -67,6 +68,120 @@ fn fixed_hash_and_canonical_vectors() {
         b"{\"a\":[2,1],\"z\":1}\n"
     );
     assert_ne!(digest("a", &0).unwrap(), digest("b", &0).unwrap());
+}
+
+#[test]
+fn canonical_stream_and_digest_match_bytes_across_buffer_boundaries() {
+    let value = vec!["escaped \" string\n and unicode: åäö"; 10000];
+    let bytes = canonical(&value).unwrap();
+    let mut streamed = vec![];
+    write_canonical(&value, &mut streamed).unwrap();
+    assert_eq!(streamed, bytes);
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"stream-test\0");
+    hasher.update(&bytes);
+    assert_eq!(
+        digest("stream-test", &value).unwrap(),
+        hasher.finalize().to_hex().to_string()
+    );
+
+    struct FlushError;
+    impl std::io::Write for FlushError {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::Error::other("flush failed"))
+        }
+    }
+    assert!(write_canonical(&value, FlushError).unwrap_err().is_io());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { rng_seed: proptest::test_runner::RngSeed::Fixed(42), ..ProptestConfig::default() })]
+    #[test]
+    fn indexed_prefixes_match_linear_lookup(
+        prefixes in prop::collection::vec((any::<u32>(), 0u8..40), 0..100),
+        address in any::<u32>(),
+    ) {
+        let mut fib = RouterFib::default();
+        for (host, (network, length)) in prefixes.into_iter().enumerate() {
+            fib.spray.insert(host as Id, Entry {
+                prefix: Prefix { network, length },
+                action: Action::Deliver { host: host as Id, interface: 0 },
+            });
+        }
+        let index = PrefixIndex::new(&fib.spray);
+        prop_assert_eq!(index.lookup(address), fib.lookup(Context::Spray, address));
+        for entry in fib.spray.values() {
+            prop_assert_eq!(index.lookup(entry.prefix.network), fib.lookup(Context::Spray, entry.prefix.network));
+        }
+    }
+}
+
+#[test]
+fn indexed_prefix_boundaries_and_equal_length_ties() {
+    let mut fib = RouterFib::default();
+    for (host, network, length) in [
+        (1, 0, 0),
+        (2, 0x0a000000, 8),
+        (3, 0x0affffff, 8),
+        (4, 0x0a000001, 32),
+        (5, u32::MAX, 32),
+        (6, 0x0a000001, 33),
+    ] {
+        fib.pointing.insert(
+            host,
+            Entry {
+                prefix: Prefix { network, length },
+                action: Action::Group { id: host as u64 },
+            },
+        );
+    }
+    let index = PrefixIndex::new(&fib.pointing);
+    for address in [
+        0,
+        0x09ffffff,
+        0x0a000000,
+        0x0a000001,
+        0x0affffff,
+        0x0b000000,
+        u32::MAX,
+    ] {
+        assert_eq!(
+            index.lookup(address),
+            fib.lookup(Context::Pointing, address)
+        );
+    }
+    assert_eq!(
+        index.lookup(0x0a123456).unwrap().action,
+        Action::Group { id: 3 }
+    );
+}
+
+#[test]
+fn single_router_plan_matches_full_target_diff() {
+    let (topology, hosts) = square();
+    let state = calculate_spf_ecmp(&topology, &hosts).unwrap().forwarding;
+    for actual in [&ForwardingState::default(), &state] {
+        for desired in [&ForwardingState::default(), &state] {
+            for router in [0, 1, 2, 3, u32::MAX] {
+                let mut target = actual.clone();
+                match desired.routers.get(&router) {
+                    Some(fib) => {
+                        target.routers.insert(router, fib.clone());
+                    }
+                    None => {
+                        target.routers.remove(&router);
+                    }
+                }
+                assert_eq!(
+                    ReconcilePlan::for_router(actual, desired, router),
+                    ReconcilePlan::between(actual, &target)
+                );
+            }
+        }
+    }
 }
 #[test]
 fn level_formula_and_input_validation() {

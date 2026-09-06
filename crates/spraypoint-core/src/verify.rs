@@ -9,17 +9,19 @@ pub fn validate_forwarding(
 ) -> Result<(), String> {
     topology.validate(hosts).map_err(|e| e.to_string())?;
     let g = topology.graph();
+    let mut bfs = crate::index::Bfs::new(&g);
     if state.routers.keys().ne(g.adj.keys()) {
         return Err("installed router set differs from active topology".into());
     }
+    let mut ingress: BTreeMap<Id, BTreeMap<Id, Context>> =
+        g.adj.keys().map(|&u| (u, BTreeMap::new())).collect();
+    for i in g.interfaces.values().filter(|i| i.up) {
+        if let Some(bindings) = ingress.get_mut(&i.router) {
+            bindings.insert(i.id, i.context);
+        }
+    }
     for (&u, fib) in &state.routers {
-        let ingress: BTreeMap<_, _> = g
-            .interfaces
-            .values()
-            .filter(|i| i.router == u && i.up)
-            .map(|i| (i.id, i.context))
-            .collect();
-        if fib.ingress != ingress {
+        if fib.ingress != ingress[&u] {
             return Err(format!("router {u}: incorrect ingress contexts"));
         }
         for hops in fib.groups.values() {
@@ -56,7 +58,7 @@ pub fn validate_forwarding(
     }
     for host in hosts {
         let reachable = if g.host_up(host) {
-            g.distances([host.router])
+            bfs.distances([host.router])
         } else {
             BTreeMap::new()
         };

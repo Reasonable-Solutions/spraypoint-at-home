@@ -70,7 +70,16 @@ semantic sets, compact encoding, and one final newline. Event order is semantic.
 Integers have fixed-width serialized meanings; usize indices/counts are bounded
 by input size. BLAKE3 hashes a UTF-8 domain, NUL separator, and canonical bytes.
 Schema/hash changes require a version change and new golden vectors. Hashing streams
-directly into BLAKE3 to avoid materializing another million-entry JSON tree.
+into BLAKE3 through a bounded buffer to avoid tiny hasher updates and materializing
+another million-entry JSON tree. CLI JSON output uses the same buffered stream.
+
+Execution indices are separate from serialized state. Repeated calculator and
+verifier BFS queries use dense scratch arrays keyed by an explicit ID mapping.
+Flow batches borrow prefix indices from installed tables, preserving longest-prefix
+lookup even for stale or incomplete state. A run reuses successful calculations
+while its supplied topology is unchanged, and reuses the forwarding digest until
+installed state changes. Per-router reconciliation diffs only that router. These
+optimizations preserve schema-v1 bytes, hashes, events, and failure reporting.
 
 The independent verifier checks real topology edges and delivery attachments, then
 removes destination-rooted sinks from each pointing graph. All reachable nodes must

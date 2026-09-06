@@ -42,8 +42,19 @@ pub struct ReconcilePlan {
 }
 impl ReconcilePlan {
     pub fn between(actual: &ForwardingState, desired: &ForwardingState) -> Self {
+        Self::selected(actual, desired, None)
+    }
+    /// Plans only one router, without cloning the rest of the fabric.
+    pub fn for_router(actual: &ForwardingState, desired: &ForwardingState, router: Id) -> Self {
+        Self::selected(actual, desired, Some(router))
+    }
+    fn selected(actual: &ForwardingState, desired: &ForwardingState, only: Option<Id>) -> Self {
         let mut operations = vec![];
-        for (&router, want) in &desired.routers {
+        for (&router, want) in desired
+            .routers
+            .iter()
+            .filter(|(&r, _)| only.is_none_or(|id| id == r))
+        {
             let empty = RouterFib::default();
             let have = actual.routers.get(&router).unwrap_or(&empty);
             if !actual.routers.contains_key(&router) {
@@ -91,7 +102,11 @@ impl ReconcilePlan {
                 }
             }
         }
-        for &router in actual.routers.keys() {
+        for &router in actual
+            .routers
+            .keys()
+            .filter(|&&r| only.is_none_or(|id| id == r))
+        {
             if !desired.routers.contains_key(&router) {
                 operations.push(ForwardingOperation::DeleteRouter { router });
             }

@@ -43,8 +43,16 @@ without expanding traffic to a million flows.
 nix develop -c cargo test --workspace
 nix develop -c cargo test -p spraypoint-sim --test properties -- --nocapture
 nix develop -c cargo bench -p spraypoint-sim --bench scale
+nix develop -c cargo bench -p spraypoint-sim --bench phases
 nix flake check
 ```
+
+`scale` measures complete runs, including calculation, and reports rejected
+SprayPoint constructions explicitly. `phases` isolates calculation, verification,
+canonical serialization, hashing, tracing with cold/warm prefix indices, and
+reconciliation on an accepted 1,000-router fixture. Timings are exploratory;
+neither harness establishes statistical confidence or performance thresholds.
+See [performance measurements](docs/performance.md) for the first optimization results.
 
 Tests cover every single cube link/router failure, restoration, stale FIB drops,
 all-choice pointing termination, reconciliation retries after partial application,

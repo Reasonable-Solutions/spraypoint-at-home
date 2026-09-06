@@ -63,7 +63,7 @@ pub struct Calculation {
 
 fn select<T: Clone>(values: &[T], count: usize, score: impl Fn(&T) -> (u64, Id)) -> Vec<T> {
     let mut ranked = values.to_vec();
-    ranked.sort_by_key(score);
+    ranked.sort_by_cached_key(score);
     ranked.truncate(count);
     ranked
 }
@@ -78,12 +78,13 @@ fn unsupported(t: Id, r: Option<Id>, reason: &str) -> CalculationError {
 type Parents = BTreeMap<Id, Vec<Nexthop>>;
 fn pointing(
     g: &Graph,
+    bfs: &mut crate::index::Bfs,
     t: Id,
     seed: u64,
     params: Params,
     count: usize,
 ) -> Result<(Parents, DestinationLevels), CalculationError> {
-    let reachable = g.distances([t]);
+    let reachable = bfs.distances([t]);
     let first: BTreeSet<_> = g.adj[&t].iter().map(|h| h.neighbor).collect();
     let mut used = first.clone();
     used.insert(t);
@@ -133,7 +134,7 @@ fn pointing(
     if !outer.is_empty() && inner.is_empty() {
         return Err(unsupported(t, None, "outer ring has no inner-ring target"));
     }
-    let distances = g.distances(inner.iter().copied());
+    let distances = bfs.distances(inner.iter().copied());
     let mut parents = BTreeMap::new();
     for &u in reachable.keys().filter(|&&u| u != t) {
         let (candidates, domain): (Vec<_>, u64) = if levels[0].contains(&u) {
@@ -214,25 +215,19 @@ pub fn calculate(
 ) -> Result<Calculation, CalculationError> {
     topology.validate(hosts)?;
     let g = topology.graph();
+    let mut bfs = crate::index::Bfs::new(&g);
     let count = match strategy {
         Strategy::Spraypoint { params } => params.level_count(topology.routers.len())?,
         _ => 0,
     };
     let mut state = ForwardingState::default();
     for &u in g.adj.keys() {
-        let ingress = g
-            .interfaces
-            .values()
-            .filter(|i| i.router == u && i.up)
-            .map(|i| (i.id, i.context))
-            .collect();
-        state.routers.insert(
-            u,
-            RouterFib {
-                ingress,
-                ..Default::default()
-            },
-        );
+        state.routers.insert(u, RouterFib::default());
+    }
+    for i in g.interfaces.values().filter(|i| i.up) {
+        if let Some(fib) = state.routers.get_mut(&i.router) {
+            fib.ingress.insert(i.id, i.context);
+        }
     }
     let destinations: BTreeSet<_> = hosts
         .iter()
@@ -244,12 +239,12 @@ pub fn calculate(
     for t in destinations {
         let parents = match strategy {
             Strategy::Spraypoint { params } => {
-                let (p, l) = pointing(&g, t, seed, *params, count)?;
+                let (p, l) = pointing(&g, &mut bfs, t, seed, *params, count)?;
                 levels.push(l);
                 p
             }
             Strategy::SpfEcmp => {
-                let distances = g.distances([t]);
+                let distances = bfs.distances([t]);
                 distances
                     .iter()
                     .filter(|(&u, _)| u != t)

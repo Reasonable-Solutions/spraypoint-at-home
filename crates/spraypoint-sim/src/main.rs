@@ -1,16 +1,13 @@
-use spraypoint_core::{calculate_spraypoint, canonical, Params};
+use spraypoint_core::{calculate_spraypoint, write_canonical, Params};
 use spraypoint_sim::*;
-use std::{collections::BTreeMap, io::Write};
+use std::collections::BTreeMap;
 
 fn emit<T: serde::Serialize>(value: &T, path: Option<&String>) -> Result<(), String> {
-    let bytes = canonical(value).map_err(|e| e.to_string())?;
     if let Some(path) = path {
-        std::fs::write(path, bytes).map_err(|e| e.to_string())
+        let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+        write_canonical(value, file).map_err(|e| e.to_string())
     } else {
-        std::io::stdout()
-            .lock()
-            .write_all(&bytes)
-            .map_err(|e| e.to_string())
+        write_canonical(value, std::io::stdout().lock()).map_err(|e| e.to_string())
     }
 }
 fn options(args: &[String]) -> Result<BTreeMap<String, String>, String> {
