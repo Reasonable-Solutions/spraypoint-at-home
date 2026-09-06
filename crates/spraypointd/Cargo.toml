@@ -1,0 +1,25 @@
+[package]
+name = "spraypointd"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+spraypoint-core = { path = "../spraypoint-core" }
+spraypoint-linux = { path = "../spraypoint-linux" }
+spraypoint-sim = { path = "../spraypoint-sim" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[[bin]]
+name = "spraypointd"
+path = "src/main.rs"
+
+[[bin]]
+name = "spraypointctl"
+path = "src/ctl.rs"
+
+[[bin]]
+name = "spraypoint-fixture"
+path = "src/fixture.rs"

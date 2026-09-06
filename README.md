@@ -2,7 +2,8 @@
 
 A Rust research prototype of AWS SprayPoint routing, starting with a deterministic
 flow simulator. The calculator produces portable forwarding state; the simulator
-only interprets that state. Linux/rtnetlink and NixOS VM tests are the next backend.
+only interprets that state. A Linux/netlink backend and parameterized NixOS VM
+proof exercise the same forwarding state with real packets.
 
 ## Run
 
@@ -47,6 +48,11 @@ nix develop -c cargo bench -p spraypoint-sim --bench phases
 nix flake check
 ```
 
+The Linux checks include a KVM-backed, eight-router namespace fabric with
+exhaustive single-link/router failures and restoration. See the
+[Linux backend and larger VM profiles](docs/linux.md) for commands, ownership,
+control interfaces, test coverage, and explicit scale limits.
+
 `scale` measures complete runs, including calculation, and reports rejected
 SprayPoint constructions explicitly. `phases` isolates calculation, verification,
 canonical serialization, hashing, tracing with cold/warm prefix indices, and
@@ -77,6 +83,9 @@ and [scenario semantics](docs/scenarios.md).
   independent graph verifier, deterministic hashing/serialization, reconciliation.
 - `spraypoint-sim`: virtual event runner, flow tracing, accounting, graph generator,
   comparison and replay CLI.
+- `spraypoint-linux`: netlink FIB installation, kernel read-back, and reconciliation.
+- `spraypointd`: daemon, Unix-socket control client, and VM fixture tools.
+- `nix/tests`: parameterized real-kernel fabric and independent packet observer.
 - `scenarios`: versioned, reproducible examples and golden digests.
 
 This project is outside Nits Work tracking. This milestone has no deployment target.

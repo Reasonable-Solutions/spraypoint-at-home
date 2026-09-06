@@ -92,7 +92,7 @@ states, allowing the legitimate source revisit while identifying real loops.
 ForwardingState contains per-router ingress bindings, two tables, prefixes, logical
 nexthop groups, and delivery actions. Host IDs are stable route keys; entries carry
 the actual IPv4 prefix to program. Interfaces and links have stable topology IDs;
-the future Linux adapter must map these to OS interfaces and gateway addresses.
+the Linux adapter maps these to OS interfaces and gateway addresses through explicit bindings.
 
 ForwardingBackend exposes read and apply operations. ReconcilePlan diffs observed
 and desired state, creates groups before referencing them, updates/removes entries,

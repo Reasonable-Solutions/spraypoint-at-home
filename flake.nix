@@ -18,7 +18,7 @@
       advisory-db,
       ...
     }:
-    flake-utils.lib.eachDefaultSystem (
+    (flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
@@ -46,6 +46,7 @@
       {
         packages = {
           inherit spraypoint-sim;
+          spraypointd = spraypoint-sim;
           default = spraypoint-sim;
         };
         apps.default = flake-utils.lib.mkApp { drv = spraypoint-sim; };
@@ -93,6 +94,27 @@
               buildPhaseCargoCommand = "cargo bench --workspace --no-run";
             }
           );
+        }
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          vm-backend-smoke = self.lib.mkSpraypointVmTest {
+            inherit system;
+            smoke = true;
+          };
+          vm-cube-8 = self.lib.mkSpraypointVmTest { inherit system; };
+          vm-python =
+            pkgs.runCommand "spraypoint-vm-python"
+              {
+                nativeBuildInputs = [
+                  pkgs.python3
+                  pkgs.ruff
+                ];
+              }
+              ''
+                ruff check --select E4,E7,E9,F ${./nix/tests}
+                ruff format --check ${./nix/tests}
+                PYTHONPATH=${./nix/tests} python -m unittest discover -s ${./nix/tests} -p 'test_*.py'
+                touch "$out"
+              '';
         };
         devShells.default = craneLib.devShell {
           packages = with pkgs; [
@@ -102,8 +124,37 @@
             cargo-audit
             taplo
             nixfmt
+            python3
+            ruff
           ];
         };
       }
-    );
+    ))
+    // {
+      nixosModules.spraypoint = import ./nix/module.nix;
+      lib.mkSpraypointVmTest =
+        args:
+        let
+          generatorKeys = [
+            "topology"
+            "routers"
+            "degree"
+            "seed"
+            "p"
+            "h"
+            "levels"
+          ];
+          conflicts =
+            (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
+        in
+        assert !conflicts;
+        import ./nix/tests/fabric.nix (
+          {
+            pkgs = nixpkgs.legacyPackages.${args.system};
+            package = self.packages.${args.system}.spraypointd;
+            module = self.nixosModules.spraypoint;
+          }
+          // builtins.removeAttrs args [ "system" ]
+        );
+    };
 }
