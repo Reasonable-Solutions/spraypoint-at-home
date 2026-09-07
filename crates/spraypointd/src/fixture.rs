@@ -318,6 +318,25 @@ fn run() -> Result<()> {
             let i: RoutingInput = read_json(&args[2])?;
             write_json(&args[3], &i.calculate()?)
         }
+        Some("learned-reference") if args.len()==4 => {
+            use spraypoint_topology::*;
+            let physical:RoutingInput=read_json(&args[2])?;
+            let config:spraypointd::Config=read_json(&args[3])?;
+            let source=config.holo.as_ref().ok_or("reference requires local source configuration")?;
+            let router=config.bindings.router();
+            let names:BTreeMap<_,_>=if source.interfaces.is_empty() {
+                match &config.bindings {spraypointd::BackendBindings::Linux(b)=>b.interfaces.iter().map(|(&id,b)|(id,b.name.clone())).collect(),_=>return Err("missing control mapping".into())}
+            } else {source.interfaces.clone()};
+            let snapshot=StaticProvider{input:physical, router, interfaces:names}.snapshot()?;
+            let realization=spraypointd::learned::Realization::new(&config.bindings,source)?;
+            let (forwarding,_,input)=realization.realize(&snapshot,source)?;
+            write_canonical(&serde_json::json!({"graph":snapshot.graph,"graph_digest":snapshot.graph.digest()?,"input_digest":digest("spraypoint-input-v1",&input).map_err(|e|e.to_string())?,"forwarding":forwarding,"forwarding_digest":digest("spraypoint-fib-v1",&forwarding).map_err(|e|e.to_string())?}),std::io::stdout()).map_err(|e|e.to_string())
+        }
+        #[cfg(target_os = "linux")]
+        Some("learned-drift") if args.len() == 3 => {
+            let host = spraypointd::learned::delete_remote_for_test(read_json(&args[2])?)?;
+            write_canonical(&host, std::io::stdout()).map_err(|e| e.to_string())
+        }
         Some("verify") if args.len() == 4 => {
             let i: RoutingInput = read_json(&args[2])?;
             let state: ForwardingState = read_json(&args[3])?;
@@ -392,7 +411,7 @@ fn run() -> Result<()> {
             println!("VPP operation-prefix recovery cases: {}", plan.operations.len() + 1);
             Ok(())
         }
-        _ => Err("usage: spraypoint-fixture build SPEC OUTPUT_DIR | expected INPUT OUTPUT | verify INPUT OBSERVED_FIB | vpp-test CONFIG | vpp-drift CONFIG | vpp-hash-drift CONFIG".into()),
+        _ => Err("usage: spraypoint-fixture build SPEC OUTPUT_DIR | expected INPUT OUTPUT | verify INPUT OBSERVED_FIB | learned-reference PHYSICAL_INPUT LOCAL_CONFIG | learned-drift CONFIG | vpp-test CONFIG | vpp-drift CONFIG | vpp-hash-drift CONFIG".into()),
     }
 }
 fn main() {

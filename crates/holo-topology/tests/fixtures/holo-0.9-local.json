@@ -1,0 +1,13 @@
+{
+  "fabric": {
+    "i2": 3323068416
+  },
+  "hosts": {
+    "i0": {
+      "length": 24,
+      "network": 167772160
+    }
+  },
+  "instance": "fabric",
+  "router": 0
+}

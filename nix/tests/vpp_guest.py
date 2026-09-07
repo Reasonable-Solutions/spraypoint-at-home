@@ -73,7 +73,13 @@ def prepare(profile):
                 "statseg { socket-name /run/vpp/stats.sock size 32M }",
                 f"plugins {{ path {prefix}/lib/vpp_plugins vat-path /run/vpp/no-vat-plugins plugin default {{ disable }}",
                 "plugin dpdk_plugin.so { enable } plugin tap_plugin.so { enable }",
-                "plugin virtio_plugin.so { enable } plugin ping_plugin.so { enable } }",
+                "plugin virtio_plugin.so { enable } plugin ping_plugin.so { enable } "
+                + (
+                    "plugin spraypoint_isis_plugin.so { enable } "
+                    if profile.get("topologySource") == "holo"
+                    else ""
+                )
+                + "}",
                 "dpdk { uio-driver vfio-pci socket-mem 128 " + " ".join(devices) + " }",
             ]
         )
@@ -193,9 +199,149 @@ def setup(profile):
     )
 
 
+def holo_setup(profile):
+    import time
+
+    from holo import local_config, yang_config
+
+    rid = profile["rid"]
+    manifest = json.loads(Path("/etc/spraypoint-fixture/manifest.json").read_text())
+    initial = json.loads(Path("/etc/spraypoint-fixture/input.json").read_text())
+    router = next(r for r in manifest["routers"] if r["router"] == rid)
+    local = local_config(manifest, router)
+    config = json.loads(Path("/run/spraypoint-config.json").read_text())
+    mapping = {int(i): b["name"] for i, b in router["bindings"]["interfaces"].items()}
+    namespace = None
+    if profile["dataplane"] == "vpp":
+        namespace = "isis"
+        command("ip", "netns", "add", namespace)
+        command("ip", "-n", namespace, "link", "set", "lo", "up")
+        command(
+            "ip", "netns", "exec", namespace, "nft", "add", "table", "inet", "isolation"
+        )
+        command(
+            "ip",
+            "netns",
+            "exec",
+            namespace,
+            "nft",
+            "add",
+            "chain",
+            "inet",
+            "isolation",
+            "forward",
+            "{ type filter hook forward priority 0; policy drop; }",
+        )
+        for ordinal, (name, address) in enumerate(list(local["fabric"].items())):
+            tap = 100 + ordinal
+            control = f"cp{ordinal}"
+            reply = command(
+                "vppctl",
+                "-s",
+                "/run/vpp/cli.sock",
+                "create",
+                "tap",
+                "id",
+                str(tap),
+                "host-ns",
+                namespace,
+                "host-if-name",
+                control,
+            )
+            assert reply == f"tap{tap}", reply
+            for args in [
+                ("set", "interface", "state", f"tap{tap}", "up"),
+                ("set", "interface", "promiscuous", "on", name),
+                ("spraypoint", "isis", "pair", name, f"tap{tap}"),
+            ]:
+                assert not command("vppctl", "-s", "/run/vpp/cli.sock", *args)
+            command(
+                "ip",
+                "-n",
+                namespace,
+                "address",
+                "add",
+                f"{ipaddress.IPv4Address(address)}/31",
+                "dev",
+                control,
+            )
+            command("ip", "-n", namespace, "link", "set", control, "up")
+            mapping[int(name[1:])] = control
+            del local["fabric"][name]
+            local["fabric"][control] = address
+        old_host = router["host_interface"]
+        prefix = local["hosts"].pop(old_host)
+        local["hosts"]["host-prefix"] = prefix
+        mapping[int(old_host[1:])] = "host-prefix"
+        command("ip", "-n", namespace, "link", "add", "host-prefix", "type", "dummy")
+        command(
+            "ip",
+            "-n",
+            namespace,
+            "address",
+            "add",
+            f"{router['router_address']}/24",
+            "dev",
+            "host-prefix",
+        )
+        command("ip", "-n", namespace, "link", "set", "host-prefix", "up")
+    folder = Path("/var/lib/holo")
+    folder.mkdir(exist_ok=True)
+    write(str(folder / "local.json"), local)
+    write(str(folder / "config.json"), yang_config(local))
+    (folder / "holod.toml").write_text("""user = "root"
+group = "root"
+database_path = "/var/lib/holo/holo.db"
+[logging.file]
+enabled = false
+[logging.stdout]
+enabled = true
+[plugins.grpc]
+address = "127.0.0.1:50051"
+[plugins.gnmi]
+address = "127.0.0.1:10161"
+""")
+    options = (
+        [f"--property=NetworkNamespacePath=/run/netns/{namespace}"] if namespace else []
+    )
+    command(
+        "systemd-run",
+        f"--unit=holo-r{rid}",
+        *options,
+        "holod",
+        "--config",
+        str(folder / "holod.toml"),
+    )
+    prefix = ["ip", "netns", "exec", namespace] if namespace else []
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            command(
+                *prefix,
+                "holo-topology",
+                "configure",
+                "http://127.0.0.1:50051",
+                str(folder / "config.json"),
+            )
+            break
+        except subprocess.CalledProcessError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.25)
+    config.pop("input_file")
+    config["holo"] = {
+        "endpoint": "http://127.0.0.1:10161",
+        "local": local,
+        "interfaces": mapping,
+        "strategy": initial["strategy"],
+        "seed": initial["seed"],
+    }
+    write("/run/spraypoint-config.json", config)
+
+
 if __name__ == "__main__":
     profile = json.loads(Path("/etc/spraypoint-node.json").read_text())
     if len(sys.argv) == 3:
         assert sys.argv[2] in ["linux", "vpp"]
         profile["dataplane"] = sys.argv[2]
-    {"prepare": prepare, "setup": setup}[sys.argv[1]](profile)
+    {"prepare": prepare, "setup": setup, "holo": holo_setup}[sys.argv[1]](profile)

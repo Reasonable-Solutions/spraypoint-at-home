@@ -34,8 +34,9 @@ pub struct Bindings {
 pub struct VppBackend<A: Api> {
     api: A,
     bindings: Bindings,
-    design: RoutingInput,
+    catalog: ForwardingCatalog,
     carriers: BTreeMap<u64, u32>,
+    stable_carriers: bool,
     writes: Cell<u64>,
 }
 fn table(c: Context) -> u32 {
@@ -64,12 +65,23 @@ fn prefix(r: &Row) -> Result<Prefix> {
 impl<A: Api> VppBackend<A> {
     pub fn new(api: A, bindings: Bindings, mut design: RoutingInput) -> Result<Self> {
         design.normalize();
-        design
-            .topology
-            .validate(&design.hosts)
-            .map_err(|e| e.to_string())?;
-        let expected: BTreeSet<_> = design
-            .topology
+        let catalog = ForwardingCatalog::from_input(&design, bindings.router)?;
+        Self::with_catalog(api, bindings, catalog, false)
+    }
+    pub fn from_catalog(api: A, bindings: Bindings, catalog: ForwardingCatalog) -> Result<Self> {
+        Self::with_catalog(api, bindings, catalog, true)
+    }
+    fn with_catalog(
+        api: A,
+        bindings: Bindings,
+        catalog: ForwardingCatalog,
+        stable_carriers: bool,
+    ) -> Result<Self> {
+        catalog.validate()?;
+        if catalog.router != bindings.router {
+            return Err("catalog router differs from bindings".into());
+        }
+        let expected: BTreeSet<_> = catalog
             .interfaces
             .iter()
             .filter(|i| i.router == bindings.router)
@@ -78,13 +90,18 @@ impl<A: Api> VppBackend<A> {
         if expected.is_empty() || expected != bindings.interfaces.keys().copied().collect() {
             return Err("VPP bindings must cover exactly one router".into());
         }
-        if design.hosts.len() > 65533 {
+        if catalog.hosts.len() > 65533
+            || (stable_carriers && catalog.hosts.iter().any(|h| h.id >= 65533))
+        {
             return Err("VPP carrier range exhausted".into());
         }
         let mut macs = BTreeSet::new();
         let mut fabric_subnets: Vec<(Id, Prefix)> = vec![];
         for (&id, b) in &bindings.interfaces {
-            let fabric = design.topology.links.iter().any(|l| l.a == id || l.b == id);
+            let fabric = catalog
+                .interfaces
+                .iter()
+                .any(|i| i.id == id && i.context == Context::Pointing);
             if b.prefix_length > 32
                 || b.mac[0] & 1 != 0
                 || b.mac == [0; 6]
@@ -106,7 +123,7 @@ impl<A: Api> VppBackend<A> {
                 }
                 // Connected/local routes participate in the same pointing FIB
                 // as host routes. Never let plumbing shadow a logical route.
-                if let Some(host) = design.hosts.iter().find(|h| {
+                if let Some(host) = catalog.hosts.iter().find(|h| {
                     subnet.contains(h.prefix.network) || h.prefix.contains(subnet.network)
                 }) {
                     return Err(format!(
@@ -124,7 +141,7 @@ impl<A: Api> VppBackend<A> {
                 }
                 fabric_subnets.push((id, subnet));
             } else {
-                let host = design
+                let host = catalog
                     .hosts
                     .iter()
                     .find(|h| h.interface == id)
@@ -138,19 +155,19 @@ impl<A: Api> VppBackend<A> {
             }
         }
         let carriers = std::iter::once((0, CARRIER_BASE))
-            .chain(
-                design
-                    .hosts
-                    .iter()
-                    .enumerate()
-                    .map(|(n, h)| (h.id as u64 + 1, CARRIER_BASE + n as u32 + 1)),
-            )
+            .chain(catalog.hosts.iter().enumerate().map(|(n, h)| {
+                (
+                    h.id as u64 + 1,
+                    CARRIER_BASE + if stable_carriers { h.id } else { n as u32 } + 1,
+                )
+            }))
             .collect();
         let out = Self {
             api,
             bindings,
-            design,
+            catalog,
             carriers,
+            stable_carriers,
             writes: Cell::new(0),
         };
         out.tables()?;
@@ -160,6 +177,41 @@ impl<A: Api> VppBackend<A> {
     }
     pub fn writes(&self) -> u64 {
         self.writes.get()
+    }
+    pub fn extend_catalog(&mut self, catalog: &ForwardingCatalog) -> Result<()> {
+        if !self.stable_carriers {
+            return Err("static backend catalog is immutable".into());
+        }
+        let mut next = self.catalog.clone();
+        next.extend(catalog)?;
+        for h in &next.hosts {
+            if h.id >= 65533 {
+                return Err("VPP stable carrier range exhausted".into());
+            }
+            for b in self
+                .bindings
+                .interfaces
+                .values()
+                .filter(|b| b.gateway.is_some())
+            {
+                let subnet = Prefix {
+                    network: b.address
+                        & u32::MAX
+                            .checked_shl(32 - b.prefix_length as u32)
+                            .unwrap_or(0),
+                    length: b.prefix_length,
+                };
+                if subnet.contains(h.prefix.network) || h.prefix.contains(subnet.network) {
+                    return Err("learned host prefix overlaps VPP fabric".into());
+                }
+            }
+        }
+        for h in &next.hosts {
+            self.carriers
+                .insert(h.id as u64 + 1, CARRIER_BASE + h.id + 1);
+        }
+        self.catalog = next;
+        Ok(())
     }
     fn write(&self, op: Op, r: &Row, add: bool) -> Result<()> {
         self.api.call(op, r, add)?;
@@ -206,28 +258,11 @@ impl<A: Api> VppBackend<A> {
         Ok(rows[0].id)
     }
     fn hop(&self, iface: Id) -> Result<Nexthop> {
-        let l = self
-            .design
-            .topology
-            .links
-            .iter()
-            .find(|l| l.a == iface || l.b == iface)
-            .ok_or("nexthop is not fabric-facing")?;
-        let peer = if l.a == iface { l.b } else { l.a };
-        let neighbor = self
-            .design
-            .topology
-            .interfaces
-            .iter()
-            .find(|i| i.id == peer)
-            .ok_or("missing peer")?
-            .router;
-        Ok(Nexthop {
-            neighbor,
-            interface: iface,
-            link: l.id,
-            weight: 1,
-        })
+        self.catalog
+            .nexthops
+            .get(&iface)
+            .cloned()
+            .ok_or("nexthop is not a learned fabric edge".into())
     }
     fn carrier(&self, id: u64) -> Result<u32> {
         self.carriers
@@ -279,8 +314,7 @@ impl<A: Api> VppBackend<A> {
             }
             for (&iface, &c) in &f.ingress {
                 let expected = self
-                    .design
-                    .topology
+                    .catalog
                     .interfaces
                     .iter()
                     .find(|i| i.id == iface)
@@ -306,7 +340,7 @@ impl<A: Api> VppBackend<A> {
             }
             for (&host, e) in f.spray.iter().chain(f.pointing.iter()) {
                 let h = self
-                    .design
+                    .catalog
                     .hosts
                     .iter()
                     .find(|h| h.id == host)
@@ -539,7 +573,7 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                     continue;
                 }
                 let host = self
-                    .design
+                    .catalog
                     .hosts
                     .iter()
                     .find(|h| h.prefix == p)
@@ -654,7 +688,7 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                 ..
             } => {
                 let attached = self
-                    .design
+                    .catalog
                     .hosts
                     .iter()
                     .find(|h| h.id == *host)
@@ -713,7 +747,7 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
             }
             DeleteEntry { context, host, .. } => {
                 let h = self
-                    .design
+                    .catalog
                     .hosts
                     .iter()
                     .find(|h| h.id == *host)
@@ -739,7 +773,7 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                     if present.contains(&t) {
                         for r in self.routes(t)? {
                             let p = prefix(&r)?;
-                            if self.design.hosts.iter().any(|h| h.prefix == p)
+                            if self.catalog.hosts.iter().any(|h| h.prefix == p)
                                 || (t == GROUP_TABLE
                                     && self
                                         .carriers

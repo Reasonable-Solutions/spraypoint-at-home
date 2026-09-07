@@ -2,15 +2,17 @@
 
 import copy
 import hashlib
+import ipaddress
 import json
 import re
 import shlex
 import struct
 import tempfile
+import time
 from datetime import timedelta
 from pathlib import Path
 
-from fabric import components, validate_path
+from fabric import components, failure_cases, validate_path
 from fabric import pcap as linux_pcap
 from probe import MAGIC, PAYLOAD
 
@@ -24,7 +26,7 @@ def qemu_nic(network, mac):
     matches = re.findall(
         r"^\s*([^\s:]+):[^\n]*macaddr=" + re.escape(mac) + r"(?:\s|$)",
         network,
-        re.M | re.I,
+        re.MULTILINE | re.IGNORECASE,
     )
     assert len(matches) == 1, f"cannot identify QEMU NIC {mac}: {network}"
     return matches[0]
@@ -66,11 +68,12 @@ def ethernet_pcap(path, router, macs, epoch, found):
 
 
 class Fabric:
-    def __init__(self, machines, fixture, dataplane):
+    def __init__(self, machines, fixture, dataplane, topology_source="static"):
         self.machines = {int(m.name[1:]): m for m in machines}
         self.manifest = json.loads(Path(fixture, "manifest.json").read_text())
         self.initial = json.loads(Path(fixture, "input.json").read_text())
         self.dataplane = dataplane
+        self.topology_source = topology_source
         self.root = Path(tempfile.mkdtemp(prefix="spraypoint-vpp-"))
         self.epoch = 0
         self.checkpoints = []
@@ -111,12 +114,15 @@ class Fabric:
             m.wait_for_open_unix_socket("/run/vpp/cli.sock")
             m.wait_for_open_unix_socket("/run/vpp/api.sock")
         m.succeed(f"python /etc/spraypoint-vm/vpp_guest.py setup {self.dataplane}")
+        if self.topology_source == "holo":
+            m.succeed("python /etc/spraypoint-vm/vpp_guest.py holo")
         m.succeed(f"systemctl start spraypoint-r{rid}")
         m.wait_for_unit(f"spraypoint-r{rid}.service", timeout=30)
-        m.wait_until_succeeds(
-            f"spraypointctl --socket /run/spraypoint-r{rid}/control.sock status",
-            timeout=30,
-        )
+        if self.topology_source == "static":
+            m.wait_until_succeeds(
+                f"spraypointctl --socket /run/spraypoint-r{rid}/control.sock status",
+                timeout=30,
+            )
         r = next(r for r in self.manifest["routers"] if r["router"] == rid)
         m.succeed(
             f"ip netns exec {r['host_namespace']} python /etc/spraypoint-vm/probe.py serve {r['host_address']} >/tmp/probe.log 2>&1 & echo $! >/tmp/probe.pid"
@@ -146,6 +152,19 @@ class Fabric:
         active = sorted(comp)
         stage = self.root / label
         stage.mkdir()
+        observed = self.converge(inp, stage, active)
+        save(stage / "input.json", inp)
+        save(stage / "fib.json", observed)
+        result = self.probes(inp, label, stage, observed, active, comp)
+        if self.topology_source == "holo":
+            from holo import record_event
+
+            record_event(self.root, "connectivity_verified", checkpoint=label)
+        return result
+
+    def converge(self, inp, stage, active):
+        if self.topology_source == "holo":
+            return self.holo_converge(inp, stage, active)
         observed = {"routers": {}}
         for rid in active:
             m = self.machines[rid]
@@ -158,8 +177,74 @@ class Fabric:
         m = self.machines[active[0]]
         self.upload(m, "/tmp/observed.json", observed)
         m.succeed("spraypoint-fixture verify /tmp/input.json /tmp/observed.json")
-        save(stage / "input.json", inp)
-        save(stage / "fib.json", observed)
+        return observed
+
+    def holo_converge(self, inp, stage, active):
+        from holo import graph_diff
+
+        references = {}
+        for rid in active:
+            m = self.machines[rid]
+            cfg = self.read_json(m, "/run/spraypoint-config.json")
+            if cfg["holo"]["strategy"] != inp["strategy"]:
+                cfg["holo"]["strategy"] = inp["strategy"]
+                self.upload(m, "/run/spraypoint-config.json", cfg)
+                m.succeed(f"systemctl restart spraypoint-r{rid}")
+            # This file belongs to the independent oracle, outside the daemon's
+            # private /tmp. Holo processes receive only their local config.
+            self.upload(m, "/tmp/input.json", inp)
+            m.succeed(
+                "spraypoint-fixture learned-reference /tmp/input.json /run/spraypoint-config.json > /tmp/reference.json"
+            )
+            references[rid] = self.read_json(m, "/tmp/reference.json")
+            save(stage / f"reference-r{rid}.json", references[rid])
+        timeline = []
+        observed = {"routers": {}}
+        deadline = time.monotonic() + 60
+        stable = 0
+        while time.monotonic() < deadline:
+            ready = True
+            for rid in active:
+                reply = self.ctl(rid, "dump", check=False)
+                save(stage / f"status-r{rid}.json", reply)
+                learning = reply.get("learning") or {}
+                ref = references[rid]
+                save(
+                    stage / f"diff-r{rid}.json",
+                    graph_diff(ref["graph"], learning.get("graph")),
+                )
+                matched = (
+                    reply["ok"]
+                    and learning.get("graph") == ref["graph"]
+                    and learning.get("canonical_graph_digest") == ref["graph_digest"]
+                    and reply["accepted_input_digest"] == ref["input_digest"]
+                    and reply["state"] == ref["forwarding"]
+                    and learning["routing_generation"]
+                    == learning["dataplane_generation"]
+                )
+                timeline.append(
+                    {
+                        "observed_monotonic": time.monotonic(),
+                        "router": rid,
+                        "matched": matched,
+                        "learning": learning,
+                    }
+                )
+                ready &= matched
+                if matched:
+                    observed["routers"].update(reply["state"]["routers"])
+            save(stage / "timeline.json", timeline)
+            stable = stable + 1 if ready else 0
+            if stable >= 3:
+                for rid in active:
+                    assert self.ctl(rid, "reconcile")["writes"] == 0
+                return observed
+            time.sleep(0.25)
+        raise AssertionError(
+            f"Holo convergence failed: {stage}; see graph diffs and provider errors"
+        )
+
+    def probes(self, inp, label, stage, observed, active, comp):
         for rid in active:
             m = self.machines[rid]
             if self.dataplane == "vpp":
@@ -319,6 +404,10 @@ class Fabric:
         return observed
 
     def link(self, link, up):
+        if self.topology_source == "holo":
+            from holo import record_event
+
+            record_event(self.root, "link_up" if up else "link_down", link=link["id"])
         for end in [link["a"], link["b"]]:
             # Query QEMU's observed device list; the NIC MAC is stable across binding.
             m = self.machines[end["router"]]
@@ -389,9 +478,48 @@ class Fabric:
         )
         assert self.checkpoint(inp, "vpp-restart-recovered") == baseline
 
+    def holo_robustness(self, inp, baseline):
+        from holo import fail_closed
 
-def run(machines, fixture, smoke=False, dataplane="vpp"):
-    f = Fabric(machines, fixture, dataplane)
+        rid = min(self.machines)
+        m = self.machines[rid]
+        name = inp["strategy"]["kind"]
+        service = f"spraypoint-r{rid}"
+        r = next(r for r in self.manifest["routers"] if r["router"] == rid)
+        m.succeed(f"systemctl kill --signal=STOP {service}")
+        try:
+            # Delete an API-owned route via the backend, not VPP CLI's
+            # unrelated CLI route source. The helper reads no oracle topology.
+            m.succeed(
+                "spraypoint-fixture learned-drift /run/spraypoint-config.json > /tmp/deleted.json"
+            )
+            host = self.read_json(m, "/tmp/deleted.json")
+            m.succeed(f"systemctl is-active holo-r{rid}")
+            destination = str(ipaddress.ip_address(host["address"]))
+            m.fail(f"ip netns exec {r['host_namespace']} ping -c 1 -W 1 {destination}")
+        finally:
+            m.succeed(f"systemctl kill --signal=CONT {service}")
+        assert self.checkpoint(inp, f"{name}-drift-repaired") == baseline
+        m.succeed(f"systemctl kill --signal=STOP holo-r{rid}")
+        try:
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                reply = self.ctl(rid, "dump", check=False)
+                save(self.root / f"{name}-provider-loss.json", reply)
+                if fail_closed(reply, rid, baseline):
+                    break
+                time.sleep(0.25)
+            else:
+                raise AssertionError(
+                    "provider failure did not withdraw remote forwarding"
+                )
+        finally:
+            m.succeed(f"systemctl kill --signal=CONT holo-r{rid}")
+        assert self.checkpoint(inp, f"{name}-provider-restored") == baseline
+
+
+def run(machines, fixture, smoke=False, dataplane="vpp", topology_source="static"):
+    f = Fabric(machines, fixture, dataplane, topology_source)
     success = False
     try:
         for m in machines:
@@ -410,32 +538,48 @@ def run(machines, fixture, smoke=False, dataplane="vpp"):
                 assert f.checkpoints[-1]["source_revisit"], (
                     "cube must exercise a source revisit"
                 )
-            if strategy == strategies[0]:
+            if strategy == strategies[0] and topology_source == "static":
                 f.robustness(inp, baseline)
-            if not smoke:
-                for index, link in enumerate(f.manifest["links"]):
+            if topology_source == "holo":
+                f.holo_robustness(inp, baseline)
+            for kind, index, identifier in failure_cases(
+                inp, smoke=smoke, representative=topology_source == "holo"
+            ):
+                if kind == "link":
+                    link = f.manifest["links"][index]
                     f.link(link, False)
                     inp["topology"]["links"][index]["up"] = False
-                    f.checkpoint(inp, f"{name}-link-{link['id']}-down")
+                    f.checkpoint(inp, f"{name}-link-{identifier}-down")
                     f.link(link, True)
                     inp["topology"]["links"][index]["up"] = True
                     assert (
-                        f.checkpoint(inp, f"{name}-link-{link['id']}-restored")
+                        f.checkpoint(inp, f"{name}-link-{identifier}-restored")
                         == baseline
                     )
-                for index, router in enumerate(inp["topology"]["routers"]):
-                    rid = router["id"]
+                else:
+                    router = inp["topology"]["routers"][index]
+                    rid = identifier
+                    if topology_source == "holo":
+                        from holo import record_event
+
+                        record_event(f.root, "router_down", router=rid)
                     f.machines[rid].crash()
                     router["up"] = False
                     f.checkpoint(inp, f"{name}-router-{rid}-down")
                     router["up"] = True
+                    if topology_source == "holo":
+                        record_event(f.root, "router_restore", router=rid)
                     f.start(rid)
                     assert (
                         f.checkpoint(inp, f"{name}-router-{rid}-restored") == baseline
                     )
         save(
             f.root / "success.json",
-            {"dataplane": dataplane, "checkpoints": f.checkpoints},
+            {
+                "dataplane": dataplane,
+                "topology_source": topology_source,
+                "checkpoints": f.checkpoints,
+            },
         )
         success = True
     finally:
@@ -454,6 +598,10 @@ def run(machines, fixture, smoke=False, dataplane="vpp"):
                 for filename in ["job.log", "job.exit", "job.json", "probes.json"]:
                     m.execute(f"cp /tmp/{filename} /tmp/spraypoint-results/")
                 m.execute("journalctl --no-pager > /tmp/spraypoint-results/journal.log")
+                if topology_source == "holo":
+                    m.execute(
+                        "cp -r /var/lib/holo /var/lib/spraypoint-* /tmp/spraypoint-results/"
+                    )
                 m.execute("mkdir -p /tmp/spraypoint-results/vpp-runtime")
                 for filename in ["devices.json", "startup.conf", "vpp.log"]:
                     m.execute(

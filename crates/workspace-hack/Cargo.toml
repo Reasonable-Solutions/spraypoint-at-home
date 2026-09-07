@@ -6,6 +6,9 @@ publish = false
 
 ### BEGIN HAKARI SECTION
 [build-dependencies]
-syn = { version = "2", default-features = false, features = ["clone-impls", "derive", "full", "parsing", "printing", "proc-macro"] }
+proc-macro2 = { version = "1" }
+quote = { version = "1" }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["full", "visit-mut"] }
+syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit-mut"] }
 
 ### END HAKARI SECTION

@@ -77,7 +77,7 @@ def pair(ns_a, if_a, ns_b, if_b):
     ip(ns_b, "link", "set", "sp-b", "name", if_b)
 
 
-def setup(manifest, initial):
+def setup(manifest, initial, start_daemons=True):
     for r in manifest["routers"]:
         for ns in [r["namespace"], r["host_namespace"]]:
             command("ip", "netns", "add", ns)
@@ -122,6 +122,8 @@ def setup(manifest, initial):
                 "state_file": f"/var/lib/spraypoint-r{rid}/desired.json",
             },
         )
+    if not start_daemons:
+        return
     for r in manifest["routers"]:
         command("systemctl", "start", f"spraypoint-r{r['router']}")
         try:
@@ -174,6 +176,15 @@ def components(inp):
             result[r] = root
             todo.extend(adj[r])
     return result
+
+
+def failure_cases(inp, *, smoke=False, representative=False):
+    """Shared physical failure schedule; topology/dataplane adapters realize it."""
+    if smoke:
+        return []
+    links = [("link", i, link["id"]) for i, link in enumerate(inp["topology"]["links"])]
+    routers = [("router", i, r["id"]) for i, r in enumerate(inp["topology"]["routers"])]
+    return links[:1] + routers[:1] if representative else links + routers
 
 
 def pcap(path, router, indices, epoch, found, partial=False):
@@ -632,18 +643,7 @@ def main():
                 adversarial(manifest, base, expected)
             epoch += 1
             pids = {r["router"]: pid(r["router"]) for r in manifest["routers"]}
-            cases = (
-                []
-                if smoke
-                else [
-                    ("link", i, link["id"])
-                    for i, link in enumerate(base["topology"]["links"])
-                ]
-                + [
-                    ("router", i, r["id"])
-                    for i, r in enumerate(base["topology"]["routers"])
-                ]
-            )
+            cases = failure_cases(base, smoke=smoke)
             for kind, index, identifier in cases:
                 inp = copy.deepcopy(base)
                 inp["topology"]["links" if kind == "link" else "routers"][index][

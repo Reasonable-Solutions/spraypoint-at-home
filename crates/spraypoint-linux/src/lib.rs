@@ -43,11 +43,14 @@ impl Bindings {
             .topology
             .validate(&input.hosts)
             .map_err(|e| e.to_string())?;
-        if !input.topology.routers.iter().any(|r| r.id == self.router) {
-            return Err("binding router absent from topology".into());
+        self.validate_catalog(&ForwardingCatalog::from_input(input, self.router)?)
+    }
+    pub fn validate_catalog(&self, catalog: &ForwardingCatalog) -> Result<()> {
+        catalog.validate()?;
+        if catalog.router != self.router {
+            return Err("binding router differs from catalog".into());
         }
-        let expected: Vec<_> = input
-            .topology
+        let expected: Vec<_> = catalog
             .interfaces
             .iter()
             .filter(|i| i.router == self.router)
@@ -74,7 +77,10 @@ impl Bindings {
             {
                 return Err("invalid, oversized, or duplicate interface binding".into());
             }
-            let fabric = input.topology.links.iter().any(|l| l.a == id || l.b == id);
+            let fabric = catalog
+                .interfaces
+                .iter()
+                .any(|i| i.id == id && i.context == Context::Pointing);
             if fabric != b.gateway.is_some() {
                 return Err("fabric bindings require exactly one peer gateway".into());
             }

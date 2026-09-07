@@ -45,6 +45,8 @@ in
         RestrictAddressFamilies = [
           "AF_NETLINK"
           "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
         ];
         NoNewPrivileges = true;
         ProtectSystem = "strict";

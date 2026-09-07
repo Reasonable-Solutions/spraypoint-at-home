@@ -8,11 +8,13 @@ license = "MIT"
 vpp = ["spraypoint-vpp/native"]
 
 [dependencies]
+holo-topology = { path = "../holo-topology" }
 serde.workspace = true
 serde_json.workspace = true
 spraypoint-core = { path = "../spraypoint-core" }
 spraypoint-linux = { path = "../spraypoint-linux" }
 spraypoint-sim = { path = "../spraypoint-sim" }
+spraypoint-topology = { path = "../spraypoint-topology" }
 spraypoint-vpp = { path = "../spraypoint-vpp" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

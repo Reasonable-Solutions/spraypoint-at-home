@@ -1,0 +1,540 @@
+{
+  "ietf-routing:routing": {
+    "control-plane-protocols": {
+      "control-plane-protocol": [
+        {
+          "ietf-bfd:bfd": {
+            "ietf-bfd-ip-mh:ip-mh": {
+              "summary": {
+                "number-of-sessions": 0,
+                "number-of-sessions-admin-down": 0,
+                "number-of-sessions-down": 0,
+                "number-of-sessions-up": 0
+              }
+            },
+            "ietf-bfd-ip-sh:ip-sh": {
+              "summary": {
+                "number-of-sessions": 0,
+                "number-of-sessions-admin-down": 0,
+                "number-of-sessions-down": 0,
+                "number-of-sessions-up": 0
+              }
+            },
+            "summary": {
+              "number-of-sessions": 0,
+              "number-of-sessions-admin-down": 0,
+              "number-of-sessions-down": 0,
+              "number-of-sessions-up": 0
+            }
+          },
+          "name": "main",
+          "type": "ietf-bfd-types:bfdv1"
+        },
+        {
+          "ietf-isis:isis": {
+            "database": {
+              "levels": [
+                {
+                  "holo-isis:fingerprint": {
+                    "last-update": 114,
+                    "value": "8326874236031337216"
+                  },
+                  "holo-isis:lsp-count": 2,
+                  "level": 2,
+                  "lsp": [
+                    {
+                      "attributes": {
+                        "lsp-flags": [
+                          "lsp-l2-system-flag",
+                          "lsp-l1-system-flag"
+                        ]
+                      },
+                      "checksum": 2370,
+                      "dynamic-hostname": "r0",
+                      "extended-ipv4-reachability": {
+                        "prefixes": [
+                          {
+                            "ip-prefix": "10.0.0.0",
+                            "metric": 10,
+                            "prefix-len": 24,
+                            "up-down": false
+                          },
+                          {
+                            "ip-prefix": "198.18.0.0",
+                            "metric": 10,
+                            "prefix-len": 31,
+                            "up-down": false
+                          }
+                        ]
+                      },
+                      "extended-is-neighbor": {
+                        "neighbor": [
+                          {
+                            "instances": {
+                              "instance": [
+                                {
+                                  "id": 0,
+                                  "metric": 10
+                                }
+                              ]
+                            },
+                            "neighbor-id": "0000.0000.0002.00"
+                          }
+                        ]
+                      },
+                      "holo-isis:area-addresses": [
+                        "49.0000"
+                      ],
+                      "holo-isis:lsp-buffer-size": 1492,
+                      "ipv4-addresses": [
+                        "10.0.0.2",
+                        "198.18.0.0"
+                      ],
+                      "lsp-id": "0000.0000.0001.00-00",
+                      "protocol-supported": [
+                        204,
+                        142
+                      ],
+                      "raw-data": "83:1b:01:00:14:01:00:00:00:57:04:b0:00:00:00:00:00:01:00:00:00:00:00:03:09:42:03:81:02:cc:8e:01:04:03:49:00:00:89:02:72:30:0e:02:05:d4:16:0b:00:00:00:00:00:02:00:00:00:0a:00:84:08:0a:00:00:02:c6:12:00:00:87:11:00:00:00:0a:18:0a:00:00:00:00:00:0a:1f:c6:12:00:00",
+                      "remaining-lifetime": 1086,
+                      "sequence": 3
+                    },
+                    {
+                      "attributes": {
+                        "lsp-flags": [
+                          "lsp-l2-system-flag",
+                          "lsp-l1-system-flag"
+                        ]
+                      },
+                      "checksum": 31437,
+                      "dynamic-hostname": "r1",
+                      "extended-ipv4-reachability": {
+                        "prefixes": [
+                          {
+                            "ip-prefix": "10.0.1.0",
+                            "metric": 10,
+                            "prefix-len": 24,
+                            "up-down": false
+                          },
+                          {
+                            "ip-prefix": "198.18.0.0",
+                            "metric": 10,
+                            "prefix-len": 31,
+                            "up-down": false
+                          }
+                        ]
+                      },
+                      "extended-is-neighbor": {
+                        "neighbor": [
+                          {
+                            "instances": {
+                              "instance": [
+                                {
+                                  "id": 0,
+                                  "metric": 10
+                                }
+                              ]
+                            },
+                            "neighbor-id": "0000.0000.0001.00"
+                          }
+                        ]
+                      },
+                      "holo-isis:area-addresses": [
+                        "49.0000"
+                      ],
+                      "holo-isis:lsp-buffer-size": 1492,
+                      "holo-isis:received-remaining-lifetime": 1199,
+                      "ipv4-addresses": [
+                        "10.0.1.2",
+                        "198.18.0.1"
+                      ],
+                      "lsp-id": "0000.0000.0002.00-00",
+                      "protocol-supported": [
+                        204,
+                        142
+                      ],
+                      "raw-data": "83:1b:01:00:14:01:00:00:00:57:04:af:00:00:00:00:00:02:00:00:00:00:00:02:7a:cd:03:81:02:cc:8e:01:04:03:49:00:00:89:02:72:31:0e:02:05:d4:16:0b:00:00:00:00:00:01:00:00:00:0a:00:84:08:0a:00:01:02:c6:12:00:01:87:11:00:00:00:0a:18:0a:00:01:00:00:00:0a:1f:c6:12:00:00",
+                      "remaining-lifetime": 1086,
+                      "sequence": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            "discontinuity-time": "2026-09-07T20:10:24.155495598+00:00",
+            "hostnames": {
+              "hostname": [
+                {
+                  "hostname": "r0",
+                  "system-id": "0000.0000.0001"
+                },
+                {
+                  "hostname": "r1",
+                  "system-id": "0000.0000.0002"
+                }
+              ]
+            },
+            "interfaces": {
+              "interface": [
+                {
+                  "discontinuity-time": "1970-01-01T00:00:00+00:00",
+                  "event-counters": {
+                    "adjacency-changes": 0,
+                    "adjacency-number": 0,
+                    "adjacency-rejects": 0,
+                    "authentication-fails": 0,
+                    "authentication-type-fails": 0,
+                    "id-len-mismatch": 0,
+                    "init-fails": 0,
+                    "lan-dis-changes": 0,
+                    "max-area-addresses-mismatch": 0
+                  },
+                  "holo-isis:circuit-id": 0,
+                  "holo-isis:extended-circuit-id": 5,
+                  "holo-isis:state": "up",
+                  "name": "i0",
+                  "packet-counters": {
+                    "level": [
+                      {
+                        "csnp": {
+                          "in": 0,
+                          "out": 0
+                        },
+                        "iih": {
+                          "in": 0,
+                          "out": 0
+                        },
+                        "level": 2,
+                        "lsp": {
+                          "in": 0,
+                          "out": 0
+                        },
+                        "psnp": {
+                          "in": 0,
+                          "out": 0
+                        },
+                        "unknown": {
+                          "in": 0
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "adjacencies": {
+                    "adjacency": [
+                      {
+                        "hold-timer": 1,
+                        "holo-isis:area-addresses": [
+                          "49.0000"
+                        ],
+                        "holo-isis:ipv4-addresses": [
+                          "198.18.0.1"
+                        ],
+                        "holo-isis:protocol-supported": [
+                          204
+                        ],
+                        "holo-isis:topologies": [
+                          0
+                        ],
+                        "lastuptime": 11991,
+                        "neighbor-extended-circuit-id": 8,
+                        "neighbor-snpa": "ba:50:fb:e6:12:1d",
+                        "neighbor-sys-type": "level-2",
+                        "neighbor-sysid": "0000.0000.0002",
+                        "state": "up",
+                        "usage": "level-2"
+                      }
+                    ]
+                  },
+                  "discontinuity-time": "2026-09-07T20:12:13.090576441+00:00",
+                  "event-counters": {
+                    "adjacency-changes": 2,
+                    "adjacency-number": 1,
+                    "adjacency-rejects": 0,
+                    "authentication-fails": 0,
+                    "authentication-type-fails": 0,
+                    "id-len-mismatch": 0,
+                    "init-fails": 0,
+                    "lan-dis-changes": 0,
+                    "max-area-addresses-mismatch": 0
+                  },
+                  "holo-isis:circuit-id": 0,
+                  "holo-isis:extended-circuit-id": 9,
+                  "holo-isis:state": "up",
+                  "name": "i2",
+                  "packet-counters": {
+                    "level": [
+                      {
+                        "csnp": {
+                          "in": 12,
+                          "out": 12
+                        },
+                        "iih": {
+                          "in": 121,
+                          "out": 123
+                        },
+                        "level": 2,
+                        "lsp": {
+                          "in": 2,
+                          "out": 2
+                        },
+                        "psnp": {
+                          "in": 2,
+                          "out": 2
+                        },
+                        "unknown": {
+                          "in": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "local-rib": {
+              "route": [
+                {
+                  "level": 2,
+                  "metric": 10,
+                  "prefix": "10.0.0.0/24"
+                },
+                {
+                  "level": 2,
+                  "metric": 20,
+                  "next-hops": {
+                    "next-hop": [
+                      {
+                        "next-hop": "198.18.0.1",
+                        "outgoing-interface": "i2"
+                      }
+                    ]
+                  },
+                  "prefix": "10.0.1.0/24"
+                },
+                {
+                  "level": 2,
+                  "metric": 10,
+                  "prefix": "198.18.0.0/31"
+                }
+              ]
+            },
+            "lsp-log": {
+              "event": [
+                {
+                  "id": 6,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0001.00-00",
+                    "sequence": 3
+                  },
+                  "reason": "content-change"
+                },
+                {
+                  "id": 5,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0002.00-00",
+                    "sequence": 2
+                  },
+                  "reason": "content-change"
+                },
+                {
+                  "id": 4,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0002.00-00",
+                    "sequence": 1
+                  },
+                  "reason": "content-change"
+                },
+                {
+                  "id": 3,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0002.00-00",
+                    "sequence": 0
+                  },
+                  "reason": "content-change"
+                },
+                {
+                  "id": 2,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0001.00-00",
+                    "sequence": 2
+                  },
+                  "reason": "content-change"
+                },
+                {
+                  "id": 1,
+                  "level": 2,
+                  "lsp": {
+                    "lsp": "0000.0000.0001.00-00",
+                    "sequence": 1
+                  },
+                  "reason": "content-change"
+                }
+              ]
+            },
+            "spf-control": {
+              "ietf-spf-delay": {
+                "holo-isis:level": [
+                  {
+                    "current-state": "quiet",
+                    "last-event-received": 10491,
+                    "last-spf-time": 10993,
+                    "level": 2
+                  }
+                ]
+              }
+            },
+            "spf-log": {
+              "event": [
+                {
+                  "end-timestamp": 10993,
+                  "id": 3,
+                  "level": 2,
+                  "schedule-timestamp": 11493,
+                  "spf-type": "full",
+                  "start-timestamp": 10993,
+                  "trigger-lsp": [
+                    {
+                      "lsp": "0000.0000.0001.00-00",
+                      "sequence": 3
+                    },
+                    {
+                      "lsp": "0000.0000.0002.00-00",
+                      "sequence": 2
+                    }
+                  ]
+                },
+                {
+                  "end-timestamp": 11971,
+                  "id": 2,
+                  "level": 2,
+                  "schedule-timestamp": 11991,
+                  "spf-type": "full",
+                  "start-timestamp": 11971,
+                  "trigger-lsp": [
+                    {
+                      "lsp": "0000.0000.0002.00-00",
+                      "sequence": 1
+                    }
+                  ]
+                },
+                {
+                  "end-timestamp": 11995,
+                  "id": 1,
+                  "level": 2,
+                  "schedule-timestamp": 12001,
+                  "spf-type": "full",
+                  "start-timestamp": 11995,
+                  "trigger-lsp": [
+                    {
+                      "lsp": "0000.0000.0001.00-00",
+                      "sequence": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            "system-counters": {
+              "level": [
+                {
+                  "authentication-fails": 0,
+                  "authentication-type-fails": 0,
+                  "corrupted-lsps": 0,
+                  "database-overload": 0,
+                  "id-len-mismatch": 0,
+                  "level": 2,
+                  "lsp-errors": 0,
+                  "manual-address-drop-from-area": 0,
+                  "max-sequence": 0,
+                  "own-lsp-purge": 0,
+                  "partition-changes": 0,
+                  "sequence-number-skipped": 0,
+                  "spf-runs": 3
+                }
+              ]
+            }
+          },
+          "name": "fabric",
+          "type": "ietf-isis:isis"
+        }
+      ]
+    },
+    "ribs": {
+      "rib": [
+        {
+          "name": "ipv4",
+          "routes": {
+            "route": [
+              {
+                "active": [
+                  null
+                ],
+                "ietf-ipv4-unicast-routing:destination-prefix": "10.0.0.0/24",
+                "last-updated": "2026-09-07T20:10:13.860793060+00:00",
+                "next-hop": {
+                  "outgoing-interface": "i0"
+                },
+                "route-preference": 0,
+                "source-protocol": "direct"
+              },
+              {
+                "active": [
+                  null
+                ],
+                "ietf-ipv4-unicast-routing:destination-prefix": "10.0.1.0/24",
+                "ietf-isis:metric": 20,
+                "ietf-isis:route-type": "l2-intra-area",
+                "last-updated": "2026-09-07T20:10:24.155666849+00:00",
+                "next-hop": {
+                  "ietf-ipv4-unicast-routing:next-hop-address": "198.18.0.1",
+                  "outgoing-interface": "i2"
+                },
+                "route-preference": 115,
+                "source-protocol": "ietf-isis:isis"
+              },
+              {
+                "active": [
+                  null
+                ],
+                "ietf-ipv4-unicast-routing:destination-prefix": "198.18.0.0/31",
+                "last-updated": "2026-09-07T20:10:13.861031079+00:00",
+                "next-hop": {
+                  "outgoing-interface": "i2"
+                },
+                "route-preference": 0,
+                "source-protocol": "direct"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ipv6",
+          "routes": {
+            "route": [
+              {
+                "active": [
+                  null
+                ],
+                "ietf-ipv6-unicast-routing:destination-prefix": "fe80::/64",
+                "last-updated": "2026-09-07T20:10:14.768176540+00:00",
+                "next-hop": {
+                  "outgoing-interface": "i2"
+                },
+                "route-preference": 0,
+                "source-protocol": "direct"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mpls"
+        }
+      ]
+    }
+  }
+}

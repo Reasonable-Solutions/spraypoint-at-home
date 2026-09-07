@@ -16,6 +16,10 @@ in
   # Upstream exposes setters only; reconciliation needs live hash read-back.
   patches = (old.patches or [ ]) ++ [ ./vpp-flow-hash.patch ];
   postPatch = (old.postPatch or "") + ''
+    mkdir -p plugins/spraypoint_isis
+    cp ${./vpp-isis.c} plugins/spraypoint_isis/isis.c
+    cp ${./vpp-isis-validate.h} plugins/spraypoint_isis/vpp-isis-validate.h
+    cp ${./vpp-isis.CMakeLists.txt} plugins/spraypoint_isis/CMakeLists.txt
     substituteInPlace plugins/tap/tap.c \
       --replace-fail '#include <tap/internal.h>' '#include <tap/internal.h>
     #include <limits.h>'

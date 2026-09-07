@@ -57,6 +57,11 @@ The experimental [VPP/DPDK backend](docs/vpp.md) uses DPDK-owned virtio NICs in
 one VM per router, with a two-router gate, eight-router failure suite, reusable
 larger-fabric factory, and optional Linux/VPP performance comparison.
 
+The [Holo IS-IS integration](docs/holo.md) adds independently learned topology
+and host prefixes to both backends, without replacing static tests. Its VM suites
+cover distributed convergence, link/router restoration, fail-closed provider
+loss, and observed Linux/VPP forwarding equivalence.
+
 `scale` measures complete runs, including calculation, and reports rejected
 SprayPoint constructions explicitly. `phases` isolates calculation, verification,
 canonical serialization, hashing, tracing with cold/warm prefix indices, and
@@ -95,6 +100,8 @@ and [scenario semantics](docs/scenarios.md).
   comparison and replay CLI.
 - `spraypoint-linux`: netlink FIB installation, kernel read-back, and reconciliation.
 - `spraypoint-vpp`: VPP C VAPI adapter, actual FIB read-back, and reconciliation.
+- `spraypoint-topology`: source-neutral canonical graph and topology providers.
+- `holo-topology`: modeled Holo gNMI state decoding, local client and replay CLI.
 - `spraypointd`: daemon, Unix-socket control client, and VM fixture tools.
 - `nix/tests`: parameterized real-kernel fabric and independent packet observer.
 - `scenarios`: versioned, reproducible examples and golden digests.

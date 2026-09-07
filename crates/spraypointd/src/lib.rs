@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use spraypoint_core::*;
 use spraypoint_linux::*;
 use std::path::Path;
+pub mod learned;
 
 pub fn read_json<T: serde::de::DeserializeOwned>(path: impl AsRef<Path>) -> Result<T> {
     serde_json::from_reader(std::fs::File::open(path).map_err(|e| e.to_string())?)
@@ -18,10 +19,13 @@ pub fn write_json<T: Serialize>(path: impl AsRef<Path>, value: &T) -> Result<()>
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub input_file: String,
     pub bindings: BackendBindings,
     pub socket: String,
     pub state_file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holo: Option<learned::SourceConfig>,
 }
 
 /// Legacy Linux bindings remain untagged; VPP bindings include `api_socket`.
@@ -81,6 +85,25 @@ enum Backend {
 }
 #[cfg(target_os = "linux")]
 impl Backend {
+    fn from_catalog(bindings: BackendBindings, catalog: ForwardingCatalog) -> Result<Self> {
+        match bindings {
+            BackendBindings::Linux(b) => LinuxBackend::from_catalog(b, catalog).map(Self::Linux),
+            #[cfg(feature = "vpp")]
+            BackendBindings::Vpp(b) => {
+                let api = spraypoint_vpp::NativeApi::new(&b.api_socket)?;
+                spraypoint_vpp::VppBackend::from_catalog(api, b, catalog).map(Self::Vpp)
+            }
+            #[cfg(not(feature = "vpp"))]
+            BackendBindings::Vpp(_) => Err("build spraypointd with the vpp feature".into()),
+        }
+    }
+    fn extend_catalog(&mut self, catalog: &ForwardingCatalog) -> Result<()> {
+        match self {
+            Self::Linux(b) => b.extend_catalog(catalog),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.extend_catalog(catalog),
+        }
+    }
     fn new(bindings: BackendBindings, input: RoutingInput) -> Result<Self> {
         match bindings {
             BackendBindings::Linux(b) => LinuxBackend::new(b, input).map(Self::Linux),
@@ -148,6 +171,8 @@ pub struct Reply {
     pub converged: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<ForwardingState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning: Option<learned::Status>,
 }
 
 #[cfg(target_os = "linux")]
@@ -163,7 +188,7 @@ pub mod daemon {
     };
     const MAX_REQUEST: usize = 64 * 1024 * 1024;
 
-    fn persist(path: &str, input: &RoutingInput) -> Result<()> {
+    pub(crate) fn persist<T: Serialize>(path: &str, input: &T) -> Result<()> {
         let path = Path::new(path);
         let parent = path.parent().ok_or("state file needs parent directory")?;
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -185,9 +210,12 @@ pub mod daemon {
             .and_then(|d| d.sync_all())
             .map_err(|e| e.to_string())
     }
-    fn receive(stream: &UnixStream) -> Result<Request> {
+    pub(crate) fn receive(stream: &UnixStream) -> Result<Request> {
+        receive_with_timeout(stream, Duration::from_secs(60))
+    }
+    pub(crate) fn receive_with_timeout(stream: &UnixStream, timeout: Duration) -> Result<Request> {
         stream
-            .set_read_timeout(Some(Duration::from_secs(60)))
+            .set_read_timeout(Some(timeout))
             .map_err(|e| e.to_string())?;
         let mut line = vec![];
         use std::io::Read;
@@ -201,6 +229,9 @@ pub mod daemon {
         serde_json::from_slice(&line).map_err(|e| e.to_string())
     }
     pub fn run(config: Config) -> Result<()> {
+        if config.holo.is_some() {
+            return learned::run(config);
+        }
         let mut design: RoutingInput = read_json(&config.input_file)?;
         design.normalize();
         config.bindings.validate(&design)?;

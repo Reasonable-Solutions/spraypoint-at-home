@@ -77,6 +77,16 @@
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit vpp;
+          holo-chaos-16 = self.lib.mkSpraypointVmTest {
+            inherit system;
+            topologySource = "holo";
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            chaos = true;
+            timeout = 10800;
+          };
           vpp-performance = self.lib.mkSpraypointVppVmTest {
             inherit system;
             benchmark = true;
@@ -157,6 +167,40 @@
             smoke = true;
           };
           vm-vpp-cube-8 = self.lib.mkSpraypointVppVmTest { inherit system; };
+          vm-holo-pair = self.lib.mkSpraypointHoloVmTest {
+            inherit system;
+            topology = "pair";
+            routers = 2;
+            degree = 1;
+            gateOnly = true;
+          };
+          vm-holo-cube-8 = self.lib.mkSpraypointHoloVmTest { inherit system; };
+          vm-holo-vpp-pair = self.lib.mkSpraypointVppVmTest {
+            inherit system;
+            topologySource = "holo";
+            topology = "pair";
+            routers = 2;
+            degree = 1;
+          };
+          vm-holo-vpp-cube-8 = self.lib.mkSpraypointVppVmTest {
+            inherit system;
+            topologySource = "holo";
+          };
+          vm-holo-backend-equivalence =
+            pkgs.runCommand "spraypoint-holo-backend-equivalence"
+              {
+                nativeBuildInputs = [ pkgs.python3 ];
+              }
+              ''
+                python ${./nix/tests/backend_equivalence.py} \
+                  ${self.checks.${system}.vm-holo-cube-8} \
+                  ${self.checks.${system}.vm-holo-vpp-cube-8} > "$out"
+              '';
+          isis-frame-validator = pkgs.runCommandCC "spraypoint-isis-frame-validator" { } ''
+            $CC -std=c11 -Wall -Wextra -Werror -I${./nix} ${./nix/tests/isis-validator.c} -o test
+            ./test
+            touch "$out"
+          '';
           vm-python =
             pkgs.runCommand "spraypoint-vm-python"
               {
@@ -199,6 +243,30 @@
     ))
     // {
       nixosModules.spraypoint = import ./nix/module.nix;
+      lib.mkSpraypointHoloVmTest =
+        args:
+        let
+          generatorKeys = [
+            "topology"
+            "routers"
+            "degree"
+            "seed"
+            "p"
+            "h"
+            "levels"
+          ];
+          conflicts =
+            (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
+        in
+        assert !conflicts;
+        import ./nix/tests/holo.nix (
+          {
+            pkgs = nixpkgs.legacyPackages.${args.system};
+            package = self.packages.${args.system}.spraypointd;
+            module = self.nixosModules.spraypoint;
+          }
+          // builtins.removeAttrs args [ "system" ]
+        );
       lib.mkSpraypointVppVmTest =
         args:
         let
@@ -226,27 +294,37 @@
         );
       lib.mkSpraypointVmTest =
         args:
-        let
-          generatorKeys = [
-            "topology"
-            "routers"
-            "degree"
-            "seed"
-            "p"
-            "h"
-            "levels"
-          ];
-          conflicts =
-            (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
-        in
-        assert !conflicts;
-        import ./nix/tests/fabric.nix (
-          {
-            pkgs = nixpkgs.legacyPackages.${args.system};
-            package = self.packages.${args.system}.spraypointd;
-            module = self.nixosModules.spraypoint;
-          }
-          // builtins.removeAttrs args [ "system" ]
-        );
+        assert builtins.elem (args.topologySource or "static") [
+          "static"
+          "holo"
+        ];
+        if (args.topologySource or "static") == "holo" then
+          self.lib.mkSpraypointHoloVmTest (builtins.removeAttrs args [ "topologySource" ])
+        else
+          let
+            generatorKeys = [
+              "topology"
+              "routers"
+              "degree"
+              "seed"
+              "p"
+              "h"
+              "levels"
+            ];
+            conflicts =
+              (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
+          in
+          assert !conflicts;
+          import ./nix/tests/fabric.nix (
+            {
+              pkgs = nixpkgs.legacyPackages.${args.system};
+              package = self.packages.${args.system}.spraypointd;
+              module = self.nixosModules.spraypoint;
+            }
+            // builtins.removeAttrs args [
+              "system"
+              "topologySource"
+            ]
+          );
     };
 }

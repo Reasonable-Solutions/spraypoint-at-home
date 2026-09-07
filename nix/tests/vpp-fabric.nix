@@ -19,6 +19,7 @@
   smoke ? false,
   dataplane ? "vpp",
   benchmark ? false,
+  topologySource ? "static",
 }:
 let
   lib = pkgs.lib;
@@ -108,11 +109,20 @@ let
         pkgs.tcpdump
         pkgs.iperf3
         pkgs.sysstat
+      ]
+      ++ lib.optionals (topologySource == "holo") [
+        pkgs.holo-daemon
+        pkgs.nftables
       ];
       environment.etc."spraypoint-fixture".source = fixture;
       environment.etc."spraypoint-vm".source = ./.;
       environment.etc."spraypoint-node.json".text = builtins.toJSON {
-        inherit rid endpoints dataplane;
+        inherit
+          rid
+          endpoints
+          dataplane
+          topologySource
+          ;
         vpp_prefix = "${vpp}";
       };
       services.spraypoint = {
@@ -120,7 +130,15 @@ let
         instances."r${toString rid}" = {
           configFile = "/run/spraypoint-config.json";
           autoStart = false;
+          networkNamespacePath =
+            if topologySource == "holo" && dataplane == "vpp" then "/run/netns/isis" else null;
         };
+      };
+      systemd.services."spraypoint-r${toString rid}" = lib.mkIf (topologySource == "holo") {
+        serviceConfig.InaccessiblePaths = [
+          "/etc/spraypoint-fixture"
+          (toString fixture)
+        ];
       };
       systemd.services.spraypoint-vpp-prepare = {
         before = [ "vpp.service" ];
@@ -147,6 +165,11 @@ assert builtins.elem dataplane [
   "linux"
 ];
 assert cores >= 2;
+assert builtins.elem topologySource [
+  "static"
+  "holo"
+];
+assert !(benchmark && topologySource == "holo");
 assert builtins.length links <= 254;
 assert builtins.length manifest.routers <= 254;
 pkgs.testers.runNixOSTest {
@@ -180,7 +203,9 @@ pkgs.testers.runNixOSTest {
       else
         ''
           from vpp_fabric import run
-          run(machines, "${fixture}", smoke=${if smoke then "True" else "False"}, dataplane="${dataplane}")
+          run(machines, "${fixture}", smoke=${
+            if smoke then "True" else "False"
+          }, dataplane="${dataplane}", topology_source="${topologySource}")
         ''
     }
   '';

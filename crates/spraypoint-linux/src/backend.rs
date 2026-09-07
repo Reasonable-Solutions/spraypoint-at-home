@@ -109,12 +109,17 @@ fn compatibility_hops(a: &BTreeMap<u16, Vec<u8>>) -> Result<Option<Vec<ExpandedH
 pub struct LinuxBackend {
     kernel: Kernel,
     bindings: Bindings,
-    design: RoutingInput,
+    catalog: ForwardingCatalog,
     indices: BTreeMap<Id, u32>,
 }
 impl LinuxBackend {
     pub fn new(bindings: Bindings, design: RoutingInput) -> Result<Self> {
         bindings.validate(&design)?;
+        let catalog = ForwardingCatalog::from_input(&design, bindings.router)?;
+        Self::from_catalog(bindings, catalog)
+    }
+    pub fn from_catalog(bindings: Bindings, catalog: ForwardingCatalog) -> Result<Self> {
+        bindings.validate_catalog(&catalog)?;
         let kernel = Kernel::new()?;
         let links = kernel.request(18, DUMP, header(0, 16))?;
         let mut names = BTreeMap::new();
@@ -140,7 +145,7 @@ impl LinuxBackend {
         let out = Self {
             kernel,
             bindings,
-            design,
+            catalog,
             indices,
         };
         // Refuse foreign objects in every reserved resource range before any write.
@@ -151,6 +156,13 @@ impl LinuxBackend {
     }
     pub fn writes(&self) -> u64 {
         self.kernel.writes.get()
+    }
+    pub fn extend_catalog(&mut self, catalog: &ForwardingCatalog) -> Result<()> {
+        let mut next = self.catalog.clone();
+        next.extend(catalog)?;
+        self.bindings.validate_catalog(&next)?;
+        self.catalog = next;
+        Ok(())
     }
     pub fn preflight(&self, desired: &ForwardingState) -> Result<()> {
         for (&router, f) in &desired.routers {
@@ -266,31 +278,14 @@ impl LinuxBackend {
         Ok(owned)
     }
     fn expected_hop(&self, interface: Id) -> Result<Nexthop> {
-        let link = self
-            .design
-            .topology
-            .links
-            .iter()
-            .find(|l| l.a == interface || l.b == interface)
-            .ok_or("nexthop interface is not a fabric edge")?;
-        let other = if link.a == interface { link.b } else { link.a };
-        let neighbor = self
-            .design
-            .topology
-            .interfaces
-            .iter()
-            .find(|i| i.id == other)
-            .ok_or("missing peer interface")?
-            .router;
         if !self.bindings.interfaces.contains_key(&interface) {
             return Err("nexthop belongs to another router".into());
         }
-        Ok(Nexthop {
-            neighbor,
-            interface,
-            link: link.id,
-            weight: 1,
-        })
+        self.catalog
+            .nexthops
+            .get(&interface)
+            .cloned()
+            .ok_or("nexthop is not a learned fabric edge".into())
     }
     fn ensure_guards(&self) -> Result<()> {
         let routes = self.routes()?;
@@ -531,7 +526,7 @@ impl ForwardingBackend for LinuxBackend {
                 length: b[1],
             };
             let host = self
-                .design
+                .catalog
                 .hosts
                 .iter()
                 .find(|h| h.prefix == prefix)
@@ -624,7 +619,7 @@ impl ForwardingBackend for LinuxBackend {
             PutEntry { context, entry, .. } => self.put_entry(*context, entry),
             DeleteEntry { context, host, .. } => {
                 let prefix = self
-                    .design
+                    .catalog
                     .hosts
                     .iter()
                     .find(|h| h.id == *host)

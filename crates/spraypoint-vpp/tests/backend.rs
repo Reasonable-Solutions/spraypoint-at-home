@@ -141,6 +141,34 @@ fn setup() -> (Fake, Bindings, RoutingInput, ForwardingState) {
     };
     (fake, bindings, input, want)
 }
+
+#[test]
+fn discovered_hosts_keep_existing_carriers_stable_and_restartable() {
+    let (fake, bindings, input, want) = setup();
+    let full = ForwardingCatalog::from_input(&input, 0).unwrap();
+    let mut partial = full.clone();
+    partial.hosts.retain(|h| h.id != 3);
+    let mut reduced = want.clone();
+    let mut f = (*reduced.routers[&0]).clone();
+    f.spray.remove(&3);
+    f.pointing.remove(&3);
+    f.groups.remove(&4);
+    reduced.routers.insert(0, f.into());
+    let mut backend = VppBackend::from_catalog(fake.clone(), bindings.clone(), partial).unwrap();
+    backend.reconcile(&reduced).unwrap();
+    let before = fake.0.borrow().routes.clone();
+    backend.extend_catalog(&full).unwrap();
+    assert_eq!(fake.0.borrow().routes, before);
+    backend.reconcile(&want).unwrap();
+    assert_eq!(backend.reconcile(&want).unwrap(), 0);
+    let mut restarted = VppBackend::from_catalog(fake.clone(), bindings, full).unwrap();
+    assert_eq!(restarted.read().unwrap(), want);
+    assert_eq!(restarted.reconcile(&want).unwrap(), 0);
+    restarted.reconcile(&reduced).unwrap();
+    assert_eq!(restarted.read().unwrap(), reduced);
+    restarted.reconcile(&want).unwrap();
+    assert_eq!(restarted.read().unwrap(), want);
+}
 #[test]
 fn every_operation_prefix_recovers_from_actual_device_state() {
     let (_, _, _, want) = setup();

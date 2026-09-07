@@ -6,6 +6,8 @@ members = [
   "crates/spraypoint-linux",
   "crates/spraypoint-vpp",
   "crates/spraypointd",
+  "crates/spraypoint-topology",
+  "crates/holo-topology",
   "crates/workspace-hack",
 ]
 

@@ -1,0 +1,14 @@
+[package]
+name = "spraypoint-topology"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+spraypoint-core = { path = "../spraypoint-core" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
