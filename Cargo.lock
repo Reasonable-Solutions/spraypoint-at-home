@@ -637,6 +637,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "spraypoint-vpp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "spraypoint-core",
+ "spraypoint-sim",
+ "workspace-hack",
+]
+
+[[package]]
 name = "spraypointd"
 version = "0.1.0"
 dependencies = [
@@ -645,6 +656,7 @@ dependencies = [
  "spraypoint-core",
  "spraypoint-linux",
  "spraypoint-sim",
+ "spraypoint-vpp",
  "workspace-hack",
 ]
 

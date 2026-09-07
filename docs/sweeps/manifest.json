@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "date": "2026-09-07",
+  "jj_change": "mvmpnsqp",
+  "base_revision": "116c5262",
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14) (built from a source tarball)",
+  "routers": 128,
+  "degrees": [
+    4,
+    8,
+    16
+  ],
+  "graph_seeds": [
+    0,
+    1,
+    42,
+    72555
+  ],
+  "routing_seeds": [
+    0,
+    1,
+    42,
+    72555,
+    20260907
+  ],
+  "traffic_seed": 909,
+  "recovery_graph_seeds": [
+    101,
+    202
+  ],
+  "recovery_routing_seeds": [
+    303,
+    404
+  ],
+  "paired_demand": 4096,
+  "datasets": {
+    "screen": {
+      "rows": 7200,
+      "uncompressed_sha256": "5cd2fec19ec37a5c533d15120a63b11691363b2bf5ee00d270975fd8ca76bc6b",
+      "gzip_sha256": "92c9c3b9166ddd7a7fedb67fb1e5048a02aa48a1bc57125ad690b9f468f1877b",
+      "uncompressed_bytes": 1963512,
+      "gzip_bytes": 31508
+    },
+    "traffic": {
+      "rows": 13200,
+      "uncompressed_sha256": "93e1eafb439ad92fbce0a18f8e359b31944d5fdc92e10baddbfebd9215cc16e2",
+      "gzip_sha256": "a17016ff276e4fed25ef6ec3947f479a834cd06fbc408d3d4f4da8970a136fad",
+      "uncompressed_bytes": 9147374,
+      "gzip_bytes": 262546
+    },
+    "recovery": {
+      "rows": 208,
+      "uncompressed_sha256": "8579ef6b74f45b9eaa5a984099e5b87a57971022e4f645a29e25ede52c636891",
+      "gzip_sha256": "8a35ac5b438ca294c5a990383a24278a164169c869fa1ff82971040bd16d1174",
+      "uncompressed_bytes": 265730,
+      "gzip_bytes": 8125
+    }
+  },
+  "source_sha256": {
+    "Cargo.lock": "0662b4c98ae1d6d0ce74b1575bc8e0fe837f6a8e47bcea4edb409253205b6de1",
+    "Cargo.toml": "2c2469ffd66271601b4ab12686242de2dc32aa086138d5d1a0ad6a255565520f",
+    "crates/spraypoint-core/Cargo.toml": "bd0cf8d15606942ec36bc8d85e050869dbd96b94891ec5b90165bd8e6ec7d8f3",
+    "crates/spraypoint-core/src/index.rs": "9b80be32544ba663fd5912f1cd63d3c3d9ef09baf7a2bb061555922ebb06f864",
+    "crates/spraypoint-core/src/lib.rs": "f96b7c28fb01f2626ab2bec2338bb38905adf58b4b72399088ef3486f6a9ce0a",
+    "crates/spraypoint-core/src/model.rs": "2eeadef9d4ded4bc5ecc87143bfe4ab1da61ebeefd8cdb0e755cf12aac568c23",
+    "crates/spraypoint-core/src/reconcile.rs": "9c68d59f5dd621080956059f6f5fbb04f6ce735fff62c4cd566b3bd9045f4cd3",
+    "crates/spraypoint-core/src/routing.rs": "b0992bdfc574b1af0662745baf25423737be62441516941a3a51afc0dd556072",
+    "crates/spraypoint-core/src/shared.rs": "ab83ab9b172e6bc82aec24160805b433025e2e43cab8b8ffd33d1e55f8d2fd83",
+    "crates/spraypoint-core/src/verify.rs": "d3ea54ec1b8731982c4248951cd5cf0edcf20fc18c20470c7c1a2d131f56d5ba",
+    "crates/spraypoint-core/tests/routing.rs": "33182a35df2c26749fa29e4b90f257b7ce219ddee3c8ce3756dab5f092f14c0b",
+    "crates/spraypoint-sim/Cargo.toml": "d0252fcc6935ef6e791865d810d534abfe70f85a562403e05b9e934456c5d4f2",
+    "crates/spraypoint-sim/benches/allocations.rs": "e342eac3eab9050aa33d1c32f4d89c249688fa1f25ff15b04fb4f2048e6a8b83",
+    "crates/spraypoint-sim/benches/archive.rs": "5b3703061afa22fd4033bad61b7ce780af8712c5d1ebf8f7fd45314bb67fc3c3",
+    "crates/spraypoint-sim/benches/phases.rs": "2b28b13f2bb81624d3e23052e8eeaa143b95042d0eb9e5bb452a1abaa78ffb96",
+    "crates/spraypoint-sim/benches/scale.rs": "c1b52bd5ce04a225fdb810e1ff1a0618448be0fccfddc619cf70cb3a5e0ed0b6",
+    "crates/spraypoint-sim/examples/sweep/main.rs": "47b853b022ce0ab02669b5fffeb562d52c7116d36d4c87c0a1de9ba215ebe39e",
+    "crates/spraypoint-sim/examples/sweep/measure.rs": "305ccf0a5e186fbdb9567af98b4270736181b34cdd1507620c04b6bc70014334",
+    "crates/spraypoint-sim/src/generate.rs": "215f440f4106b044e6efb78b8300d61a0f7e562edcf9f8e981d41347a03dea58",
+    "crates/spraypoint-sim/src/lib.rs": "cf8dacbd7e6a697d9efd3303e507839350c902bc85cc7884d02eee6c773962d9",
+    "crates/spraypoint-sim/src/main.rs": "0269bf6be48ea1570bd7919ee4dcd1e8111e9d54854656bf54289cd0e1794b00",
+    "crates/spraypoint-sim/src/simulation.rs": "e241918f98c73d05dcfc13d6f0e42dd487d591e8bc38740460e6542183c7a627",
+    "crates/spraypoint-sim/tests/archive.rs": "b8678c4267ca283779badc5c4245a94bd2c5ae404b4d8004523d1de055921555",
+    "crates/spraypoint-sim/tests/cli.rs": "4b5d3d2a01ab76ec85022a0b86844713d19df1a7d517410441aa0b99ace4fd79",
+    "crates/spraypoint-sim/tests/dense_routing.rs": "5e3506d56605043f4b762c44b4f6c397e37ac6917fe3cc3e7f9d294b0f217a5a",
+    "crates/spraypoint-sim/tests/json_roundtrip.rs": "5926a2f60ec6139a5403fe09d00ed17535ba03377370b3e1566aa1c266ce6d82",
+    "crates/spraypoint-sim/tests/performance_equivalence.rs": "63ae2edd402c509e49781b66cfb1c532a8c9aeda9db336f41e97d7321f1c2e5c",
+    "crates/spraypoint-sim/tests/properties.rs": "3d20979c9b5507b7afb815b0fa9ad689f40cbeddd45d2450e6eff2b73b7f427a",
+    "crates/spraypoint-sim/tests/reference.rs": "5b59f7739533372a821282d1e527cab880431919134cce3b7236c13e03dbc80e",
+    "crates/spraypoint-sim/tests/support/generated.rs": "f582188c71d66784ec939dd26f4d36df82b662ca618405787b5b64631a786777",
+    "crates/spraypoint-sim/tests/support/mod.rs": "6332befca7505e1302e312d073deb939832e80f4eb91c56b6aeb77bf48f29d57",
+    "crates/spraypoint-sim/tests/support/model.rs": "a6ae54abe2117cd79d163fb76b55e5d131ffb30feffb4be009d9c1acaf8469f9",
+    "crates/spraypoint-sim/tests/support/runner.rs": "5ad6105f7880f54dba81b9a243f1807804417ad98823d6897dc902a4e493be84",
+    "crates/spraypoint-sim/tests/sweep_measurement.rs": "759701f81fe6e769eb1cdaab04c77942c4e98007504f83c6e0b075a4ac5680f2",
+    "docs/sweeps/summarize.py": "699e21cb83856220ebb65a7d59cd183a5710f2bae297f384860d7b0ab144853e",
+    "docs/sweeps/verify.py": "58a151976709555fd31309aa989bb994633a30927284b4f20109a1d146f48bab",
+    "flake.lock": "76093215c20e06541beef249097a9bd0c6614e434958439a8b60bdd6096f0f05",
+    "flake.nix": "cd43c89337dbaed5a246543c05282e9a549a55b0ce518600525a91aedf73d8cc"
+  },
+  "replay_sha256": "9837441d9d6669389b4e2cc4ca04a4c26f906b9db74d05bb2955eec337ff7d21",
+  "validation": {
+    "workspace_tests": "52 passed, all features, release",
+    "nix_checks": [
+      "tests",
+      "clippy",
+      "fmt"
+    ],
+    "python_checks": [
+      "ruff check",
+      "ruff format --check"
+    ],
+    "cli_rows_verified": 8,
+    "additional_spf_baselines_verified": 2,
+    "archives": "lossless decompression, SHA-256 and row counts verified",
+    "summary": "regenerates byte-identically from compressed inputs",
+    "vm_checks": "not rerun; no kernel or runtime changes"
+  }
+}

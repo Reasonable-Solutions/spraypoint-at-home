@@ -1,0 +1,17 @@
+[package]
+name = "spraypoint-vpp"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+
+[features]
+native = []
+
+[dependencies]
+serde.workspace = true
+spraypoint-core = { path = "../spraypoint-core" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde_json.workspace = true
+spraypoint-sim = { path = "../spraypoint-sim" }

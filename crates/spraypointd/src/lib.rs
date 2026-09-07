@@ -19,9 +19,115 @@ pub fn write_json<T: Serialize>(path: impl AsRef<Path>, value: &T) -> Result<()>
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub input_file: String,
-    pub bindings: Bindings,
+    pub bindings: BackendBindings,
     pub socket: String,
     pub state_file: String,
+}
+
+/// Legacy Linux bindings remain untagged; VPP bindings include `api_socket`.
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum BackendBindings {
+    Linux(Bindings),
+    Vpp(spraypoint_vpp::Bindings),
+}
+impl<'de> Deserialize<'de> for BackendBindings {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        // Serde's untagged-content deserializer cannot decode integer map keys
+        // from JSON strings. Select explicitly, then use JSON's key decoder.
+        let value = serde_json::Value::deserialize(deserializer)?;
+        if value.get("api_socket").is_some() {
+            serde_json::from_value(value)
+                .map(Self::Vpp)
+                .map_err(serde::de::Error::custom)
+        } else {
+            serde_json::from_value(value)
+                .map(Self::Linux)
+                .map_err(serde::de::Error::custom)
+        }
+    }
+}
+impl BackendBindings {
+    pub fn router(&self) -> Id {
+        match self {
+            Self::Linux(b) => b.router,
+            Self::Vpp(b) => b.router,
+        }
+    }
+    pub fn linux(self) -> Result<Bindings> {
+        match self {
+            Self::Linux(b) => Ok(b),
+            _ => Err("expected Linux bindings".into()),
+        }
+    }
+    fn validate(&self, input: &RoutingInput) -> Result<()> {
+        match self {
+            Self::Linux(b) => b.validate(input),
+            Self::Vpp(_) => input
+                .topology
+                .validate(&input.hosts)
+                .map_err(|e| e.to_string()),
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+enum Backend {
+    Linux(LinuxBackend),
+    #[cfg(feature = "vpp")]
+    Vpp(spraypoint_vpp::VppBackend<spraypoint_vpp::NativeApi>),
+}
+#[cfg(target_os = "linux")]
+impl Backend {
+    fn new(bindings: BackendBindings, input: RoutingInput) -> Result<Self> {
+        match bindings {
+            BackendBindings::Linux(b) => LinuxBackend::new(b, input).map(Self::Linux),
+            #[cfg(feature = "vpp")]
+            BackendBindings::Vpp(b) => {
+                let api = spraypoint_vpp::NativeApi::new(&b.api_socket)?;
+                spraypoint_vpp::VppBackend::new(api, b, input).map(Self::Vpp)
+            }
+            #[cfg(not(feature = "vpp"))]
+            BackendBindings::Vpp(_) => Err("build spraypointd with the vpp feature".into()),
+        }
+    }
+    fn writes(&self) -> u64 {
+        match self {
+            Self::Linux(b) => b.writes(),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.writes(),
+        }
+    }
+    fn read(&self) -> Result<ForwardingState> {
+        match self {
+            Self::Linux(b) => b.read(),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.read(),
+        }
+    }
+    fn preflight(&self, s: &ForwardingState) -> Result<()> {
+        match self {
+            Self::Linux(b) => b.preflight(s),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.preflight(s),
+        }
+    }
+    fn reconcile(&mut self, s: &ForwardingState) -> Result<u64> {
+        match self {
+            Self::Linux(b) => b.reconcile(s),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.reconcile(s),
+        }
+    }
+    fn guards_match(&self, s: &ForwardingState) -> Result<bool> {
+        match self {
+            Self::Linux(b) => b.guards_match(s),
+            #[cfg(feature = "vpp")]
+            Self::Vpp(b) => b.guards_match(s),
+        }
+    }
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
@@ -119,9 +225,9 @@ pub mod daemon {
         if !design.same_wiring(&accepted) {
             return Err("persisted topology does not match configured wiring".into());
         }
-        let router = config.bindings.router;
+        let router = config.bindings.router();
         let mut desired = local_state(&mut accepted.calculate()?, router);
-        let mut backend = LinuxBackend::new(config.bindings, design.clone())?;
+        let mut backend = Backend::new(config.bindings, design.clone())?;
         backend.preflight(&desired)?;
         persist(&config.state_file, &accepted)?;
         backend.reconcile(&desired)?;

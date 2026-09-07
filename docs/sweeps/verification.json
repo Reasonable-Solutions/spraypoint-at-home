@@ -1,0 +1,93 @@
+{
+  "normal_cli_replays": [
+    {
+      "stage": "recovery",
+      "row": 32,
+      "config": {
+        "degree": 4,
+        "h": 2,
+        "levels": 1,
+        "p": 1
+      },
+      "passed": true
+    },
+    {
+      "stage": "recovery",
+      "row": 33,
+      "config": {
+        "degree": 4,
+        "h": 2,
+        "levels": 1,
+        "p": 1
+      },
+      "passed": true
+    },
+    {
+      "stage": "recovery",
+      "row": 17,
+      "config": {
+        "degree": 4,
+        "h": 2,
+        "levels": 1,
+        "p": 1
+      },
+      "passed": true
+    },
+    {
+      "stage": "recovery",
+      "row": 5,
+      "config": {
+        "degree": 4,
+        "h": 2,
+        "levels": 1,
+        "p": 1
+      },
+      "passed": true
+    },
+    {
+      "stage": "traffic",
+      "row": 2447,
+      "config": {
+        "degree": 8,
+        "h": 2,
+        "levels": 1,
+        "p": 4
+      },
+      "passed": true
+    },
+    {
+      "stage": "traffic",
+      "row": 2459,
+      "config": {
+        "degree": 8,
+        "h": 2,
+        "levels": 1,
+        "p": 4
+      },
+      "passed": true
+    },
+    {
+      "stage": "screen",
+      "row": 8,
+      "config": {
+        "degree": 4,
+        "h": 1,
+        "levels": 2,
+        "p": 2
+      },
+      "passed": true
+    },
+    {
+      "stage": "recovery",
+      "row": 85,
+      "config": {
+        "degree": 8,
+        "h": 2,
+        "levels": 1,
+        "p": 4
+      },
+      "passed": true
+    }
+  ],
+  "traffic_baselines_also_verified": 2
+}

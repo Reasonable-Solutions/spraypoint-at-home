@@ -1,0 +1,78 @@
+--- a/vnet/ip/ip.api
++++ b/vnet/ip/ip.api
+@@ -378,2 +378,18 @@
++/** Read-only local extension: observe live IPv4 ECMP settings for reconciliation. */
++define spraypoint_get_ip4_flow_hash
++{
++  u32 client_index;
++  u32 context;
++  u32 table_id;
++};
++define spraypoint_get_ip4_flow_hash_reply
++{
++  u32 context;
++  i32 retval;
++  u32 table_id;
++  u32 flow_hash_config;
++  u32 router_id;
++};
++
+ autoreply define set_ip_flow_hash_v2
+ {
+--- a/vnet/ip/ip_api.c
++++ b/vnet/ip/ip_api.c
+@@ -1307,3 +1307,22 @@
++/* Local read-only API: no cached control-plane values. */
++static void
++vl_api_spraypoint_get_ip4_flow_hash_t_handler (
++  vl_api_spraypoint_get_ip4_flow_hash_t *mp)
++{
++  vl_api_spraypoint_get_ip4_flow_hash_reply_t *rmp;
++  u32 table_id = ntohl (mp->table_id);
++  u32 fib_index = fib_table_find (FIB_PROTOCOL_IP4, table_id);
++  int rv = fib_index == ~0 ? VNET_API_ERROR_NO_SUCH_FIB : 0;
++  u32 config = rv ? 0 :
++    fib_table_get_flow_hash_config (fib_index, FIB_PROTOCOL_IP4);
++
++  REPLY_MACRO2 (VL_API_SPRAYPOINT_GET_IP4_FLOW_HASH_REPLY, ({
++    rmp->table_id = htonl (table_id);
++    rmp->flow_hash_config = htonl (config);
++    rmp->router_id = htonl (ip_flow_hash_router_id);
++  }));
++}
++
+ static void
+ vl_api_set_ip_flow_hash_v2_t_handler (vl_api_set_ip_flow_hash_v2_t *mp)
+ {
+--- a/vnet/ip/ip_test.c
++++ b/vnet/ip/ip_test.c
+@@ -1616,1 +1616,29 @@
++static void
++vl_api_spraypoint_get_ip4_flow_hash_reply_t_handler (
++  vl_api_spraypoint_get_ip4_flow_hash_reply_t *mp)
++{
++  vat_main_t *vam = &vat_main;
++  vam->retval = ntohl (mp->retval);
++  if (!vam->retval)
++    fformat (vam->ofp, "table %u hash %u router-id %u\n",
++             ntohl (mp->table_id), ntohl (mp->flow_hash_config),
++             ntohl (mp->router_id));
++  vam->result_ready = 1;
++}
++
++static int
++api_spraypoint_get_ip4_flow_hash (vat_main_t *vam)
++{
++  vl_api_spraypoint_get_ip4_flow_hash_t *mp;
++  u32 table_id;
++  int ret;
++  if (!unformat (vam->input, "table %u", &table_id))
++    return -99;
++  M (SPRAYPOINT_GET_IP4_FLOW_HASH, mp);
++  mp->table_id = htonl (table_id);
++  S (mp);
++  W (ret);
++  return ret;
++}
++
+ #include <vnet/ip/ip.api_test.c>

@@ -1,5 +1,6 @@
 //! Pure routing, portable forwarding state, and reconciliation for SprayPoint.
 mod index;
+mod input;
 mod model;
 mod reconcile;
 mod routing;
@@ -7,6 +8,7 @@ mod shared;
 mod verify;
 
 pub use index::{PrefixIndex, PrefixRoutes};
+pub use input::*;
 pub use model::*;
 pub use reconcile::*;
 pub use routing::*;

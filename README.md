@@ -53,12 +53,18 @@ exhaustive single-link/router failures and restoration. See the
 [Linux backend and larger VM profiles](docs/linux.md) for commands, ownership,
 control interfaces, test coverage, and explicit scale limits.
 
+The experimental [VPP/DPDK backend](docs/vpp.md) uses DPDK-owned virtio NICs in
+one VM per router, with a two-router gate, eight-router failure suite, reusable
+larger-fabric factory, and optional Linux/VPP performance comparison.
+
 `scale` measures complete runs, including calculation, and reports rejected
 SprayPoint constructions explicitly. `phases` isolates calculation, verification,
 canonical serialization, hashing, tracing with cold/warm prefix indices, and
 reconciliation on an accepted 1,000-router fixture. Timings are exploratory;
 neither harness establishes statistical confidence or performance thresholds.
 See [performance measurements](docs/performance.md) for the first optimization results.
+See the [128-router parameter sweep](docs/sweeps/README.md) for construction
+reliability, load/path tradeoffs, elephant-flow sensitivity, and transient update loops.
 
 Tests cover every single cube link/router failure, restoration, stale FIB drops,
 all-choice pointing termination, reconciliation retries after partial application,
@@ -88,6 +94,7 @@ and [scenario semantics](docs/scenarios.md).
 - `spraypoint-sim`: virtual event runner, flow tracing, accounting, graph generator,
   comparison and replay CLI.
 - `spraypoint-linux`: netlink FIB installation, kernel read-back, and reconciliation.
+- `spraypoint-vpp`: VPP C VAPI adapter, actual FIB read-back, and reconciliation.
 - `spraypointd`: daemon, Unix-socket control client, and VM fixture tools.
 - `nix/tests`: parameterized real-kernel fabric and independent packet observer.
 - `scenarios`: versioned, reproducible examples and golden digests.

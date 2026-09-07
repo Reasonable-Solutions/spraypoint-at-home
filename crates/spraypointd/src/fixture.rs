@@ -74,11 +74,16 @@ fn scenario(spec: &Spec) -> Result<Scenario> {
             levels,
         } => {
             let mut s = match topology.as_str() {
+                "pair" if *routers == 2 && *degree == 1 => {
+                    let mut s = cube_scenario(*seed, spec.flows_per_pair);
+                    (s.topology, s.hosts) = topology_from_edges(2, &[(0, 1)]);
+                    s
+                }
                 "cube" if *routers == 8 && *degree == 3 => {
                     cube_scenario(*seed, spec.flows_per_pair)
                 }
                 "regular" => generated_scenario(*routers, *degree, *seed, spec.flows_per_pair)?,
-                _ => return Err("topology must be regular, or cube with routers=8 degree=3".into()),
+                _ => return Err("topology must be regular, cube/8/3, or pair/2/1".into()),
             };
             s.strategy = Strategy::Spraypoint {
                 params: Params {
@@ -88,6 +93,11 @@ fn scenario(spec: &Spec) -> Result<Scenario> {
                     design_degree: *degree as usize,
                 },
             };
+            // This explicit profile is an I/O/API gate, not a SprayPoint fabric.
+            // Two nodes cannot supply the paper's higher-level waypoints.
+            if topology == "pair" {
+                s.strategy = Strategy::SpfEcmp;
+            }
             s
         }
     };
@@ -319,9 +329,9 @@ fn run() -> Result<()> {
         Some("kernel-test") if args.len() == 3 => {
             let config: spraypointd::Config = read_json(&args[2])?;
             let i: RoutingInput = read_json(&config.input_file)?;
-            let router = config.bindings.router;
+            let router = config.bindings.router();
             let desired = local_state(&mut i.calculate()?, router);
-            let mut backend = LinuxBackend::new(config.bindings, i)?;
+            let mut backend = LinuxBackend::new(config.bindings.linux()?, i)?;
             backend.preflight(&desired)?;
             let plan = ReconcilePlan::between(&ForwardingState::default(), &desired);
             for cut in 0..=plan.operations.len() {
@@ -335,7 +345,54 @@ fn run() -> Result<()> {
             println!("kernel operation-prefix recovery cases: {}", plan.operations.len() + 1);
             Ok(())
         }
-        _ => Err("usage: spraypoint-fixture build SPEC OUTPUT_DIR | expected INPUT OUTPUT | verify INPUT OBSERVED_FIB".into()),
+        #[cfg(all(target_os = "linux", feature = "vpp"))]
+        Some("vpp-test" | "vpp-drift" | "vpp-hash-drift") if args.len() == 3 => {
+            let config: spraypointd::Config = read_json(&args[2])?;
+            let i: RoutingInput = read_json(&config.input_file)?;
+            let spraypointd::BackendBindings::Vpp(bindings) = config.bindings else {
+                return Err("vpp-test needs VPP bindings".into());
+            };
+            let router = bindings.router;
+            let api_socket = bindings.api_socket.clone();
+            let desired = local_state(&mut i.calculate()?, router);
+            let mut backend = spraypoint_vpp::VppBackend::new(
+                spraypoint_vpp::NativeApi::new(&bindings.api_socket)?, bindings, i)?;
+            backend.preflight(&desired)?;
+            if args[1] == "vpp-hash-drift" {
+                use spraypoint_vpp::{wire::{Api, Operation, Row}, SPRAY_TABLE, POINT_TABLE, GROUP_TABLE};
+                let api = spraypoint_vpp::NativeApi::new(&api_socket)?;
+                for id in [SPRAY_TABLE, POINT_TABLE, GROUP_TABLE] {
+                    api.call(Operation::Hash, &Row { id, address: 3, ..Row::default() }, true)?;
+                }
+                api.call(Operation::RouterId, &Row::id(router.wrapping_add(2)), true)?;
+                if backend.read()? != desired || backend.guards_match(&desired)? {
+                    return Err("hash drift must preserve the logical FIB but fail convergence guards".into());
+                }
+                return Ok(());
+            }
+            if args[1] == "vpp-drift" {
+                let host = *desired.routers[&router].spray.iter()
+                    .find(|(_, e)| matches!(e.action, Action::Group { .. }))
+                    .ok_or("drift test needs a remote destination")?.0;
+                backend.apply(&ForwardingOperation::DeleteEntry {
+                    router, context: Context::Spray, host,
+                })?;
+                if backend.read()? == desired { return Err("drift injection did not change VPP state".into()); }
+                return Ok(());
+            }
+            let plan = ReconcilePlan::between(&ForwardingState::default(), &desired);
+            for cut in 0..=plan.operations.len() {
+                backend.apply(&ForwardingOperation::DeleteRouter { router })?;
+                for op in &plan.operations[..cut] { backend.apply(op)?; }
+                backend.reconcile(&desired)?;
+                if backend.read()? != desired || backend.reconcile(&desired)? != 0 {
+                    return Err(format!("VPP partial-plan recovery failed after {cut} operations"));
+                }
+            }
+            println!("VPP operation-prefix recovery cases: {}", plan.operations.len() + 1);
+            Ok(())
+        }
+        _ => Err("usage: spraypoint-fixture build SPEC OUTPUT_DIR | expected INPUT OUTPUT | verify INPUT OBSERVED_FIB | vpp-test CONFIG | vpp-drift CONFIG | vpp-hash-drift CONFIG".into()),
     }
 }
 fn main() {
@@ -388,5 +445,21 @@ mod tests {
             serde_json::from_str(include_str!("../../../nix/tests/profiles/regular-16.json"))
                 .unwrap();
         preflight(&scenario(&spec).unwrap()).unwrap();
+    }
+    #[test]
+    fn vpp_pair_and_degree_six_profiles_preflight() {
+        for (topology, routers, degree, seed) in [("pair", 2, 1, 1), ("regular", 16, 6, 1)] {
+            let spec: Spec = serde_json::from_value(serde_json::json!({
+                "source": {"kind":"generated", "topology":topology,
+                    "routers":routers,"degree":degree,"seed":seed,"p":1,"h":1,"levels":1},
+                "flows_per_pair":2
+            }))
+            .unwrap();
+            let s = scenario(&spec).unwrap();
+            if routers == 2 {
+                assert_eq!(s.strategy, Strategy::SpfEcmp);
+            }
+            preflight(&s).unwrap();
+        }
     }
 }
