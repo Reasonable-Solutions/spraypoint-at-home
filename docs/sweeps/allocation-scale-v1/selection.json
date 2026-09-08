@@ -1,0 +1,173 @@
+{
+  "specs": [
+    {
+      "degree": 2,
+      "family": "ring",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 16,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "clos",
+      "generator_n": 12,
+      "n": 16,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "bridged-regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 72555
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 42
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 72555
+    },
+    {
+      "degree": 2,
+      "family": "ring",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 0
+    },
+    {
+      "degree": 8,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 32,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "clos",
+      "generator_n": 28,
+      "n": 32,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "bridged-regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 72555
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 42
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 72555
+    },
+    {
+      "degree": 2,
+      "family": "ring",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 0
+    },
+    {
+      "degree": 8,
+      "family": "grid",
+      "generator_n": 8,
+      "n": 64,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "clos",
+      "generator_n": 60,
+      "n": 64,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "bridged-regular",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 42
+    },
+    {
+      "degree": 4,
+      "family": "regular",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 72555
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 42
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "generator_n": 64,
+      "n": 64,
+      "seed": 72555
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "profile": "full",
+  "master_seed": 16000001,
+  "sizes": [8,12,16,24,32,48,64,128,256],
+  "degrees": [3,4,6,8],
+  "discovery_lineages": 4,
+  "validation_lineages": 4,
+  "routing_seeds": 4,
+  "workloads": 4,
+  "draws_per_mode": 128,
+  "bootstrap_replicates": 2000,
+  "practical_ratio": 0.95,
+  "workers": 2
+}

@@ -1,0 +1,258 @@
+[
+  {
+    "case_id": "05e358a2e484de5c70d8276ee03ff4cda554b8fef067fd3b8bfbe64c091ff1ff",
+    "graph_id": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 0,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "success",
+    "error": null,
+    "forwarding_digest": "5d984e9ac906cb3bf6b9f0b0003eb6ce7ea07affdc4b166385776810309f4b5d",
+    "achieved_levels": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "shortened_fanouts": 1,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "0a14db1191dc950867edfeaef1ce390f6ebd281d23328ef572c74c755f1523c7",
+    "graph_id": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 72555,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "success",
+    "error": null,
+    "forwarding_digest": "40ce420df5cc4a1ec04dcc2fa67bf9cb45f49200666710d3ea5bd2bcf6dfd627",
+    "achieved_levels": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "shortened_fanouts": 1,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "5a71646cde4cd248534ca7cc71368439f0d7feffd64b816497691812670657e8",
+    "graph_id": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 1,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "success",
+    "error": null,
+    "forwarding_digest": "40ce420df5cc4a1ec04dcc2fa67bf9cb45f49200666710d3ea5bd2bcf6dfd627",
+    "achieved_levels": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "shortened_fanouts": 1,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "651e6ef6b4356ba14ef6c58b4ea57fe9ac1eba89e15e128d6006713e92b2f6f8",
+    "graph_id": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 42,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "unsupported_construction",
+    "error": {
+      "kind": "unsupported",
+      "destination": 7,
+      "router": null,
+      "reason": "outer ring has no inner-ring target"
+    },
+    "forwarding_digest": null,
+    "achieved_levels": [],
+    "shortened_fanouts": 0,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "81ba21101e2a43cc7ebece85fc0317c1505d7f5ea871755e07984e961112199f",
+    "graph_id": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 0,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "unsupported_construction",
+    "error": {
+      "kind": "unsupported",
+      "destination": 6,
+      "router": null,
+      "reason": "outer ring has no inner-ring target"
+    },
+    "forwarding_digest": null,
+    "achieved_levels": [],
+    "shortened_fanouts": 0,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "893c862d445c53ed753f7860576067ff4a9425dd5756a0e2b066b297aa0def47",
+    "graph_id": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 72555,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "unsupported_construction",
+    "error": {
+      "kind": "unsupported",
+      "destination": 6,
+      "router": null,
+      "reason": "outer ring has no inner-ring target"
+    },
+    "forwarding_digest": null,
+    "achieved_levels": [],
+    "shortened_fanouts": 0,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "b71f57202774538bfceea34554fa8abd7c5bf852a16fd79f0ea060f7d4031238",
+    "graph_id": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 42,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "success",
+    "error": null,
+    "forwarding_digest": "79205981431a1c669a97b85df1b6d9d0a42f1b46f3b9932be5468805b8b7db77",
+    "achieved_levels": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "shortened_fanouts": 1,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  },
+  {
+    "case_id": "f0e9d0ad452391ab79473f28a4ec01d37e0252edcd721ab7a5019508985294ae",
+    "graph_id": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+    "scheduled": {
+      "routing": "spraypoint",
+      "seed": 1,
+      "params": {
+        "p": 1,
+        "h": 1,
+        "levels": 1,
+        "design_degree": 3
+      },
+      "failures": [],
+      "traffic": null,
+      "flow_ids": 0
+    },
+    "status": "unsupported_construction",
+    "error": {
+      "kind": "unsupported",
+      "destination": 7,
+      "router": null,
+      "reason": "outer ring has no inner-ring target"
+    },
+    "forwarding_digest": null,
+    "achieved_levels": [],
+    "shortened_fanouts": 0,
+    "exhausted_frontiers": 0,
+    "measurement": null,
+    "restoration_matches": null
+  }
+]

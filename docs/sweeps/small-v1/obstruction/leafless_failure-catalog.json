@@ -1,0 +1,403 @@
+{
+  "id": "651ddff62b3757307d39e7d045c437e956588ae22d54e801303959aecd1a7573",
+  "shape": "DFw",
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": 0,
+        "up": true
+      },
+      {
+        "id": 1,
+        "up": true
+      },
+      {
+        "id": 2,
+        "up": true
+      },
+      {
+        "id": 3,
+        "up": true
+      },
+      {
+        "id": 4,
+        "up": true
+      }
+    ],
+    "edges": [
+      {
+        "id": 0,
+        "a": 0,
+        "b": 3,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 1,
+        "a": 0,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 2,
+        "a": 1,
+        "b": 3,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 3,
+        "a": 1,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 4,
+        "a": 2,
+        "b": 3,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 5,
+        "a": 2,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      }
+    ]
+  },
+  "origins": [
+    {
+      "generator": "geng-connected",
+      "generator_version": 1,
+      "seed": 0,
+      "parameters": {
+        "n": 5
+      },
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "id": 0,
+            "up": true
+          },
+          {
+            "id": 1,
+            "up": true
+          },
+          {
+            "id": 2,
+            "up": true
+          },
+          {
+            "id": 3,
+            "up": true
+          },
+          {
+            "id": 4,
+            "up": true
+          }
+        ],
+        "edges": [
+          {
+            "id": 0,
+            "a": 0,
+            "b": 3,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          },
+          {
+            "id": 1,
+            "a": 0,
+            "b": 4,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          },
+          {
+            "id": 2,
+            "a": 1,
+            "b": 3,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          },
+          {
+            "id": 3,
+            "a": 1,
+            "b": 4,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          },
+          {
+            "id": 4,
+            "a": 2,
+            "b": 3,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          },
+          {
+            "id": 5,
+            "a": 2,
+            "b": 4,
+            "capacity": 1000,
+            "cost": 1,
+            "up": true
+          }
+        ]
+      }
+    }
+  ],
+  "scores": {
+    "n": 5,
+    "m": 6,
+    "degrees": {
+      "2": 3,
+      "3": 2
+    },
+    "density": {
+      "status": "exact",
+      "value": {
+        "numerator": 3,
+        "denominator": 5
+      }
+    },
+    "components": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "connected": true,
+    "diameter": {
+      "status": "exact",
+      "value": 2
+    },
+    "component_diameters": [
+      2
+    ],
+    "distance_histogram": {
+      "1": 6,
+      "2": 4
+    },
+    "reachable_pairs": 10,
+    "unreachable_pairs": 0,
+    "mean_finite_distance": {
+      "status": "exact",
+      "value": {
+        "numerator": 7,
+        "denominator": 5
+      }
+    },
+    "edge_connectivity": {
+      "status": "exact",
+      "value": 2
+    },
+    "vertex_connectivity": {
+      "status": "exact",
+      "value": 2
+    },
+    "minimum_capacity_cut": {
+      "status": "exact",
+      "value": 2000
+    },
+    "minimum_edge_cut_witness": {
+      "status": "exact",
+      "value": [
+        0,
+        1
+      ]
+    },
+    "minimum_capacity_cut_witness": {
+      "status": "exact",
+      "value": [
+        0,
+        1
+      ]
+    },
+    "minimum_vertex_cut_witness": {
+      "status": "exact",
+      "value": [
+        3,
+        4
+      ]
+    },
+    "pair_diversity": {
+      "status": "exact",
+      "value": [
+        {
+          "a": 0,
+          "b": 1,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 0,
+          "b": 2,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 0,
+          "b": 3,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 0,
+          "b": 4,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 1,
+          "b": 4,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 2,
+          "b": 4,
+          "edge_disjoint": 2,
+          "vertex_disjoint": 2,
+          "edge_paths": [],
+          "vertex_paths": []
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "edge_disjoint": 3,
+          "vertex_disjoint": 3,
+          "edge_paths": [],
+          "vertex_paths": []
+        }
+      ]
+    },
+    "edge_expansion": {
+      "status": "exact",
+      "value": {
+        "numerator": 3,
+        "denominator": 2
+      }
+    },
+    "conductance": {
+      "status": "exact",
+      "value": {
+        "numerator": 3,
+        "denominator": 5
+      }
+    },
+    "node_betweenness": {
+      "status": "exact",
+      "value": {
+        "0": {
+          "numerator": 1,
+          "denominator": 3
+        },
+        "1": {
+          "numerator": 1,
+          "denominator": 3
+        },
+        "2": {
+          "numerator": 1,
+          "denominator": 3
+        },
+        "3": {
+          "numerator": 3,
+          "denominator": 2
+        },
+        "4": {
+          "numerator": 3,
+          "denominator": 2
+        }
+      }
+    },
+    "edge_betweenness": {
+      "status": "exact",
+      "value": {
+        "0": {
+          "numerator": 7,
+          "denominator": 3
+        },
+        "1": {
+          "numerator": 7,
+          "denominator": 3
+        },
+        "2": {
+          "numerator": 7,
+          "denominator": 3
+        },
+        "3": {
+          "numerator": 7,
+          "denominator": 3
+        },
+        "4": {
+          "numerator": 7,
+          "denominator": 3
+        },
+        "5": {
+          "numerator": 7,
+          "denominator": 3
+        }
+      }
+    },
+    "spectrum": {
+      "Ok": {
+        "normalized_laplacian_lambda2": 0.9999999999999997,
+        "tolerance": 1e-12,
+        "max_off_diagonal": 3.0085100622156163e-16
+      }
+    }
+  },
+  "deep": false
+}

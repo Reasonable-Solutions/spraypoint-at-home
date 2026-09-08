@@ -1,0 +1,2965 @@
+{
+  "generator": {
+    "degree": 6,
+    "family": "regular",
+    "n": 64,
+    "seed": 104729
+  },
+  "graph_id": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+  "observations": [
+    {
+      "case_digest": "2e2c965c043ab07e9078ff3456780b7655d4d114f18ebf290aa63bf8fefe57ab",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 160,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 250,
+          "numerator": 1
+        },
+        "mean_hops": 3.75,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "acca6df8d1d4dd7d18716cce33e4bc5e2d498ee34bcc8f60a6835d27b0ad921e",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 161,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 250,
+          "numerator": 1
+        },
+        "mean_hops": 3.828125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271829,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "424a06cb9ad99e5d7078ea25519bd6e6e565a94075bfed74b7866e231442e109",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 162,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 3.875,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271830,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "5ded5dc73a403dcbaf03d3209ad7b6ca2964885f812a58a777e6f6279c4a675f",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 163,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 3.921875,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271831,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "6de4d59adc290a6ff30c86fb1a804a8df835e9ded30751eff190a764c93ee202",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 164,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 3.9921875,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.859375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "1b535d2abaef06be96e3cc56f9b8327c7a32dd277515ff95eb9fe1299e77b75d",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 165,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 2000,
+          "numerator": 7
+        },
+        "mean_hops": 3.8828125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.859375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271829,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "21f1beb2a04cdd7cf040e386042c3a1be416516ae8f85298f02efec24f7d5bcb",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 166,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 3.953125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.75,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271830,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "cb4b5055aea5da47e2a5ab2fd7660dc3555f47b1fad0dba2a52d284f4e57a7e2",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 167,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 3.9609375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 1.921875,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271831,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "45e6ded7acafa637680f1159011b8c40acfcf72cc03a940c82002ccc4fb78fa6",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 168,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 500,
+          "numerator": 1
+        },
+        "mean_hops": 3.92578125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 3.515625,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "9f24de70c212ef757ca2a0ff099212471e3eaed77eb530a91d5899189ac9a6a2",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 169,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 3.93359375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 3.296875,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271829,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "684326e7a6f60163d9a9e5e3979451d8ce06e7c690dba676ae9475bfb6dbeb04",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 170,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 3.90625,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 3.359375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271830,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "dd613c7448afaf02f4a2419061dbd4c8aafc3eea1c7ba4ae8ffd761c42b142c3",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 171,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 500,
+          "numerator": 1
+        },
+        "mean_hops": 3.9140625,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 3.296875,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271831,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "eed36e04ff040222ba79a2e600f56f3246fb67797e9dcfcf50b1ef4128a75ede",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 172,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 19
+        },
+        "mean_hops": 3.953125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 5.4375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "d7006439b0395253846473fe195677c5fab21ec1cf17c24c4eae58583ffbccf0",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 173,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 3.904296875,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 5.609375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271829,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "c426036141edacc60b73431edd0ec3a2259b552cb3245cb22d72752f7a69edcf",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 174,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 19
+        },
+        "mean_hops": 3.884765625,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 5.578125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271830,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "2c8185d6c53c6bd1ac6d9e2ccb9f269ff4179422f8e09cc1a6a7b3f1cb3c648c",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 175,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 3.943359375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 5.609375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271831,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "d1db597fd90747798bcdfd622b0f05b5d6a573155de58eadd767a7ce9bdda191",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 176,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 3.90234375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 7.84375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "c94e76a4ea54360b759ee91c06f216393f369e1fb55cb6f3002cd0fe7b23502d",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 177,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 17
+        },
+        "mean_hops": 3.943359375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 8.375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271829,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "8fb8d0663d76d63455195b0ea6776c27f0a23d2a3e373f79a075b9ca1a27e29d",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 178,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 3200,
+          "numerator": 7
+        },
+        "mean_hops": 3.8984375,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 7.90625,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271830,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "5d3e08d96ebadf902e46e0d05d6e8389a0c5fefc82b77221acb491861fc567a3",
+      "construction": {
+        "achieved_levels": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warnings": [
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted"
+        ]
+      },
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 179,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 17
+        },
+        "mean_hops": 3.8955078125,
+        "mean_permitted_paths": 11.5625,
+        "mean_sampled_paths": 8.03125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271831,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "f6e3303ac622cfec4a4f6951550a9b5aa51d32f0c97b4e1a0636e90820d5610e",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 260,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "da7ce80ec03ae15340dd05732ec19656b3473ba9165cf43a8807425140851e4c",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 261,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271829,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "facc2c888c97657c6b5c4d524120c0867e6592f114020475c86f0ef12ba7989b",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 262,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271830,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "6dc22c6f71cfd86cfb92ea9e125e1787c3f8dac5ea0b0a7d734d18f9b25f28c4",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 263,
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 64,
+        "max_utilization": {
+          "denominator": 1000,
+          "numerator": 3
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.0,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271831,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "389e8451d730aa8c4bb3c0a4d61111eb052dca28fbe31b3f398b88cd1fe1bfc0",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 264,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 500,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.40625,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "75baeaa4d93b0869c124368fd602e08facf96015715e4f59978bcc68d5e7800b",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 265,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 500,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.328125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271829,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "e0757454d4df250984409ea5e288f2e5a3605dd510679c02a504377d4332f7cc",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 266,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.328125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271830,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "99ac84871c71f2af847e1812aec061e98ffaa9654a56faae14823fc0a0d6a5fd",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 267,
+      "matrix_digest": "0c24820ed1c83dd35e771282eae8758333e5ac94d175513e82dd0bf42419ac2b",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 128,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.34375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 2,
+        "flow_seed": 271831,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "5c5696d9535ec161e32138fe659d7039cb5c6a8b0f1cf059ffab64fa188d18a9",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 268,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.78125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "4235616d4747001753944326fe029fb81930ac35a93728293f40a71326a962de",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 269,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 9
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.78125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271829,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "a29373feff8f992301275bd915b750249a08e4b90f372d1a6f82cdd6de93d5d8",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 270,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 500,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.828125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271830,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "320143a59e49efbf7891295f4165335b1c77953b8d05aaaf3334a687ac902a09",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 271,
+      "matrix_digest": "4f2204141f0612f6eb40f6fa41d9338afb48e6587299e0858a2205ce37e5bdbf",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 256,
+        "max_utilization": {
+          "denominator": 400,
+          "numerator": 1
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 1.671875,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 4,
+        "flow_seed": 271831,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "b59ca82be48c35cb9123436ced1cfa64fc2091b9c044d44ab72ddcdda20ed528",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 272,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 17
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "840435c58d77532d9358892f60a554259e343a81405264901cf7e9e27c1e900a",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 273,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 4000,
+          "numerator": 11
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.078125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271829,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "6cd4c544969ff94acaae1c5f9e00334d08cdca6ff11356f1a26cae5fee238086",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 274,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 19
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.09375,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271830,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "22da78fb7ebaad2784817c444238f988a5815b40dc9bc2903cc0c76798dfe697",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 275,
+      "matrix_digest": "c8a517b27023b2e9ea7d237af6243b43e4e2a8cbebc7581938e326973c2b5125",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 512,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 17
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.15625,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 8,
+        "flow_seed": 271831,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "a8f90bf3c0419081f4e1fb4eb3c30f9469d86f744257d6ba4912d4e602e237e3",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 276,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 16000,
+          "numerator": 37
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.28125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "2677a5e716bea25ad1767cb1f7e5c888b046219b88453a5b78cfa9f43995357e",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 277,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 8000,
+          "numerator": 17
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.28125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271829,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "e5c729a51be61b89d465bee130c10e466c13a2b0b2664b9c91751a45bfca8cae",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 278,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 16000,
+          "numerator": 33
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.296875,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271830,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "case_digest": "8a3ca3a1cb41144510e8e4f5412bbdb2552a8a79badaa469204a40f13807775b",
+      "construction": {
+        "achieved_levels": [],
+        "warnings": []
+      },
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "index": 279,
+      "matrix_digest": "33860e2e3fe6a4f25a00e02c7010f492ca170e2969714606f1891014185cb8cc",
+      "metrics": {
+        "delivered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        },
+        "delivered_flows": 1024,
+        "max_utilization": {
+          "denominator": 16000,
+          "numerator": 33
+        },
+        "mean_hops": 2.578125,
+        "mean_permitted_paths": 2.34375,
+        "mean_sampled_paths": 2.3125,
+        "offered_demand": {
+          "denominator": 1,
+          "numerator": 64
+        }
+      },
+      "treatment": {
+        "flow_ids": 16,
+        "flow_seed": 271831,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "error": null,
+      "forwarding_digest": "1b8f462d41ad451e3ae1f4d222bb783a7de30f5d8296ba6cdf81ae36c33f48b7",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "profile": {
+        "capacity_weighted_mean_utilization": 0.0006536458333333337,
+        "capacity_weighted_utilization_variance": 6.989881727430538e-08,
+        "model": "independent-weighted-nexthop-v1",
+        "offered_demand": 64.0,
+        "peak_expected_utilization": 0.0020416666666666665,
+        "peak_to_mean": 3.1235059760956156,
+        "total_directional_capacity": 384000.0,
+        "total_link_demand": 251.0000000000001
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271828,
+        "h": 2,
+        "routing": "spraypoint",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    },
+    {
+      "error": null,
+      "forwarding_digest": "1b3fe09a5d9bb6c21625a31e3d6dc37b06f86720d4c5d66c5e6f29209e6310c0",
+      "graph_digest": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+      "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+      "profile": {
+        "capacity_weighted_mean_utilization": 0.0004296875,
+        "capacity_weighted_utilization_variance": 2.2309072989004612e-07,
+        "model": "independent-weighted-nexthop-v1",
+        "offered_demand": 64.0,
+        "peak_expected_utilization": 0.002033333333333333,
+        "peak_to_mean": 4.7321212121212115,
+        "total_directional_capacity": 384000.0,
+        "total_link_demand": 165.0
+      },
+      "treatment": {
+        "flow_ids": 1,
+        "flow_seed": 271828,
+        "h": 1,
+        "routing": "spf_ecmp",
+        "routing_seed": 42,
+        "traffic": "permutation",
+        "traffic_seed": 909
+      }
+    }
+  ],
+  "reason": "Only held-out h2 permutation graph/routing-seed/matrix cell with expected SprayPoint peak above ECMP (ratio 1.0040983606557377); not a construction failure",
+  "version": 1
+}

@@ -1,0 +1,32 @@
+[package]
+name = "spraypoint-gpu-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Deliberately separate: the live campaign freezes the root workspace sources.
+[workspace]
+
+[features]
+default = ["gpu"]
+gpu = []
+
+[[bin]]
+name = "spraypoint-gpu-probe"
+path = "src/main.rs"
+required-features = ["gpu"]
+
+[[test]]
+name = "equivalence"
+required-features = ["gpu"]
+
+[dependencies]
+spraypoint-core = { path = "../../crates/spraypoint-core" }
+spraypoint-graph = { path = "../../crates/spraypoint-graph" }
+spraypoint-sim = { path = "../../crates/spraypoint-sim" }
+spraypoint-experiments = { path = "../../crates/spraypoint-experiments" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+blake3 = "1"

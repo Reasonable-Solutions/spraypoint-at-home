@@ -1,0 +1,689 @@
+{
+  "binary_sha256": "4b516edd435a71b55b7e421d823b1d280e561b7580e307d0370d3b63e8c3e2cf",
+  "origin_sha256": {
+    "docs/sweeps/ensemble-holdout-v1/requests.json": "7a35e3e3899e1f3cafa425c4117867797499049fa9aff9f37b2142c4274506ba",
+    "docs/sweeps/routing-variance-v1/requests.json": "ba8978d979796afcd3b525557fceeb96c0e54fc98f308e0e4555417bfff0d122"
+  },
+  "requested_cases": 64,
+  "requested_realizations": 65536,
+  "requests": {
+    "bridge32-spf_ecmp-h1-all-pairs-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "d6bfe2f71953d34b334cce857bc49195b17582e364ae50d380c1cc7d8ca1ab74",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spf_ecmp-h1-all-pairs-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "8e0e0b87bb52d166138f7afd7e18c2382bcf75ce9d6860fa2e74149499864616",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spf_ecmp-h1-permutation-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "649459a98460faffca23963b39409ab977476bb82954c507848cdea90c8014fb",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "bridge32-spf_ecmp-h1-permutation-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "a8e01c86e8743c525d95f60af098c1afb0d3be149832abfec1cb2ef6457ae6a8",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "bridge32-spf_single-h1-all-pairs-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "b55ead00093c343127e4fb99b344ebf7dc59e33a81dfdf295092e79e277f67f2",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spf_single-h1-all-pairs-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "b3759177b0144a1e4b7b8ec1355b6b595cfebb6605974d6d6fb58c71eb9d0fad",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spf_single-h1-permutation-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "036d78c85854d2135d4aad4423ac6b033ff63de6887a6fb36f1e125b97c54fe9",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "bridge32-spf_single-h1-permutation-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "339ff0054a43e981a53b973dddb34ce40488c84cf8ba06f5eb2801718df614cf",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "bridge32-spraypoint-h1-all-pairs-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "b18e12868fe662d34d134af6687a0ab671281ff608c96c442369125828d5d656",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spraypoint-h1-all-pairs-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "ee2cac16a457b5e55caf81d24b99c822781b0776252d5e3efd12f0c36f4bca1c",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spraypoint-h1-permutation-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "1161191df3084ba575bcb9b3dce1187619377587acff3742ff899f1ad939f550",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "bridge32-spraypoint-h1-permutation-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "1a4708f26ab932c7244e8756d8b83c52dde806b0e8b0c162cf8bc6a0592720b5",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "bridge32-spraypoint-h2-all-pairs-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "fd176c428609bf43b087c663efa3916bc006ec93b308176ac7c3875f1a1ce082",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spraypoint-h2-all-pairs-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "c79bdda2115c09c4ecb740bed7119847a459625d45c5a395c71bb60570b1e865",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "bridge32-spraypoint-h2-permutation-elephant80.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "531d8ef00409b1460a3ac8318a37cca01110555f6015b2519fb071bd3da77818",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "bridge32-spraypoint-h2-permutation-equal.json": {
+      "family": "bridge32",
+      "graph": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "51eef4aa88bd4c3b3b3b193eac6a9f6d51ef7735c756cd38c9063f9349c3657c",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "grid16-spf_ecmp-h1-all-pairs-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "46b8beb0e0244f77ab4ea0d2c928b391ca8b937205d5a804232fd8e31013cfc8",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "grid16-spf_ecmp-h1-all-pairs-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "f94b8eb243fc21a38d2ec9e6e84b6bb9c54f7fb94feab5eae81f7914e592f69a",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "grid16-spf_ecmp-h1-permutation-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "41a9a57480e81a35f587970187a0749d7eea6a17d92bc97d83c0a7985d7d16f1",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "grid16-spf_ecmp-h1-permutation-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "43f0266a9ba59f7ff8db7c05220852e69dd9f84290dd98df43fde21c7371d1b7",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "grid16-spf_single-h1-all-pairs-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "2f8b3da8efc20ab4502498d5927e29710b946945cde1b9a7f112585f084040a3",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "grid16-spf_single-h1-all-pairs-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "4aeedf631132652c77e8b9fa15b1f0007ecb6833ac9bec0c8f49af52f6d8d4a7",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "grid16-spf_single-h1-permutation-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "44f71fb646517a2aa19c39cca96511bdfe251f625b561411ac39542ccd01ee33",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "grid16-spf_single-h1-permutation-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "382b38cbedcd0451840a2b08a0abb1637964eec8e6c04e33df660ee603d5b172",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "grid16-spraypoint-h1-all-pairs-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "64b318764fe4c24c909e9b44f4c0f4454b20faddbf54faabc6e319efeef2a609",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "grid16-spraypoint-h1-all-pairs-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "75e39d1c9fd2b01ccd6b40521c4bcf6831feaad9d0a5457480f9e5d474128532",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "grid16-spraypoint-h1-permutation-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "20097de82104a2eec18fb0b31ac9bda0277d08c123b61d67276a269c2d157986",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "grid16-spraypoint-h1-permutation-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "540ebc268e1ceea38978fc23b5c3528d4e24920837806729e3ea8a6d3c9c7751",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "grid16-spraypoint-h2-all-pairs-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "44810a8ab38169522d3f312c008bf434a574daea3ff8b8eaf9a506e55903508d",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "grid16-spraypoint-h2-all-pairs-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "5108d8ca749e00d29773c3151ef35d1ac71b9e90c265f95127e32b75c4f238e9",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "grid16-spraypoint-h2-permutation-elephant80.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "d522fe2cfd426373cad2b23dbb6a2078e53046bdb22caecadaa10afc5c89ad54",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "grid16-spraypoint-h2-permutation-equal.json": {
+      "family": "grid16",
+      "graph": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "a2fdb4177bbbd00f94395b05829fc3c32308935786fb45a821e171e053b20ec5",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "irregular16-spf_ecmp-h1-all-pairs-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "e1e045a437c1e1198e5b074c4a1d463428c695642e77c30249e77ebebbb0f0a9",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spf_ecmp-h1-all-pairs-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "a8059b77033136f3bff76bf6ca1a20f182c0cf12d6c25e264b33b187d9d9a35c",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spf_ecmp-h1-permutation-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "86f53bd24334565387c9870cf6ccf9b67fa94490475d15f49f5d3607da3284d8",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "irregular16-spf_ecmp-h1-permutation-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "372244ff98dce78eda10b9a31a20253aa68853b00d2d07b7038859bf3638f740",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "irregular16-spf_single-h1-all-pairs-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "f58900e633f43108747f4d8292d1870052584be93d693ed8b37af072a99c7230",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spf_single-h1-all-pairs-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "0050e0019aefc74fc31d71ace83d9c75ff5de47293a53c4346bcdf58bec9ad00",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spf_single-h1-permutation-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "df3102df522c0481a3b32eaf8cd0b2c4b04d846a1554b198bdf32b87f1446b41",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "irregular16-spf_single-h1-permutation-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "5db7f4c0743fe2e235f0ebe584edbe218c57936c638b70fa8f517db3c89b1b54",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "irregular16-spraypoint-h1-all-pairs-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "5fa08da65413912827e2cacf70603ee6fc376507cb9bf1646d678ca5dc204489",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spraypoint-h1-all-pairs-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "3b4d4f723c202aeab9953b5f7b962560c44f5d4f7b1cc9641e15d535298da4b7",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spraypoint-h1-permutation-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "58f071922f8dff7d82d50e9474456972de5fd6aa6925494e39f9c674cc4d11c6",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "irregular16-spraypoint-h1-permutation-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "0c911ab230007c7ac3352fb33fba67cccf65c6a69c353135bed64c7582f2bfe9",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "irregular16-spraypoint-h2-all-pairs-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "6235b89f34fffacf4bd6aa933fc4641deed2c46b885b1a1bb0531b3865f59ca2",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spraypoint-h2-all-pairs-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "0784ad89cf807f7435cc8271d92087041174a3f3540ae37743136c11bcd82b6a",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "irregular16-spraypoint-h2-permutation-elephant80.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "8bca7be46c450d34e5ccb190bc88f070545e4a519207e7cb0916cb83cd18cdc0",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "irregular16-spraypoint-h2-permutation-equal.json": {
+      "family": "irregular16",
+      "graph": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "bcb2edba81e8a5222653d7e7f5f32f167b518ef79c0242d409f58c1532d94be6",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "regular16-spf_ecmp-h1-all-pairs-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "b1dd6800213c979e31a32826d65382da8b4525dbe0e08710429291e1e3d533ed",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "regular16-spf_ecmp-h1-all-pairs-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "27ad919544f22f1ba71b627cc9d1c67e080798ee291892fc2fd48c4ed5769950",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "regular16-spf_ecmp-h1-permutation-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "79fce6a4caf95aeffc2d55431d66d2f58b1c544b4dd2f2769017ba033b918d73",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "regular16-spf_ecmp-h1-permutation-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_ecmp",
+      "sha256": "1a8f8c0c2b06a17aeca92d4335d0df6e485a85a28607aa88f6bebf79823e7a0d",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "regular16-spf_single-h1-all-pairs-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "6020b20c32397e7a3e4c866393fe1ea6a5e2613beed816dfdf4cb61904eb9cb2",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "regular16-spf_single-h1-all-pairs-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "f7efc9ecde89d9b0fdded48f05132236797d53fed6c535fad11539d270ed2d47",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "regular16-spf_single-h1-permutation-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "19c2b64723681902337c68631f613f9f1a2a2bf89abd45cc3aa1fdc4638b112f",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "regular16-spf_single-h1-permutation-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spf_single",
+      "sha256": "d0bf999420c992c82158ef51c9a1117169dc9625d756c688a50322caad35c4bd",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "regular16-spraypoint-h1-all-pairs-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "848f6c39915027febf5723ec57a05bfaf67461ffd42bf71208726b8bd7458b54",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "regular16-spraypoint-h1-all-pairs-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "ba2f7eb7ed6613f3ba36ea6edbb593aed0a799d61cc9a3ff196d9cf6f0411217",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "regular16-spraypoint-h1-permutation-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "251ef1a36ae99af9c239fcb060cc9260a344302510b03d0b6bb4db1c9d54d5a1",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "regular16-spraypoint-h1-permutation-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 1,
+      "routing": "spraypoint",
+      "sha256": "af0172610bbf6ef2fea775b1e0eada5282f7823cdc8fdc7c957a02b2daaa7f76",
+      "sizes": "equal",
+      "traffic": "permutation"
+    },
+    "regular16-spraypoint-h2-all-pairs-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "755c30ed38cfabde4ed2d550c1cf5dca3a49cdb44b46fb55bcbb9d001e2f488f",
+      "sizes": "elephant80",
+      "traffic": "all-pairs"
+    },
+    "regular16-spraypoint-h2-all-pairs-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "24f2fe099094347c069969caaaa0fe9ae199261e4cac80e76bb96f388357743a",
+      "sizes": "equal",
+      "traffic": "all-pairs"
+    },
+    "regular16-spraypoint-h2-permutation-elephant80.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "db3b56a035e854a73e5576e7fe04f453936ef4b6d53fb4c79cb693202653a781",
+      "sizes": "elephant80",
+      "traffic": "permutation"
+    },
+    "regular16-spraypoint-h2-permutation-equal.json": {
+      "family": "regular16",
+      "graph": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+      "h": 2,
+      "routing": "spraypoint",
+      "sha256": "147f996c9229918eed8e8f1dc8eae18d8c83be507fbbd454f39e4d0cd2f91027",
+      "sizes": "equal",
+      "traffic": "permutation"
+    }
+  },
+  "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 81911848e6367f4c2cb86d5a513a6655ad2e0391",
+  "selection_sha256": "8200b8dd3e88957de0efc34a09243c3a6ca893ceaba8856f2592059e55ab7aa7",
+  "source_sha256": {
+    "Cargo.lock": "2ae921d805ad549abfd640cc9dc3b783abc1d32a8bc88e177398b0ff8f25d151",
+    "Cargo.toml": "3ea83e74b26f7f95faec2efb7b0db2bc33b898aba7e50844271ce38f8431f1c0",
+    "analysis/allocation_replication.py": "251698d6ace8a94417b4662992018bb8639a4e46d000795a2280072a66f4aa12",
+    "analysis/allocation_scale.py": "9e1513a7af46409ef320b5df257e4e62233efdadf47c96b940fae16fd339feac",
+    "analysis/realization_gap.py": "21dd63caf20d757a7c91f3f0fb484ed79d93f563c8de4895544cd04824345b17",
+    "crates/holo-topology/Cargo.toml": "853457e8a8abe0f573cafce00b5f7b0be8190403686e8d0194759029bd26c0ce",
+    "crates/holo-topology/src/gnmi.rs": "acfa8e1f4cb5cf3f860f4b61b34a47dc154593f040da84ff0f64661146c2e09b",
+    "crates/holo-topology/src/lib.rs": "3592ff9040246548652dd05f7f012bd72eca3953d708efcf3197d56f17957ee4",
+    "crates/holo-topology/src/main.rs": "a640446af4d9b6e8e4b0e6f503a07c3cce892880f442bad5ebac95316df0da82",
+    "crates/holo-topology/tests/decoder.rs": "c5bea1c920b5fb8112b50cdda189359b3e3220064d2102f9660d202ab5d5ed4f",
+    "crates/spraypoint-core/Cargo.toml": "bd0cf8d15606942ec36bc8d85e050869dbd96b94891ec5b90165bd8e6ec7d8f3",
+    "crates/spraypoint-core/src/catalog.rs": "71cf59be6e4846074db4b5f752c0582fdfaee1705a9c10dc868918d1e6bac717",
+    "crates/spraypoint-core/src/index.rs": "9b80be32544ba663fd5912f1cd63d3c3d9ef09baf7a2bb061555922ebb06f864",
+    "crates/spraypoint-core/src/input.rs": "d141b4b616f0aa144828d960eba88e5c1ae39c65e1e3dda6b705adb360fb1fe1",
+    "crates/spraypoint-core/src/lib.rs": "a3e96e8004e2a8c3e470fe7e07b50db9713b49ce567fa073cc2411563f4d47bc",
+    "crates/spraypoint-core/src/model.rs": "2eeadef9d4ded4bc5ecc87143bfe4ab1da61ebeefd8cdb0e755cf12aac568c23",
+    "crates/spraypoint-core/src/reconcile.rs": "9c68d59f5dd621080956059f6f5fbb04f6ce735fff62c4cd566b3bd9045f4cd3",
+    "crates/spraypoint-core/src/routing.rs": "198af5a56343d77abd0da69ffbec8396f3dd49a749a20bc7fa199335c06c3389",
+    "crates/spraypoint-core/src/shared.rs": "ab83ab9b172e6bc82aec24160805b433025e2e43cab8b8ffd33d1e55f8d2fd83",
+    "crates/spraypoint-core/src/verify.rs": "d3ea54ec1b8731982c4248951cd5cf0edcf20fc18c20470c7c1a2d131f56d5ba",
+    "crates/spraypoint-core/tests/routing.rs": "33182a35df2c26749fa29e4b90f257b7ce219ddee3c8ce3756dab5f092f14c0b",
+    "crates/spraypoint-experiments/Cargo.toml": "b7ecc597c3795f5b7f0860bbefdf35e734c322996301abf171983737e344dbd2",
+    "crates/spraypoint-experiments/src/allocation.rs": "cd6c9b1d38fb2d5dadf8163be282e6fdaadbb8cab010ca602b295bb5101bb903",
+    "crates/spraypoint-experiments/src/campaign.rs": "ab9c7d624f36b87154be726ae445a4e61d0ba190a0762fc10eee9b043edab6d6",
+    "crates/spraypoint-experiments/src/ensemble.rs": "4b022d72d227b4f7df757bfd559f2f276920e01389bf6651473b0d2b12c1c63a",
+    "crates/spraypoint-experiments/src/ensemble/variance.rs": "9858488d5f814df02abc8213eb87cf5b951a7e4b40b0a17f0f0d39fc6f17832b",
+    "crates/spraypoint-experiments/src/lib.rs": "f1d156fdfb6dd42572a08611880254be12fa1d75a7e2445e2103e060f33791d6",
+    "crates/spraypoint-experiments/src/main.rs": "7c67e2d7b8786df4fc95d54337ec73abb85b06595c1e42658ed2d41a517e898f",
+    "crates/spraypoint-experiments/src/obstruction.rs": "40233a649f0098ee4fce4448908aa1eb227fee8931b1033b0213e0d7499ca959",
+    "crates/spraypoint-experiments/src/paths.rs": "99d23e94305dc71c9a89c454309d5ab5135e43c8074d9bbb4cffaaf3c2032142",
+    "crates/spraypoint-experiments/src/realization.rs": "7ea29efe924b6da32ee4edee4830f44ff20d5dc037c4a9f9c1c723617aecea72",
+    "crates/spraypoint-experiments/src/weighted.rs": "9f28255deb9006c7ac0abbe3ae31feeda24096552b86fdbe4b0f4f86a150cfc2",
+    "crates/spraypoint-experiments/tests/allocation.rs": "f804c23a4d6c1c4fca484c334f36a6a5f1ec120d791f1dd831c5c63d4e843a11",
+    "crates/spraypoint-experiments/tests/coverage.rs": "aca3072627ec160dc6ea97f19f1d2aadafed0510a08a7fc81b35764efe5da6cc",
+    "crates/spraypoint-experiments/tests/ensemble.rs": "7edbb6cdc0bee7fc3c8b7b5de7a90b953db319d7f680255a684a64e386332a0f",
+    "crates/spraypoint-experiments/tests/experiments.rs": "b2310a9d67b850b1402c2b0b161b988dcf33cd810407ea76f87d5491596bc797",
+    "crates/spraypoint-experiments/tests/obstruction.rs": "eec5ac97494e94bb4db2c7f51ba52c85de0b307c587961aa6bd276ba2106bf6c",
+    "crates/spraypoint-experiments/tests/realization.rs": "375093609c7839bcc9e53170db0a2f730d6cf93623201f0802ade8210a62c6e5",
+    "crates/spraypoint-experiments/tests/weighted.rs": "5bb67a71fdacfac94117b7772d16b658cf5317c87259b73838f51eb025a67fdf",
+    "crates/spraypoint-experiments/tests/witnesses.rs": "c6f3f4b8c3e7d852ae48ac3a184ae1402e5a77eda1147f0698f539ea93941b26",
+    "crates/spraypoint-graph/Cargo.toml": "52f5bda378d58659dd0b2b299950b2a3906fa1418bdccfbd5a0c444ace72fd2c",
+    "crates/spraypoint-graph/src/generate.rs": "c851b461b439e15b0b7611790b2bd980e3dcb0c90f86842aa65004b217e42fe3",
+    "crates/spraypoint-graph/src/graph6.rs": "bc87b8ca88e75be5d86f9447761b436c6ec0a03505d57dbae419bd9772a42fc9",
+    "crates/spraypoint-graph/src/lib.rs": "cd2d95ab66a0d11799adcf488a89dedcc37b94b1daae2e15a297dae7f5e49137",
+    "crates/spraypoint-graph/src/metrics.rs": "a5fdc08ff86b42054aedd57a53cd2acdaa1c7527051cd3c422111db05ce4360e",
+    "crates/spraypoint-graph/src/neighborhood.rs": "9a660239e7e503d37bb5423d413cc07890b3520da879a784fa9b9196df93e25c",
+    "crates/spraypoint-graph/tests/bridged.rs": "e2648adcea1c816e97a8cb485ebaceaf977ed0999716cd8257ff757676bcaa73",
+    "crates/spraypoint-graph/tests/graphs.rs": "0997d4d29fde7f23279a77733ff1894263410b0dcc2a611dad6685851571e902",
+    "crates/spraypoint-graph/tests/neighborhood.rs": "91743005e4382a34a4275a4b72ba89c39a4c6e02def1ea5e9e2bd16db3a09cc7",
+    "crates/spraypoint-linux/Cargo.toml": "6cfee2aa2aee3040ac58b5ec2b1bb4043d57b22f63e72af8caeff737e761d6ad",
+    "crates/spraypoint-linux/src/backend.rs": "bdfe4520215ceecb1102bdeb4946ad9561d9f7dcc2e0f0b5626797c41434bd48",
+    "crates/spraypoint-linux/src/lib.rs": "971694cc4129585f70dc8902c4918966d0ebf2bf190f59177b99bd5da996b692",
+    "crates/spraypoint-linux/src/netlink.rs": "f37bc5f9f0570e0101d0d6e19d41b8b60b6541113a168052a4b43a8ace1df288",
+    "crates/spraypoint-sim/Cargo.toml": "6cc2b5d7716f19464a3e71cbde4c523e5eeb312e3d2ed1f48f0cd7707b65bb37",
+    "crates/spraypoint-sim/benches/allocations.rs": "e342eac3eab9050aa33d1c32f4d89c249688fa1f25ff15b04fb4f2048e6a8b83",
+    "crates/spraypoint-sim/benches/archive.rs": "5b3703061afa22fd4033bad61b7ce780af8712c5d1ebf8f7fd45314bb67fc3c3",
+    "crates/spraypoint-sim/benches/phases.rs": "2b28b13f2bb81624d3e23052e8eeaa143b95042d0eb9e5bb452a1abaa78ffb96",
+    "crates/spraypoint-sim/benches/scale.rs": "c1b52bd5ce04a225fdb810e1ff1a0618448be0fccfddc619cf70cb3a5e0ed0b6",
+    "crates/spraypoint-sim/examples/sweep/main.rs": "47b853b022ce0ab02669b5fffeb562d52c7116d36d4c87c0a1de9ba215ebe39e",
+    "crates/spraypoint-sim/examples/sweep/measure.rs": "305ccf0a5e186fbdb9567af98b4270736181b34cdd1507620c04b6bc70014334",
+    "crates/spraypoint-sim/src/generate.rs": "7d273305ad4a5d15c716e6e3134138348d13369181f4a4ff586b8e6ba1b2ad6c",
+    "crates/spraypoint-sim/src/lib.rs": "cf8dacbd7e6a697d9efd3303e507839350c902bc85cc7884d02eee6c773962d9",
+    "crates/spraypoint-sim/src/main.rs": "0269bf6be48ea1570bd7919ee4dcd1e8111e9d54854656bf54289cd0e1794b00",
+    "crates/spraypoint-sim/src/simulation.rs": "6d4384e341391acabd58ed506f070d81b6565c2e44108ecb7a5f74ce3ff3a29c",
+    "crates/spraypoint-sim/tests/archive.rs": "b8678c4267ca283779badc5c4245a94bd2c5ae404b4d8004523d1de055921555",
+    "crates/spraypoint-sim/tests/cli.rs": "4b5d3d2a01ab76ec85022a0b86844713d19df1a7d517410441aa0b99ace4fd79",
+    "crates/spraypoint-sim/tests/dense_routing.rs": "5e3506d56605043f4b762c44b4f6c397e37ac6917fe3cc3e7f9d294b0f217a5a",
+    "crates/spraypoint-sim/tests/json_roundtrip.rs": "5926a2f60ec6139a5403fe09d00ed17535ba03377370b3e1566aa1c266ce6d82",
+    "crates/spraypoint-sim/tests/performance_equivalence.rs": "63ae2edd402c509e49781b66cfb1c532a8c9aeda9db336f41e97d7321f1c2e5c",
+    "crates/spraypoint-sim/tests/properties.rs": "3d20979c9b5507b7afb815b0fa9ad689f40cbeddd45d2450e6eff2b73b7f427a",
+    "crates/spraypoint-sim/tests/reference.rs": "5b59f7739533372a821282d1e527cab880431919134cce3b7236c13e03dbc80e",
+    "crates/spraypoint-sim/tests/support/generated.rs": "f582188c71d66784ec939dd26f4d36df82b662ca618405787b5b64631a786777",
+    "crates/spraypoint-sim/tests/support/mod.rs": "6332befca7505e1302e312d073deb939832e80f4eb91c56b6aeb77bf48f29d57",
+    "crates/spraypoint-sim/tests/support/model.rs": "a6ae54abe2117cd79d163fb76b55e5d131ffb30feffb4be009d9c1acaf8469f9",
+    "crates/spraypoint-sim/tests/support/runner.rs": "5ad6105f7880f54dba81b9a243f1807804417ad98823d6897dc902a4e493be84",
+    "crates/spraypoint-sim/tests/sweep_measurement.rs": "759701f81fe6e769eb1cdaab04c77942c4e98007504f83c6e0b075a4ac5680f2",
+    "crates/spraypoint-topology/Cargo.toml": "d67d802ced682460a729628f15dd308889933b4074bc39f891113e78a5d6d0ac",
+    "crates/spraypoint-topology/src/lib.rs": "faa87bf8480e86d3013df385ca637578f474aecddef3f8c44f4780e6f071a5df",
+    "crates/spraypoint-vpp/Cargo.toml": "15d9cfbfffe8c09ffc01920c344c5300cd44a764fd7940bc071e4022f834940f",
+    "crates/spraypoint-vpp/build.rs": "8bfd3a7738a7e8cb8e374a5391414164509d22653182b14a9475b6f9ae556910",
+    "crates/spraypoint-vpp/src/backend.rs": "177ac2434743cce4a056ce86d58b5c4a2fa4ab2419f488da8dc85b1b1d4f52a7",
+    "crates/spraypoint-vpp/src/lib.rs": "0cf341a0d1cfa10ae071ae68802032204ff35cb00433bda9108dd78e86531af9",
+    "crates/spraypoint-vpp/src/native.rs": "81a7c151a98b67594432a2b8abd0567667e7f939d4dd435eeb64c38b1d9e3d87",
+    "crates/spraypoint-vpp/src/wire.rs": "57c0014e43a1f0d52f3bf91277b6800875920e9aba9cc6171cb506f88b7581ae",
+    "crates/spraypoint-vpp/tests/backend.rs": "42194d8f14055f1842c31412424bd9eb13f80707c0e3fa546af9c7eb0c0a2eca",
+    "crates/spraypointd/Cargo.toml": "a419544d0d410d5e6680dc9a04aad94373ed71d8bbe498f67dc2d04023c3786a",
+    "crates/spraypointd/src/ctl.rs": "13b8ec23a32e8009fe70c2537e98d743ba98cd614e4e2ac94b065d36fcfc30b5",
+    "crates/spraypointd/src/fixture.rs": "6643f42a9b64bcb1ea1aab903917c26a3870dac7e8c9368226ee5135ed65f631",
+    "crates/spraypointd/src/learned.rs": "07bfd153f98bbc254c60945c2bb126a1ee75b9b3ef0f13d1ed8e19d0c0588979",
+    "crates/spraypointd/src/lib.rs": "77cf9fc27047b77518c2105597d4e101254550e7aed64f7f4f4c5f091764abd1",
+    "crates/spraypointd/src/main.rs": "6f8d2ccfb9b469ade2afedd7f2634cc7776278daa983b8bc83e90a4520dc3ebc",
+    "crates/spraypointd/tests/config.rs": "b81f01c152dd785a0e304c9db1f677230d035dd31089c274a1a9644ff9144409",
+    "crates/spraypointd/tests/learned.rs": "928fa36fd4a655b8d4bd2298df1d30a4146684d550cd9dd3e6ba274ffd8cda1e",
+    "crates/workspace-hack/Cargo.toml": "11a330300b70a011acfe468f17275749599982080edc410deed30dfb544c328e",
+    "crates/workspace-hack/src/lib.rs": "bd9e95edb673aeb6f504a6280da825f632fe4f0c81f15bbd32bd2e9b2e2f4b68",
+    "flake.lock": "76093215c20e06541beef249097a9bd0c6614e434958439a8b60bdd6096f0f05",
+    "flake.nix": "a0e4e8c0b7876bfd5cb0005ac0d5af2490143afc62e812ba04a5917d5f1ae972"
+  },
+  "version": 1
+}

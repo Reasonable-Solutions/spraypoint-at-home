@@ -1,0 +1,7334 @@
+{
+  "error": null,
+  "forwarding_digest": "6f4925704060bc178edcf9aac062d3d2aafe0bbf0fe42cafed34b92b5a8de458",
+  "graph_digest": "c74560da5418d96de8c01e8284a17b4b3c574fb713400077ccb2f1dcc72daf8f",
+  "matrix_digest": "8b7eb00db80bd2ec60fa4cebf9cf4952256d00d7ae76bb7c526b22ee187d801c",
+  "profile": {
+    "capacity_weighted_mean_utilization": 0.00042447916666666665,
+    "capacity_weighted_utilization_variance": 1.9591757691936767e-07,
+    "edges": [
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 0,
+        "link": 0,
+        "pair_utilization_squares": -0.0,
+        "to": 17,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 17,
+        "link": 0,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 0,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 0,
+        "link": 1,
+        "pair_utilization_squares": 1e-06,
+        "to": 19,
+        "top_contributors": [
+          {
+            "dst": 19,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 55
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 19,
+        "link": 1,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 0,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 0,
+        "link": 2,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 22,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 30
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 0
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 22,
+        "link": 2,
+        "pair_utilization_squares": -0.0,
+        "to": 0,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.944444444444449e-09,
+        "effective_pairs": 1.2195121951219514,
+        "expected_demand": 0.2777777777777778,
+        "from": 0,
+        "link": 3,
+        "pair_utilization_squares": 6.32716049382716e-08,
+        "to": 23,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.8999999999999999,
+            "src": 0
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.027777777777777776,
+            "share": 0.09999999999999999,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0002777777777777778
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 23,
+        "link": 3,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 0,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 30
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 0,
+        "link": 4,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 0
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 27,
+        "link": 4,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 0,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.944444444444449e-09,
+        "effective_pairs": 1.2195121951219514,
+        "expected_demand": 0.2777777777777778,
+        "from": 0,
+        "link": 5,
+        "pair_utilization_squares": 6.32716049382716e-08,
+        "to": 55,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.8999999999999999,
+            "src": 0
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.027777777777777776,
+            "share": 0.09999999999999999,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0002777777777777778
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 55,
+        "link": 5,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 0,
+        "top_contributors": [
+          {
+            "dst": 19,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 55
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 1,
+        "link": 6,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 5,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 5,
+        "link": 6,
+        "pair_utilization_squares": -0.0,
+        "to": 1,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 1,
+        "link": 7,
+        "pair_utilization_squares": -0.0,
+        "to": 7,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 7,
+        "link": 7,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 1,
+        "top_contributors": [
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 60
+          },
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 13
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 1,
+        "link": 8,
+        "pair_utilization_squares": -0.0,
+        "to": 8,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 8,
+        "link": 8,
+        "pair_utilization_squares": -0.0,
+        "to": 1,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 1,
+        "link": 9,
+        "pair_utilization_squares": -0.0,
+        "to": 12,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 12,
+        "link": 9,
+        "pair_utilization_squares": -0.0,
+        "to": 1,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 1,
+        "link": 10,
+        "pair_utilization_squares": 1e-06,
+        "to": 35,
+        "top_contributors": [
+          {
+            "dst": 51,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 1
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 35,
+        "link": 10,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 1,
+        "top_contributors": [
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 60
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 1,
+        "link": 11,
+        "pair_utilization_squares": -0.0,
+        "to": 40,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 40,
+        "link": 11,
+        "pair_utilization_squares": -0.0,
+        "to": 1,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1e-06,
+        "effective_pairs": 2.0,
+        "expected_demand": 2.0,
+        "from": 2,
+        "link": 12,
+        "pair_utilization_squares": 2e-06,
+        "to": 6,
+        "top_contributors": [
+          {
+            "dst": 44,
+            "expected_demand": 1.0,
+            "share": 0.5,
+            "src": 2
+          },
+          {
+            "dst": 6,
+            "expected_demand": 1.0,
+            "share": 0.5,
+            "src": 9
+          }
+        ],
+        "utilization": 0.002
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 6,
+        "link": 12,
+        "pair_utilization_squares": 1e-06,
+        "to": 2,
+        "top_contributors": [
+          {
+            "dst": 2,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 3
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 2,
+        "link": 13,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 8,
+        "top_contributors": [
+          {
+            "dst": 8,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 20
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 8,
+        "link": 13,
+        "pair_utilization_squares": -0.0,
+        "to": 2,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 2,
+        "link": 14,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 10
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 9,
+        "link": 14,
+        "pair_utilization_squares": 1e-06,
+        "to": 2,
+        "top_contributors": [
+          {
+            "dst": 6,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 9
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 2,
+        "link": 15,
+        "pair_utilization_squares": -0.0,
+        "to": 20,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.1296296296296293e-07,
+        "effective_pairs": 2.169491525423729,
+        "expected_demand": 0.8888888888888888,
+        "from": 20,
+        "link": 15,
+        "pair_utilization_squares": 3.641975308641975e-07,
+        "to": 2,
+        "top_contributors": [
+          {
+            "dst": 8,
+            "expected_demand": 0.5,
+            "share": 0.5625,
+            "src": 20
+          },
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.375,
+            "src": 24
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.0625,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0008888888888888888
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.8518518518518492e-08,
+        "effective_pairs": 1.324324324324324,
+        "expected_demand": 0.38888888888888884,
+        "from": 2,
+        "link": 16,
+        "pair_utilization_squares": 1.1419753086419753e-07,
+        "to": 55,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.8571428571428572,
+            "src": 24
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.14285714285714288,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0003888888888888888
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 55,
+        "link": 16,
+        "pair_utilization_squares": -0.0,
+        "to": 2,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 2,
+        "link": 17,
+        "pair_utilization_squares": -0.0,
+        "to": 63,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 63,
+        "link": 17,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 2,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 10
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 3,
+        "link": 18,
+        "pair_utilization_squares": -0.0,
+        "to": 14,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 14,
+        "link": 18,
+        "pair_utilization_squares": -0.0,
+        "to": 3,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 3,
+        "link": 19,
+        "pair_utilization_squares": -0.0,
+        "to": 22,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 22,
+        "link": 19,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 3,
+        "top_contributors": [
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 18
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 3,
+        "link": 20,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 25,
+        "link": 20,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 3,
+        "top_contributors": [
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 18
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 4.1666666666666656e-08,
+        "effective_pairs": 1.0831889081455806,
+        "expected_demand": 1.0416666666666667,
+        "from": 3,
+        "link": 21,
+        "pair_utilization_squares": 1.0017361111111111e-06,
+        "to": 38,
+        "top_contributors": [
+          {
+            "dst": 2,
+            "expected_demand": 1.0,
+            "share": 0.96,
+            "src": 3
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.041666666666666664,
+            "share": 0.039999999999999994,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0010416666666666667
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 38,
+        "link": 21,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 3,
+        "top_contributors": [
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 38
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 3,
+        "link": 22,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 58,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 61
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3194444444444444e-07,
+        "effective_pairs": 2.4615384615384612,
+        "expected_demand": 0.6666666666666666,
+        "from": 58,
+        "link": 22,
+        "pair_utilization_squares": 1.8055555555555556e-07,
+        "to": 3,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.5,
+            "src": 58
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.375,
+            "src": 41
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.125,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3888888888888885e-07,
+        "effective_pairs": 2.2403100775193794,
+        "expected_demand": 0.7083333333333333,
+        "from": 3,
+        "link": 23,
+        "pair_utilization_squares": 2.2395833333333334e-07,
+        "to": 61,
+        "top_contributors": [
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4705882352941177,
+            "src": 38
+          },
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4705882352941177,
+            "src": 58
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.041666666666666664,
+            "share": 0.05882352941176471,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0007083333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 61,
+        "link": 23,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 3,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 61
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 4,
+        "link": 24,
+        "pair_utilization_squares": -0.0,
+        "to": 5,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 5,
+        "link": 24,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 4,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 39
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 4,
+        "link": 25,
+        "pair_utilization_squares": -0.0,
+        "to": 21,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 21,
+        "link": 25,
+        "pair_utilization_squares": -0.0,
+        "to": 4,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.6666666666666684e-07,
+        "effective_pairs": 1.3243243243243246,
+        "expected_demand": 1.1666666666666667,
+        "from": 4,
+        "link": 26,
+        "pair_utilization_squares": 1.0277777777777777e-06,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 10,
+            "expected_demand": 1.0,
+            "share": 0.8571428571428571,
+            "src": 4
+          },
+          {
+            "dst": 28,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.14285714285714285,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0011666666666666668
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 28,
+        "link": 26,
+        "pair_utilization_squares": -0.0,
+        "to": 4,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 4,
+        "link": 27,
+        "pair_utilization_squares": -0.0,
+        "to": 29,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 29,
+        "link": 27,
+        "pair_utilization_squares": -0.0,
+        "to": 4,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 4,
+        "link": 28,
+        "pair_utilization_squares": -0.0,
+        "to": 37,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 37,
+        "link": 28,
+        "pair_utilization_squares": 1e-06,
+        "to": 4,
+        "top_contributors": [
+          {
+            "dst": 4,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 45
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 4,
+        "link": 29,
+        "pair_utilization_squares": -0.0,
+        "to": 40,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 40,
+        "link": 29,
+        "pair_utilization_squares": -0.0,
+        "to": 4,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 5,
+        "link": 30,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 31,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 5
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.625,
+        "from": 9,
+        "link": 30,
+        "pair_utilization_squares": 3.90625e-07,
+        "to": 5,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.625,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.000625
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.469387755102041,
+        "expected_demand": 0.9166666666666666,
+        "from": 5,
+        "link": 31,
+        "pair_utilization_squares": 3.4027777777777774e-07,
+        "to": 29,
+        "top_contributors": [
+          {
+            "dst": 31,
+            "expected_demand": 0.5,
+            "share": 0.5454545454545455,
+            "src": 5
+          },
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 0.27272727272727276,
+            "src": 59
+          },
+          {
+            "dst": 28,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.18181818181818182,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0009166666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 29,
+        "link": 31,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 5,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 5,
+        "link": 32,
+        "pair_utilization_squares": -0.0,
+        "to": 39,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 39,
+        "link": 32,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 5,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 5,
+        "link": 33,
+        "pair_utilization_squares": -0.0,
+        "to": 56,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 56,
+        "link": 33,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 5,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 6,
+        "link": 34,
+        "pair_utilization_squares": -0.0,
+        "to": 11,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.041666666666667e-07,
+        "effective_pairs": 2.578947368421053,
+        "expected_demand": 0.5833333333333334,
+        "from": 11,
+        "link": 34,
+        "pair_utilization_squares": 1.3194444444444444e-07,
+        "to": 6,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.42857142857142855,
+            "src": 11
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.25,
+            "share": 0.42857142857142855,
+            "src": 51
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.14285714285714285,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005833333333333334
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.0208333333333334e-07,
+        "effective_pairs": 1.567699836867863,
+        "expected_demand": 1.2916666666666667,
+        "from": 6,
+        "link": 35,
+        "pair_utilization_squares": 1.0642361111111112e-06,
+        "to": 23,
+        "top_contributors": [
+          {
+            "dst": 48,
+            "expected_demand": 1.0,
+            "share": 0.7741935483870968,
+            "src": 6
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.1935483870967742,
+            "src": 53
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.041666666666666664,
+            "share": 0.03225806451612903,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0012916666666666667
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 23,
+        "link": 35,
+        "pair_utilization_squares": -0.0,
+        "to": 6,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 4.1666666666666656e-08,
+        "effective_pairs": 1.0831889081455806,
+        "expected_demand": 1.0416666666666667,
+        "from": 6,
+        "link": 36,
+        "pair_utilization_squares": 1.0017361111111111e-06,
+        "to": 38,
+        "top_contributors": [
+          {
+            "dst": 44,
+            "expected_demand": 1.0,
+            "share": 0.96,
+            "src": 2
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.041666666666666664,
+            "share": 0.039999999999999994,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0010416666666666667
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 38,
+        "link": 36,
+        "pair_utilization_squares": 1e-06,
+        "to": 6,
+        "top_contributors": [
+          {
+            "dst": 2,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 3
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 6,
+        "link": 37,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 11
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 51
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 42,
+        "link": 37,
+        "pair_utilization_squares": -0.0,
+        "to": 6,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 6,
+        "link": 38,
+        "pair_utilization_squares": -0.0,
+        "to": 53,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 53,
+        "link": 38,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 6,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 7,
+        "link": 39,
+        "pair_utilization_squares": 1e-06,
+        "to": 10,
+        "top_contributors": [
+          {
+            "dst": 10,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 4
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 10,
+        "link": 39,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 7,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 7,
+        "link": 40,
+        "pair_utilization_squares": 1e-06,
+        "to": 13,
+        "top_contributors": [
+          {
+            "dst": 43,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 7
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 13,
+        "link": 40,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 7,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 7,
+        "link": 41,
+        "pair_utilization_squares": -0.0,
+        "to": 18,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 18,
+        "link": 41,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 7,
+        "top_contributors": [
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 60
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 7,
+        "link": 42,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 28,
+        "link": 42,
+        "pair_utilization_squares": 1e-06,
+        "to": 7,
+        "top_contributors": [
+          {
+            "dst": 10,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 4
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 7,
+        "link": 43,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 59,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 59,
+        "link": 43,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 7,
+        "top_contributors": [
+          {
+            "dst": 7,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 49
+          },
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 8,
+        "link": 44,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 17,
+        "top_contributors": [
+          {
+            "dst": 14,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 8
+          },
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 17,
+        "link": 44,
+        "pair_utilization_squares": -0.0,
+        "to": 8,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 8,
+        "link": 45,
+        "pair_utilization_squares": -0.0,
+        "to": 19,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 19,
+        "link": 45,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 8,
+        "top_contributors": [
+          {
+            "dst": 8,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 20
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 8,
+        "link": 46,
+        "pair_utilization_squares": -0.0,
+        "to": 43,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 43,
+        "link": 46,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 8,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 8,
+        "link": 47,
+        "pair_utilization_squares": -0.0,
+        "to": 63,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 63,
+        "link": 47,
+        "pair_utilization_squares": -0.0,
+        "to": 8,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 9,
+        "link": 48,
+        "pair_utilization_squares": 5e-07,
+        "to": 12,
+        "top_contributors": [
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 31
+          },
+          {
+            "dst": 12,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 36
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 12,
+        "link": 48,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 10
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 9,
+        "link": 49,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 31,
+        "top_contributors": [
+          {
+            "dst": 31,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 5
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.250000000000001e-08,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 0.625,
+        "from": 31,
+        "link": 49,
+        "pair_utilization_squares": 2.65625e-07,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 0.8,
+            "src": 31
+          },
+          {
+            "dst": 5,
+            "expected_demand": 0.125,
+            "share": 0.2,
+            "src": 13
+          }
+        ],
+        "utilization": 0.000625
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 9,
+        "link": 50,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 36,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 2.7777777777777786,
+        "expected_demand": 1.25,
+        "from": 36,
+        "link": 50,
+        "pair_utilization_squares": 5.624999999999999e-07,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 10
+          },
+          {
+            "dst": 12,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 36
+          },
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 13
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 9,
+        "link": 51,
+        "pair_utilization_squares": -0.0,
+        "to": 46,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 46,
+        "link": 51,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 9,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 13
+          },
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 46
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 10,
+        "link": 52,
+        "pair_utilization_squares": 1e-06,
+        "to": 15,
+        "top_contributors": [
+          {
+            "dst": 15,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 63
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 15,
+        "link": 52,
+        "pair_utilization_squares": 1e-06,
+        "to": 10,
+        "top_contributors": [
+          {
+            "dst": 36,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 15
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 10,
+        "link": 53,
+        "pair_utilization_squares": -0.0,
+        "to": 26,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 26,
+        "link": 53,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 10,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 1.5,
+        "from": 10,
+        "link": 54,
+        "pair_utilization_squares": 1.2499999999999999e-06,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 36,
+            "expected_demand": 1.0,
+            "share": 0.6666666666666666,
+            "src": 15
+          },
+          {
+            "dst": 9,
+            "expected_demand": 0.5,
+            "share": 0.3333333333333333,
+            "src": 10
+          }
+        ],
+        "utilization": 0.0015
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 30,
+        "link": 54,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 10,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 34
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 10,
+        "link": 55,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 32,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 34
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 32,
+        "link": 55,
+        "pair_utilization_squares": -0.0,
+        "to": 10,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 10,
+        "link": 56,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 63,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 10
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 63,
+        "link": 56,
+        "pair_utilization_squares": 1e-06,
+        "to": 10,
+        "top_contributors": [
+          {
+            "dst": 15,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 63
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 11,
+        "link": 57,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 18,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 11
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 51
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 18,
+        "link": 57,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 11,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 22
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.041666666666667e-07,
+        "effective_pairs": 2.578947368421053,
+        "expected_demand": 0.5833333333333334,
+        "from": 11,
+        "link": 58,
+        "pair_utilization_squares": 1.3194444444444444e-07,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.42857142857142855,
+            "src": 11
+          },
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 0.42857142857142855,
+            "src": 46
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.14285714285714285,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005833333333333334
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 30,
+        "link": 58,
+        "pair_utilization_squares": -0.0,
+        "to": 11,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 11,
+        "link": 59,
+        "pair_utilization_squares": -0.0,
+        "to": 51,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 51,
+        "link": 59,
+        "pair_utilization_squares": 5e-07,
+        "to": 11,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 22
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 51
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 11,
+        "link": 60,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 52,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 11
+          },
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 54
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 52,
+        "link": 60,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 11,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 11,
+        "link": 61,
+        "pair_utilization_squares": -0.0,
+        "to": 54,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 54,
+        "link": 61,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 11,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 46
+          },
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 54
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 2.7777777777777777,
+        "expected_demand": 1.25,
+        "from": 12,
+        "link": 62,
+        "pair_utilization_squares": 5.625e-07,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 12
+          },
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 31
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 27,
+        "link": 62,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 12,
+        "top_contributors": [
+          {
+            "dst": 63,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 27
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 0
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 12,
+        "link": 63,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 0
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 45,
+        "link": 63,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 12,
+        "top_contributors": [
+          {
+            "dst": 12,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 36
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 12,
+        "link": 64,
+        "pair_utilization_squares": -0.0,
+        "to": 53,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 53,
+        "link": 64,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 12,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 12,
+        "link": 65,
+        "pair_utilization_squares": 5e-07,
+        "to": 63,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 12
+          },
+          {
+            "dst": 63,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 27
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 63,
+        "link": 65,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 12,
+        "top_contributors": [
+          {
+            "dst": 9,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 10
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 13,
+        "link": 66,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 31,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 31,
+        "link": 66,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 13,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 13,
+        "link": 67,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 36,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 13
+          },
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 46
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 36,
+        "link": 67,
+        "pair_utilization_squares": -0.0,
+        "to": 13,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 13,
+        "link": 68,
+        "pair_utilization_squares": 1e-06,
+        "to": 43,
+        "top_contributors": [
+          {
+            "dst": 43,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 7
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 43,
+        "link": 68,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 13,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 13,
+        "link": 69,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 46,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 13
+          },
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 43
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.25e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.5,
+        "from": 46,
+        "link": 69,
+        "pair_utilization_squares": 1.25e-07,
+        "to": 13,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 46
+          },
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 0.5,
+            "src": 54
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.375,
+        "from": 13,
+        "link": 70,
+        "pair_utilization_squares": 1.40625e-07,
+        "to": 58,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.375,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.000375
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 58,
+        "link": 70,
+        "pair_utilization_squares": 1e-06,
+        "to": 13,
+        "top_contributors": [
+          {
+            "dst": 13,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 37
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 14,
+        "link": 71,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 16,
+        "top_contributors": [
+          {
+            "dst": 54,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 14
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 16,
+        "link": 71,
+        "pair_utilization_squares": 1e-06,
+        "to": 14,
+        "top_contributors": [
+          {
+            "dst": 17,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 16
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 14,
+        "link": 72,
+        "pair_utilization_squares": 1e-06,
+        "to": 17,
+        "top_contributors": [
+          {
+            "dst": 17,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 16
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 17,
+        "link": 72,
+        "pair_utilization_squares": 1e-06,
+        "to": 14,
+        "top_contributors": [
+          {
+            "dst": 14,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 8
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 14,
+        "link": 73,
+        "pair_utilization_squares": -0.0,
+        "to": 33,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 33,
+        "link": 73,
+        "pair_utilization_squares": -0.0,
+        "to": 14,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 14,
+        "link": 74,
+        "pair_utilization_squares": -0.0,
+        "to": 36,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 36,
+        "link": 74,
+        "pair_utilization_squares": -0.0,
+        "to": 14,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 14,
+        "link": 75,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 56,
+        "top_contributors": [
+          {
+            "dst": 54,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 14
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 56,
+        "link": 75,
+        "pair_utilization_squares": -0.0,
+        "to": 14,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.08333333333333333,
+        "from": 15,
+        "link": 76,
+        "pair_utilization_squares": 6.944444444444444e-09,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.08333333333333333,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 8.333333333333333e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 27,
+        "link": 76,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 15,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 12
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 4.166666666666671e-08,
+        "effective_pairs": 1.3243243243243246,
+        "expected_demand": 0.5833333333333334,
+        "from": 15,
+        "link": 77,
+        "pair_utilization_squares": 2.5694444444444443e-07,
+        "to": 32,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.5,
+            "share": 0.8571428571428571,
+            "src": 34
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.14285714285714285,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005833333333333334
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 32,
+        "link": 77,
+        "pair_utilization_squares": -0.0,
+        "to": 15,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.08333333333333333,
+        "from": 15,
+        "link": 78,
+        "pair_utilization_squares": 6.944444444444444e-09,
+        "to": 44,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 8.333333333333333e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 44,
+        "link": 78,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 15,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 15,
+        "link": 79,
+        "pair_utilization_squares": -0.0,
+        "to": 52,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 52,
+        "link": 79,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 15,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 34
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3888888888888889e-08,
+        "effective_pairs": 1.8,
+        "expected_demand": 0.25,
+        "from": 15,
+        "link": 80,
+        "pair_utilization_squares": 3.472222222222222e-08,
+        "to": 60,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.6666666666666666,
+            "src": 12
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.3333333333333333,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 60,
+        "link": 80,
+        "pair_utilization_squares": -0.0,
+        "to": 15,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 16,
+        "link": 81,
+        "pair_utilization_squares": 1e-06,
+        "to": 35,
+        "top_contributors": [
+          {
+            "dst": 35,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 48
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 35,
+        "link": 81,
+        "pair_utilization_squares": -0.0,
+        "to": 16,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 16,
+        "link": 82,
+        "pair_utilization_squares": -0.0,
+        "to": 39,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 39,
+        "link": 82,
+        "pair_utilization_squares": 1e-06,
+        "to": 16,
+        "top_contributors": [
+          {
+            "dst": 16,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 32
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 16,
+        "link": 83,
+        "pair_utilization_squares": -0.0,
+        "to": 46,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 46,
+        "link": 83,
+        "pair_utilization_squares": 1e-06,
+        "to": 16,
+        "top_contributors": [
+          {
+            "dst": 35,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 48
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 16,
+        "link": 84,
+        "pair_utilization_squares": -0.0,
+        "to": 53,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 53,
+        "link": 84,
+        "pair_utilization_squares": -0.0,
+        "to": 16,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 16,
+        "link": 85,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 54,
+        "top_contributors": [
+          {
+            "dst": 54,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 14
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 54,
+        "link": 85,
+        "pair_utilization_squares": -0.0,
+        "to": 16,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3888888888888905e-08,
+        "effective_pairs": 1.4235294117647064,
+        "expected_demand": 0.3055555555555556,
+        "from": 17,
+        "link": 86,
+        "pair_utilization_squares": 6.558641975308642e-08,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 0.8181818181818181,
+            "src": 43
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.1818181818181818,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0003055555555555556
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 50,
+        "link": 86,
+        "pair_utilization_squares": -0.0,
+        "to": 17,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 17,
+        "link": 87,
+        "pair_utilization_squares": -0.0,
+        "to": 52,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 52,
+        "link": 87,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 17,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.555555555555575e-08,
+        "effective_pairs": 1.1107692307692312,
+        "expected_demand": 1.0555555555555556,
+        "from": 17,
+        "link": 88,
+        "pair_utilization_squares": 1.0030864197530864e-06,
+        "to": 62,
+        "top_contributors": [
+          {
+            "dst": 62,
+            "expected_demand": 1.0,
+            "share": 0.9473684210526315,
+            "src": 17
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.05263157894736842,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0010555555555555557
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 62,
+        "link": 88,
+        "pair_utilization_squares": -0.0,
+        "to": 17,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 18,
+        "link": 89,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 31
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.9444444444444442e-07,
+        "effective_pairs": 2.2727272727272725,
+        "expected_demand": 0.8333333333333333,
+        "from": 27,
+        "link": 89,
+        "pair_utilization_squares": 3.0555555555555553e-07,
+        "to": 18,
+        "top_contributors": [
+          {
+            "dst": 63,
+            "expected_demand": 0.5,
+            "share": 0.6000000000000001,
+            "src": 27
+          },
+          {
+            "dst": 60,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.2,
+            "src": 12
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.2,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0008333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.1249999999999997e-07,
+        "effective_pairs": 2.666666666666667,
+        "expected_demand": 1.0,
+        "from": 18,
+        "link": 90,
+        "pair_utilization_squares": 3.7499999999999996e-07,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 18
+          },
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 11
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 51
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.5e-06,
+        "effective_pairs": 2.7704918032786887,
+        "expected_demand": 2.1666666666666665,
+        "from": 42,
+        "link": 90,
+        "pair_utilization_squares": 1.6944444444444442e-06,
+        "to": 18,
+        "top_contributors": [
+          {
+            "dst": 21,
+            "expected_demand": 1.0,
+            "share": 0.46153846153846156,
+            "src": 42
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.6666666666666666,
+            "share": 0.3076923076923077,
+            "src": 50
+          },
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 0.23076923076923078,
+            "src": 31
+          }
+        ],
+        "utilization": 0.0021666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.5e-06,
+        "effective_pairs": 2.7704918032786883,
+        "expected_demand": 2.1666666666666665,
+        "from": 18,
+        "link": 91,
+        "pair_utilization_squares": 1.6944444444444444e-06,
+        "to": 60,
+        "top_contributors": [
+          {
+            "dst": 21,
+            "expected_demand": 1.0,
+            "share": 0.46153846153846156,
+            "src": 42
+          },
+          {
+            "dst": 60,
+            "expected_demand": 0.6666666666666666,
+            "share": 0.3076923076923077,
+            "src": 12
+          },
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 0.23076923076923078,
+            "src": 18
+          }
+        ],
+        "utilization": 0.0021666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 4.166666666666665e-07,
+        "effective_pairs": 2.578947368421052,
+        "expected_demand": 1.1666666666666665,
+        "from": 60,
+        "link": 91,
+        "pair_utilization_squares": 5.277777777777777e-07,
+        "to": 18,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 0.4285714285714286,
+            "src": 22
+          },
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 0.4285714285714286,
+            "src": 60
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.14285714285714288,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0011666666666666665
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 18,
+        "link": 92,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 63,
+        "top_contributors": [
+          {
+            "dst": 63,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 27
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 63,
+        "link": 92,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 18,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 12
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 19,
+        "link": 93,
+        "pair_utilization_squares": -0.0,
+        "to": 20,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 20,
+        "link": 93,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 19,
+        "top_contributors": [
+          {
+            "dst": 8,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 20
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 19,
+        "link": 94,
+        "pair_utilization_squares": -0.0,
+        "to": 21,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 21,
+        "link": 94,
+        "pair_utilization_squares": -0.0,
+        "to": 19,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 19,
+        "link": 95,
+        "pair_utilization_squares": 1e-06,
+        "to": 34,
+        "top_contributors": [
+          {
+            "dst": 56,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 19
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 34,
+        "link": 95,
+        "pair_utilization_squares": -0.0,
+        "to": 19,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 19,
+        "link": 96,
+        "pair_utilization_squares": -0.0,
+        "to": 51,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 51,
+        "link": 96,
+        "pair_utilization_squares": -0.0,
+        "to": 19,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 20,
+        "link": 97,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 11
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.3333333333333335e-07,
+        "effective_pairs": 1.6,
+        "expected_demand": 1.3333333333333333,
+        "from": 24,
+        "link": 97,
+        "pair_utilization_squares": 1.111111111111111e-06,
+        "to": 20,
+        "top_contributors": [
+          {
+            "dst": 20,
+            "expected_demand": 1.0,
+            "share": 0.75,
+            "src": 25
+          },
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.25,
+            "src": 24
+          }
+        ],
+        "utilization": 0.0013333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 20,
+        "link": 98,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 28,
+        "link": 98,
+        "pair_utilization_squares": -0.0,
+        "to": 20,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 20,
+        "link": 99,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 52,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 61
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.083333333333332e-08,
+        "effective_pairs": 1.9599999999999993,
+        "expected_demand": 0.29166666666666663,
+        "from": 52,
+        "link": 99,
+        "pair_utilization_squares": 4.340277777777778e-08,
+        "to": 20,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.5714285714285715,
+            "src": 52
+          },
+          {
+            "dst": 24,
+            "expected_demand": 0.125,
+            "share": 0.4285714285714286,
+            "src": 11
+          }
+        ],
+        "utilization": 0.00029166666666666664
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 20,
+        "link": 100,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 53,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 53,
+        "link": 100,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 20,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 61
+          },
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 21,
+        "link": 101,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 33,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 33,
+        "link": 101,
+        "pair_utilization_squares": -0.0,
+        "to": 21,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 21,
+        "link": 102,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 35,
+        "top_contributors": [
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 60
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 35,
+        "link": 102,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 21,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 21,
+        "link": 103,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 60,
+        "top_contributors": [
+          {
+            "dst": 41,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 21
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 1.5,
+        "from": 60,
+        "link": 103,
+        "pair_utilization_squares": 1.2499999999999999e-06,
+        "to": 21,
+        "top_contributors": [
+          {
+            "dst": 21,
+            "expected_demand": 1.0,
+            "share": 0.6666666666666666,
+            "src": 42
+          },
+          {
+            "dst": 1,
+            "expected_demand": 0.5,
+            "share": 0.3333333333333333,
+            "src": 60
+          }
+        ],
+        "utilization": 0.0015
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 21,
+        "link": 104,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 62,
+        "top_contributors": [
+          {
+            "dst": 41,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 21
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 62,
+        "link": 104,
+        "pair_utilization_squares": -0.0,
+        "to": 21,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.1249999999999997e-07,
+        "effective_pairs": 2.666666666666667,
+        "expected_demand": 1.0,
+        "from": 22,
+        "link": 105,
+        "pair_utilization_squares": 3.7499999999999996e-07,
+        "to": 37,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 22
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 0
+          },
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 59
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 37,
+        "link": 105,
+        "pair_utilization_squares": -0.0,
+        "to": 22,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 22,
+        "link": 106,
+        "pair_utilization_squares": -0.0,
+        "to": 44,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 44,
+        "link": 106,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 22,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 30
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 22,
+        "link": 107,
+        "pair_utilization_squares": -0.0,
+        "to": 59,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 59,
+        "link": 107,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 22,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 22,
+        "link": 108,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 60,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 22
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 60,
+        "link": 108,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 22,
+        "top_contributors": [
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 18
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 23,
+        "link": 109,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.7592592592592586e-07,
+        "effective_pairs": 2.184415584415584,
+        "expected_demand": 0.8055555555555555,
+        "from": 30,
+        "link": 109,
+        "pair_utilization_squares": 2.970679012345679e-07,
+        "to": 23,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.6206896551724138,
+            "src": 30
+          },
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.20689655172413793,
+            "src": 57
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.1388888888888889,
+            "share": 0.17241379310344832,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0008055555555555555
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 23,
+        "link": 110,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 40,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 57
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.555555555555575e-08,
+        "effective_pairs": 1.1107692307692312,
+        "expected_demand": 1.0555555555555556,
+        "from": 40,
+        "link": 110,
+        "pair_utilization_squares": 1.0030864197530864e-06,
+        "to": 23,
+        "top_contributors": [
+          {
+            "dst": 23,
+            "expected_demand": 1.0,
+            "share": 0.9473684210526315,
+            "src": 40
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.05263157894736842,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0010555555555555557
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.229166666666666e-07,
+        "effective_pairs": 2.6900555275113573,
+        "expected_demand": 1.0138888888888888,
+        "from": 23,
+        "link": 111,
+        "pair_utilization_squares": 3.821373456790123e-07,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 61,
+            "expected_demand": 0.5,
+            "share": 0.4931506849315069,
+            "src": 23
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.2638888888888889,
+            "share": 0.26027397260273977,
+            "src": 52
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.24657534246575344,
+            "src": 0
+          }
+        ],
+        "utilization": 0.0010138888888888888
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 47,
+        "link": 111,
+        "pair_utilization_squares": -0.0,
+        "to": 23,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 1.5,
+        "from": 23,
+        "link": 112,
+        "pair_utilization_squares": 1.2499999999999999e-06,
+        "to": 48,
+        "top_contributors": [
+          {
+            "dst": 48,
+            "expected_demand": 1.0,
+            "share": 0.6666666666666666,
+            "src": 6
+          },
+          {
+            "dst": 61,
+            "expected_demand": 0.5,
+            "share": 0.3333333333333333,
+            "src": 23
+          }
+        ],
+        "utilization": 0.0015
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 48,
+        "link": 112,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 23,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 24,
+        "link": 113,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 18,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 42,
+        "link": 113,
+        "pair_utilization_squares": 5e-07,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 11
+          },
+          {
+            "dst": 20,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 25
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 24,
+        "link": 114,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 48,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 24
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 48,
+        "link": 114,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 24,
+        "link": 115,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.6666666666666662e-07,
+        "effective_pairs": 1.923076923076923,
+        "expected_demand": 0.8333333333333333,
+        "from": 50,
+        "link": 115,
+        "pair_utilization_squares": 3.611111111111111e-07,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 20,
+            "expected_demand": 0.5,
+            "share": 0.6000000000000001,
+            "src": 25
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0008333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 24,
+        "link": 116,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 57,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 24
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 57,
+        "link": 116,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 11
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 24,
+        "link": 117,
+        "pair_utilization_squares": -0.0,
+        "to": 58,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 58,
+        "link": 117,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 24,
+        "top_contributors": [
+          {
+            "dst": 24,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 11
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 25,
+        "link": 118,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 40,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 57
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 40,
+        "link": 118,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.6666666666666662e-07,
+        "effective_pairs": 1.923076923076923,
+        "expected_demand": 0.8333333333333333,
+        "from": 25,
+        "link": 119,
+        "pair_utilization_squares": 3.611111111111111e-07,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 20,
+            "expected_demand": 0.5,
+            "share": 0.6000000000000001,
+            "src": 25
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0008333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.8750000000000006e-07,
+        "effective_pairs": 1.9600000000000004,
+        "expected_demand": 0.875,
+        "from": 42,
+        "link": 119,
+        "pair_utilization_squares": 3.9062499999999997e-07,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 3,
+            "expected_demand": 0.5,
+            "share": 0.5714285714285714,
+            "src": 18
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.375,
+            "share": 0.42857142857142855,
+            "src": 41
+          }
+        ],
+        "utilization": 0.000875
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 25,
+        "link": 120,
+        "pair_utilization_squares": -0.0,
+        "to": 44,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 44,
+        "link": 120,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 57
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 25,
+        "link": 121,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 20,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 25
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 50,
+        "link": 121,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 18,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 25,
+        "link": 122,
+        "pair_utilization_squares": -0.0,
+        "to": 59,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 59,
+        "link": 122,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 25,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 26,
+        "link": 123,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 0
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 45,
+        "link": 123,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 26,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 58
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 26,
+        "link": 124,
+        "pair_utilization_squares": 1e-06,
+        "to": 53,
+        "top_contributors": [
+          {
+            "dst": 53,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 62
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 53,
+        "link": 124,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 26,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 26,
+        "link": 125,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 55,
+        "top_contributors": [
+          {
+            "dst": 0,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 53
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 55,
+        "link": 125,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 26,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 0
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 26,
+        "link": 126,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 61,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 61,
+        "link": 126,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 26,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 58
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 26,
+        "link": 127,
+        "pair_utilization_squares": -0.0,
+        "to": 62,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.3333333333333335e-07,
+        "effective_pairs": 1.6,
+        "expected_demand": 1.3333333333333333,
+        "from": 62,
+        "link": 127,
+        "pair_utilization_squares": 1.111111111111111e-06,
+        "to": 26,
+        "top_contributors": [
+          {
+            "dst": 53,
+            "expected_demand": 1.0,
+            "share": 0.75,
+            "src": 62
+          },
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.25,
+            "src": 58
+          }
+        ],
+        "utilization": 0.0013333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 4.1666666666666656e-08,
+        "effective_pairs": 1.923076923076923,
+        "expected_demand": 0.41666666666666663,
+        "from": 27,
+        "link": 128,
+        "pair_utilization_squares": 9.027777777777778e-08,
+        "to": 33,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.25,
+            "share": 0.6000000000000001,
+            "src": 44
+          },
+          {
+            "dst": 60,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.4,
+            "src": 12
+          }
+        ],
+        "utilization": 0.00041666666666666664
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 33,
+        "link": 128,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 18,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 50
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 27,
+        "link": 129,
+        "pair_utilization_squares": -0.0,
+        "to": 57,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 57,
+        "link": 129,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 27,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 28,
+        "link": 130,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 29,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.6666666666666684e-07,
+        "effective_pairs": 1.3243243243243246,
+        "expected_demand": 1.1666666666666667,
+        "from": 29,
+        "link": 130,
+        "pair_utilization_squares": 1.0277777777777777e-06,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 57,
+            "expected_demand": 1.0,
+            "share": 0.8571428571428571,
+            "src": 29
+          },
+          {
+            "dst": 28,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.14285714285714285,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0011666666666666668
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 28,
+        "link": 131,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 33,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 33,
+        "link": 131,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.1111111111111104e-06,
+        "effective_pairs": 2.10939907550077,
+        "expected_demand": 2.0555555555555554,
+        "from": 28,
+        "link": 132,
+        "pair_utilization_squares": 2.0030864197530863e-06,
+        "to": 38,
+        "top_contributors": [
+          {
+            "dst": 38,
+            "expected_demand": 1.0,
+            "share": 0.4864864864864865,
+            "src": 28
+          },
+          {
+            "dst": 57,
+            "expected_demand": 1.0,
+            "share": 0.4864864864864865,
+            "src": 29
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.02702702702702703,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0020555555555555553
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.5555555555555555e-08,
+        "effective_pairs": 1.8,
+        "expected_demand": 0.5,
+        "from": 38,
+        "link": 132,
+        "pair_utilization_squares": 1.3888888888888888e-07,
+        "to": 28,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.6666666666666666,
+            "src": 39
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.3333333333333333,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 29,
+        "link": 133,
+        "pair_utilization_squares": 5e-07,
+        "to": 31,
+        "top_contributors": [
+          {
+            "dst": 31,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 5
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 51
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 31,
+        "link": 133,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 29,
+        "top_contributors": [
+          {
+            "dst": 5,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 13
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 29,
+        "link": 134,
+        "pair_utilization_squares": -0.0,
+        "to": 37,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 37,
+        "link": 134,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 29,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 29,
+        "link": 135,
+        "pair_utilization_squares": -0.0,
+        "to": 51,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 51,
+        "link": 135,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 29,
+        "top_contributors": [
+          {
+            "dst": 42,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 51
+          },
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 30,
+        "link": 136,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 34,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 57
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.7777777777777797e-08,
+        "effective_pairs": 1.2195121951219514,
+        "expected_demand": 0.5555555555555556,
+        "from": 34,
+        "link": 136,
+        "pair_utilization_squares": 2.530864197530864e-07,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.5,
+            "share": 0.8999999999999999,
+            "src": 34
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.09999999999999999,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005555555555555556
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 7.500000000000003e-07,
+        "effective_pairs": 2.1739130434782616,
+        "expected_demand": 1.6666666666666667,
+        "from": 30,
+        "link": 137,
+        "pair_utilization_squares": 1.2777777777777777e-06,
+        "to": 36,
+        "top_contributors": [
+          {
+            "dst": 36,
+            "expected_demand": 1.0,
+            "share": 0.6,
+            "src": 15
+          },
+          {
+            "dst": 9,
+            "expected_demand": 0.5,
+            "share": 0.3,
+            "src": 10
+          },
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.09999999999999999,
+            "src": 57
+          }
+        ],
+        "utilization": 0.0016666666666666668
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 36,
+        "link": 137,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.1249999999999997e-07,
+        "effective_pairs": 2.666666666666667,
+        "expected_demand": 1.0,
+        "from": 30,
+        "link": 138,
+        "pair_utilization_squares": 3.7499999999999996e-07,
+        "to": 57,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 30
+          },
+          {
+            "dst": 24,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 11
+          },
+          {
+            "dst": 32,
+            "expected_demand": 0.25,
+            "share": 0.25,
+            "src": 34
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 57,
+        "link": 138,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 30,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 57
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 31,
+        "link": 139,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 41,
+        "link": 139,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 31,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 2.7777777777777786,
+        "expected_demand": 1.25,
+        "from": 31,
+        "link": 140,
+        "pair_utilization_squares": 5.624999999999999e-07,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 27,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 31
+          },
+          {
+            "dst": 42,
+            "expected_demand": 0.5,
+            "share": 0.4,
+            "src": 51
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 42,
+        "link": 140,
+        "pair_utilization_squares": -0.0,
+        "to": 31,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 31,
+        "link": 141,
+        "pair_utilization_squares": -0.0,
+        "to": 54,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 54,
+        "link": 141,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 31,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 32,
+        "link": 142,
+        "pair_utilization_squares": -0.0,
+        "to": 43,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 43,
+        "link": 142,
+        "pair_utilization_squares": -0.0,
+        "to": 32,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.3333333333333335e-07,
+        "effective_pairs": 1.6,
+        "expected_demand": 1.3333333333333333,
+        "from": 32,
+        "link": 143,
+        "pair_utilization_squares": 1.111111111111111e-06,
+        "to": 49,
+        "top_contributors": [
+          {
+            "dst": 16,
+            "expected_demand": 1.0,
+            "share": 0.75,
+            "src": 32
+          },
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.25,
+            "src": 38
+          }
+        ],
+        "utilization": 0.0013333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 49,
+        "link": 143,
+        "pair_utilization_squares": -0.0,
+        "to": 32,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.777777777777777e-08,
+        "effective_pairs": 1.4705882352941175,
+        "expected_demand": 0.41666666666666663,
+        "from": 32,
+        "link": 144,
+        "pair_utilization_squares": 1.1805555555555555e-07,
+        "to": 55,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.8,
+            "src": 24
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.2,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00041666666666666664
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 55,
+        "link": 144,
+        "pair_utilization_squares": -0.0,
+        "to": 32,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 32,
+        "link": 145,
+        "pair_utilization_squares": -0.0,
+        "to": 57,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.7777777777777765e-07,
+        "effective_pairs": 2.951219512195121,
+        "expected_demand": 0.9166666666666665,
+        "from": 57,
+        "link": 145,
+        "pair_utilization_squares": 2.847222222222222e-07,
+        "to": 32,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.3636363636363637,
+            "src": 24
+          },
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.3636363636363637,
+            "src": 38
+          },
+          {
+            "dst": 32,
+            "expected_demand": 0.25,
+            "share": 0.27272727272727276,
+            "src": 34
+          }
+        ],
+        "utilization": 0.0009166666666666665
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 33,
+        "link": 146,
+        "pair_utilization_squares": 1e-06,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 46,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 33
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.222222222222222e-07,
+        "effective_pairs": 2.7777777777777777,
+        "expected_demand": 0.8333333333333333,
+        "from": 50,
+        "link": 146,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 33,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4,
+            "src": 39
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.4,
+            "src": 50
+          },
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.2,
+            "src": 44
+          }
+        ],
+        "utilization": 0.0008333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.7777777777777777e-08,
+        "effective_pairs": 2.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 33,
+        "link": 147,
+        "pair_utilization_squares": 5.5555555555555555e-08,
+        "to": 60,
+        "top_contributors": [
+          {
+            "dst": 60,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.5,
+            "src": 12
+          },
+          {
+            "dst": 18,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.5,
+            "src": 50
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 60,
+        "link": 147,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 33,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 6.48148148148148e-08,
+        "effective_pairs": 2.388429752066115,
+        "expected_demand": 0.4722222222222222,
+        "from": 34,
+        "link": 148,
+        "pair_utilization_squares": 9.33641975308642e-08,
+        "to": 40,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.5294117647058824,
+            "src": 41
+          },
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.3529411764705882,
+            "src": 57
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 0.11764705882352941,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0004722222222222222
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 40,
+        "link": 148,
+        "pair_utilization_squares": -0.0,
+        "to": 34,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 34,
+        "link": 149,
+        "pair_utilization_squares": 1e-06,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 56,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 19
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 41,
+        "link": 149,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 34,
+        "top_contributors": [
+          {
+            "dst": 34,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 56
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 34,
+        "link": 150,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 52,
+        "top_contributors": [
+          {
+            "dst": 32,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 34
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 52,
+        "link": 150,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 34,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 34,
+        "link": 151,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 62,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 62,
+        "link": 151,
+        "pair_utilization_squares": -0.0,
+        "to": 34,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 35,
+        "link": 152,
+        "pair_utilization_squares": -0.0,
+        "to": 44,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 44,
+        "link": 152,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 35,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 35,
+        "link": 153,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 37,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 35
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 45,
+        "link": 153,
+        "pair_utilization_squares": -0.0,
+        "to": 35,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 1.5,
+        "from": 35,
+        "link": 154,
+        "pair_utilization_squares": 1.2499999999999999e-06,
+        "to": 51,
+        "top_contributors": [
+          {
+            "dst": 51,
+            "expected_demand": 1.0,
+            "share": 0.6666666666666666,
+            "src": 1
+          },
+          {
+            "dst": 37,
+            "expected_demand": 0.5,
+            "share": 0.3333333333333333,
+            "src": 35
+          }
+        ],
+        "utilization": 0.0015
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 51,
+        "link": 154,
+        "pair_utilization_squares": -0.0,
+        "to": 35,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 36,
+        "link": 155,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 40,
+        "top_contributors": [
+          {
+            "dst": 40,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 57
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 40,
+        "link": 155,
+        "pair_utilization_squares": -0.0,
+        "to": 36,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 36,
+        "link": 156,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 12,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 36
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 45,
+        "link": 156,
+        "pair_utilization_squares": -0.0,
+        "to": 36,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3194444444444444e-07,
+        "effective_pairs": 2.4615384615384612,
+        "expected_demand": 0.6666666666666666,
+        "from": 37,
+        "link": 157,
+        "pair_utilization_squares": 1.8055555555555556e-07,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.5,
+            "src": 58
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.25,
+            "share": 0.375,
+            "src": 0
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.125,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.000000000000001e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 1.5,
+        "from": 45,
+        "link": 157,
+        "pair_utilization_squares": 1.2499999999999999e-06,
+        "to": 37,
+        "top_contributors": [
+          {
+            "dst": 4,
+            "expected_demand": 1.0,
+            "share": 0.6666666666666666,
+            "src": 45
+          },
+          {
+            "dst": 37,
+            "expected_demand": 0.5,
+            "share": 0.3333333333333333,
+            "src": 35
+          }
+        ],
+        "utilization": 0.0015
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 37,
+        "link": 158,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 51,
+        "top_contributors": [
+          {
+            "dst": 11,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 22
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 51,
+        "link": 158,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 37,
+        "top_contributors": [
+          {
+            "dst": 37,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 35
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 37,
+        "link": 159,
+        "pair_utilization_squares": 1e-06,
+        "to": 58,
+        "top_contributors": [
+          {
+            "dst": 13,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 37
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.777777777777777e-08,
+        "effective_pairs": 1.4705882352941175,
+        "expected_demand": 0.41666666666666663,
+        "from": 58,
+        "link": 159,
+        "pair_utilization_squares": 1.1805555555555555e-07,
+        "to": 37,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.8,
+            "src": 58
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.2,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00041666666666666664
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 38,
+        "link": 160,
+        "pair_utilization_squares": 1e-06,
+        "to": 44,
+        "top_contributors": [
+          {
+            "dst": 44,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 2
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.3888888888888889e-08,
+        "effective_pairs": 1.8,
+        "expected_demand": 0.25,
+        "from": 44,
+        "link": 160,
+        "pair_utilization_squares": 3.472222222222222e-08,
+        "to": 38,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.6666666666666666,
+            "src": 44
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 0.3333333333333333,
+            "src": 52
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 7.407407407407407e-08,
+        "effective_pairs": 1.9230769230769231,
+        "expected_demand": 0.5555555555555556,
+        "from": 38,
+        "link": 161,
+        "pair_utilization_squares": 1.6049382716049383e-07,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.6,
+            "src": 38
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.2222222222222222,
+            "share": 0.39999999999999997,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005555555555555556
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 47,
+        "link": 161,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 38,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 39
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 3.3333333333333335e-07,
+        "effective_pairs": 1.6,
+        "expected_demand": 1.3333333333333333,
+        "from": 38,
+        "link": 162,
+        "pair_utilization_squares": 1.111111111111111e-06,
+        "to": 57,
+        "top_contributors": [
+          {
+            "dst": 57,
+            "expected_demand": 1.0,
+            "share": 0.75,
+            "src": 29
+          },
+          {
+            "dst": 49,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.25,
+            "src": 38
+          }
+        ],
+        "utilization": 0.0013333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 57,
+        "link": 162,
+        "pair_utilization_squares": -0.0,
+        "to": 38,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 5.5555555555555555e-08,
+        "effective_pairs": 1.8,
+        "expected_demand": 0.5,
+        "from": 39,
+        "link": 163,
+        "pair_utilization_squares": 1.3888888888888888e-07,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.6666666666666666,
+            "src": 39
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.3333333333333333,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.6666666666666684e-07,
+        "effective_pairs": 1.3243243243243246,
+        "expected_demand": 1.1666666666666667,
+        "from": 47,
+        "link": 163,
+        "pair_utilization_squares": 1.0277777777777777e-06,
+        "to": 39,
+        "top_contributors": [
+          {
+            "dst": 39,
+            "expected_demand": 1.0,
+            "share": 0.8571428571428571,
+            "src": 47
+          },
+          {
+            "dst": 49,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.14285714285714285,
+            "src": 38
+          }
+        ],
+        "utilization": 0.0011666666666666668
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 39,
+        "link": 164,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 49,
+        "top_contributors": [
+          {
+            "dst": 49,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 38
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 49,
+        "link": 164,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 39,
+        "top_contributors": [
+          {
+            "dst": 16,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 32
+          },
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333329e-08,
+        "effective_pairs": 1.9599999999999993,
+        "expected_demand": 0.5833333333333333,
+        "from": 39,
+        "link": 165,
+        "pair_utilization_squares": 1.7361111111111112e-07,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 28,
+            "expected_demand": 0.3333333333333333,
+            "share": 0.5714285714285715,
+            "src": 39
+          },
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 0.4285714285714286,
+            "src": 43
+          }
+        ],
+        "utilization": 0.0005833333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 50,
+        "link": 165,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 39,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 39,
+        "link": 166,
+        "pair_utilization_squares": -0.0,
+        "to": 62,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.1111111111111111,
+        "from": 62,
+        "link": 166,
+        "pair_utilization_squares": 1.2345679012345678e-08,
+        "to": 39,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.1111111111111111,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 0.0001111111111111111
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 41,
+        "link": 167,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 56,
+        "top_contributors": [
+          {
+            "dst": 56,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 19
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 41
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 56,
+        "link": 167,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 34,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 56
+          },
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 54
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 9.375e-08,
+        "effective_pairs": 1.9230769230769231,
+        "expected_demand": 0.625,
+        "from": 41,
+        "link": 168,
+        "pair_utilization_squares": 2.0312500000000001e-07,
+        "to": 58,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.375,
+            "share": 0.6,
+            "src": 54
+          },
+          {
+            "dst": 25,
+            "expected_demand": 0.25,
+            "share": 0.4,
+            "src": 41
+          }
+        ],
+        "utilization": 0.000625
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 58,
+        "link": 168,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 58
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 41,
+        "link": 169,
+        "pair_utilization_squares": -0.0,
+        "to": 60,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 60,
+        "link": 169,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 41,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 21
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 41,
+        "link": 170,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 62,
+        "top_contributors": [
+          {
+            "dst": 26,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 58
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 62,
+        "link": 170,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 41,
+        "top_contributors": [
+          {
+            "dst": 41,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 21
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 42,
+        "link": 171,
+        "pair_utilization_squares": -0.0,
+        "to": 56,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 56,
+        "link": 171,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 42,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 43,
+        "link": 172,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 48,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 48,
+        "link": 172,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 43,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 24
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 43,
+        "link": 173,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 49,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 49,
+        "link": 173,
+        "pair_utilization_squares": -0.0,
+        "to": 43,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.3333333333333333,
+        "from": 43,
+        "link": 174,
+        "pair_utilization_squares": 1.1111111111111111e-07,
+        "to": 55,
+        "top_contributors": [
+          {
+            "dst": 55,
+            "expected_demand": 0.3333333333333333,
+            "share": 1.0,
+            "src": 24
+          }
+        ],
+        "utilization": 0.0003333333333333333
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 55,
+        "link": 174,
+        "pair_utilization_squares": -0.0,
+        "to": 43,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.16666666666666666,
+        "from": 44,
+        "link": 175,
+        "pair_utilization_squares": 2.7777777777777777e-08,
+        "to": 57,
+        "top_contributors": [
+          {
+            "dst": 33,
+            "expected_demand": 0.16666666666666666,
+            "share": 1.0,
+            "src": 44
+          }
+        ],
+        "utilization": 0.00016666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5e-07,
+        "effective_pairs": 2.0,
+        "expected_demand": 1.0,
+        "from": 57,
+        "link": 175,
+        "pair_utilization_squares": 5e-07,
+        "to": 44,
+        "top_contributors": [
+          {
+            "dst": 22,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 30
+          },
+          {
+            "dst": 40,
+            "expected_demand": 0.5,
+            "share": 0.5,
+            "src": 57
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.08333333333333333,
+        "from": 45,
+        "link": 176,
+        "pair_utilization_squares": 6.944444444444444e-09,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.08333333333333333,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 8.333333333333333e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.375,
+        "from": 47,
+        "link": 176,
+        "pair_utilization_squares": 1.40625e-07,
+        "to": 45,
+        "top_contributors": [
+          {
+            "dst": 45,
+            "expected_demand": 0.375,
+            "share": 1.0,
+            "src": 0
+          }
+        ],
+        "utilization": 0.000375
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 46,
+        "link": 177,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 48,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2499999999999997e-07,
+        "effective_pairs": 1.2461538461538462,
+        "expected_demand": 1.125,
+        "from": 48,
+        "link": 177,
+        "pair_utilization_squares": 1.015625e-06,
+        "to": 46,
+        "top_contributors": [
+          {
+            "dst": 35,
+            "expected_demand": 1.0,
+            "share": 0.8888888888888888,
+            "src": 48
+          },
+          {
+            "dst": 50,
+            "expected_demand": 0.125,
+            "share": 0.1111111111111111,
+            "src": 43
+          }
+        ],
+        "utilization": 0.001125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.375,
+        "from": 46,
+        "link": 178,
+        "pair_utilization_squares": 1.40625e-07,
+        "to": 50,
+        "top_contributors": [
+          {
+            "dst": 50,
+            "expected_demand": 0.375,
+            "share": 1.0,
+            "src": 43
+          }
+        ],
+        "utilization": 0.000375
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 1.0,
+        "from": 50,
+        "link": 178,
+        "pair_utilization_squares": 1e-06,
+        "to": 46,
+        "top_contributors": [
+          {
+            "dst": 46,
+            "expected_demand": 1.0,
+            "share": 1.0,
+            "src": 33
+          }
+        ],
+        "utilization": 0.001
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 46,
+        "link": 179,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 54,
+        "top_contributors": [
+          {
+            "dst": 30,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 46
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 54,
+        "link": 179,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 46,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 47,
+        "link": 180,
+        "pair_utilization_squares": -0.0,
+        "to": 55,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.083333333333332e-08,
+        "effective_pairs": 1.9599999999999993,
+        "expected_demand": 0.29166666666666663,
+        "from": 55,
+        "link": 180,
+        "pair_utilization_squares": 4.340277777777778e-08,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.5714285714285715,
+            "src": 52
+          },
+          {
+            "dst": 45,
+            "expected_demand": 0.125,
+            "share": 0.4285714285714286,
+            "src": 0
+          }
+        ],
+        "utilization": 0.00029166666666666664
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 8.333333333333334e-08,
+        "effective_pairs": 1.6,
+        "expected_demand": 0.6666666666666666,
+        "from": 47,
+        "link": 181,
+        "pair_utilization_squares": 2.7777777777777776e-07,
+        "to": 61,
+        "top_contributors": [
+          {
+            "dst": 61,
+            "expected_demand": 0.5,
+            "share": 0.75,
+            "src": 23
+          },
+          {
+            "dst": 49,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.25,
+            "src": 38
+          }
+        ],
+        "utilization": 0.0006666666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.09722222222222221,
+        "from": 61,
+        "link": 181,
+        "pair_utilization_squares": 9.452160493827157e-09,
+        "to": 47,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.09722222222222221,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 9.72222222222222e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 48,
+        "link": 182,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 59,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 59,
+        "link": 182,
+        "pair_utilization_squares": -0.0,
+        "to": 48,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 48,
+        "link": 183,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 61,
+        "top_contributors": [
+          {
+            "dst": 61,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 23
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 61,
+        "link": 183,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 48,
+        "top_contributors": [
+          {
+            "dst": 59,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 26
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 49,
+        "link": 184,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 51,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 51,
+        "link": 184,
+        "pair_utilization_squares": -0.0,
+        "to": 49,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 2.5000000000000004e-07,
+        "effective_pairs": 1.4705882352941178,
+        "expected_demand": 1.25,
+        "from": 49,
+        "link": 185,
+        "pair_utilization_squares": 1.0625e-06,
+        "to": 59,
+        "top_contributors": [
+          {
+            "dst": 7,
+            "expected_demand": 1.0,
+            "share": 0.8,
+            "src": 49
+          },
+          {
+            "dst": 59,
+            "expected_demand": 0.25,
+            "share": 0.2,
+            "src": 26
+          }
+        ],
+        "utilization": 0.00125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 59,
+        "link": 185,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 49,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 49,
+        "link": 186,
+        "pair_utilization_squares": -0.0,
+        "to": 61,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 1.2500000000000002e-07,
+        "effective_pairs": 1.8000000000000003,
+        "expected_demand": 0.75,
+        "from": 61,
+        "link": 186,
+        "pair_utilization_squares": 3.1249999999999997e-07,
+        "to": 49,
+        "top_contributors": [
+          {
+            "dst": 49,
+            "expected_demand": 0.5,
+            "share": 0.6666666666666666,
+            "src": 38
+          },
+          {
+            "dst": 59,
+            "expected_demand": 0.25,
+            "share": 0.3333333333333333,
+            "src": 26
+          }
+        ],
+        "utilization": 0.00075
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 9.375e-08,
+        "effective_pairs": 2.7704918032786883,
+        "expected_demand": 0.5416666666666666,
+        "from": 52,
+        "link": 187,
+        "pair_utilization_squares": 1.0590277777777778e-07,
+        "to": 58,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 0.46153846153846156,
+            "src": 54
+          },
+          {
+            "dst": 47,
+            "expected_demand": 0.16666666666666666,
+            "share": 0.3076923076923077,
+            "src": 52
+          },
+          {
+            "dst": 24,
+            "expected_demand": 0.125,
+            "share": 0.23076923076923078,
+            "src": 11
+          }
+        ],
+        "utilization": 0.0005416666666666666
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 58,
+        "link": 187,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 52,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 61
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.05555555555555555,
+        "from": 53,
+        "link": 188,
+        "pair_utilization_squares": 3.0864197530864194e-09,
+        "to": 61,
+        "top_contributors": [
+          {
+            "dst": 47,
+            "expected_demand": 0.05555555555555555,
+            "share": 1.0,
+            "src": 52
+          }
+        ],
+        "utilization": 5.555555555555555e-05
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 61,
+        "link": 188,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 53,
+        "top_contributors": [
+          {
+            "dst": 52,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 61
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 54,
+        "link": 189,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 56,
+        "top_contributors": [
+          {
+            "dst": 58,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 54
+          }
+        ],
+        "utilization": 0.00025
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.5,
+        "from": 56,
+        "link": 189,
+        "pair_utilization_squares": 2.5e-07,
+        "to": 54,
+        "top_contributors": [
+          {
+            "dst": 54,
+            "expected_demand": 0.5,
+            "share": 1.0,
+            "src": 14
+          }
+        ],
+        "utilization": 0.0005
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 54,
+        "link": 190,
+        "pair_utilization_squares": -0.0,
+        "to": 63,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": null,
+        "expected_demand": -0.0,
+        "from": 63,
+        "link": 190,
+        "pair_utilization_squares": -0.0,
+        "to": 54,
+        "top_contributors": [],
+        "utilization": -0.0
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.125,
+        "from": 56,
+        "link": 191,
+        "pair_utilization_squares": 1.5625e-08,
+        "to": 59,
+        "top_contributors": [
+          {
+            "dst": 25,
+            "expected_demand": 0.125,
+            "share": 1.0,
+            "src": 41
+          }
+        ],
+        "utilization": 0.000125
+      },
+      {
+        "capacity": 1000,
+        "cross_pair_products": 0.0,
+        "effective_pairs": 1.0,
+        "expected_demand": 0.25,
+        "from": 59,
+        "link": 191,
+        "pair_utilization_squares": 6.25e-08,
+        "to": 56,
+        "top_contributors": [
+          {
+            "dst": 29,
+            "expected_demand": 0.25,
+            "share": 1.0,
+            "src": 59
+          }
+        ],
+        "utilization": 0.00025
+      }
+    ],
+    "model": "independent-weighted-nexthop-v1",
+    "offered_demand": 64.0,
+    "peak_expected_utilization": 0.0021666666666666666,
+    "peak_to_mean": 5.104294478527607,
+    "total_directional_capacity": 384000.0,
+    "total_link_demand": 163.0
+  },
+  "treatment": {
+    "flow_ids": 1,
+    "flow_seed": 271828,
+    "h": 1,
+    "routing": "spf_ecmp",
+    "routing_seed": 42,
+    "traffic": "permutation",
+    "traffic_seed": 909
+  }
+}

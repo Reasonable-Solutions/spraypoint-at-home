@@ -1,0 +1,10 @@
+{
+  "activation_sha256": "cb39b51d9f0f78a799c19527d545ce4a156a0e8fc532eb03228d4f3f4d4d4e6c",
+  "counts": {
+    "disk_hits": 235050,
+    "memory_hits": 710016
+  },
+  "reference_equal": true,
+  "seconds": 171.11557961406652,
+  "selection_digest": "47b5df89f5bf939e080f28dfbca8839d0c9dfd2e74179e8fd0f23c79b3cc4296"
+}

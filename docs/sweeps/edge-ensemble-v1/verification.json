@@ -1,0 +1,47 @@
+{
+  "checks": [
+    "runtime source and binary equal campaign plan",
+    "nine request archives equal exact inputs",
+    "all profile shard checksums equal completion markers and report",
+    "archived report and independent analysis replay byte-identical",
+    "hotspot analysis replay byte-identical",
+    "four full edge-profile examples equal raw observations",
+    "geometric three-factor identity holds in all supported summaries"
+  ],
+  "focused_tests": {
+    "clippy": "passed, warnings denied",
+    "property_cases": 32,
+    "python_analysis": 4,
+    "python_lint_format": "passed",
+    "rust_ensemble": 4,
+    "rust_format": "passed"
+  },
+  "independent_reference": {
+    "enumerated_paths": 4859,
+    "max_absolute_edge_demand_error": 6.661338147750939e-16,
+    "method": "exact Fraction full-path enumeration; zero simulated flows",
+    "profiles": 8
+  },
+  "local_hotspots_sha256": "c417a9dbc773aca5eea7f86f6400d347e9a62afb4d71e391e44923ab5ad4b279",
+  "matched_comparisons": 10368,
+  "new_flow_simulations": 0,
+  "profile_process_replay": {
+    "byte_identical": true,
+    "graph_id": "1fd4fe6e28f776e01185bbfd5891ec25e252b7d4c12dd1b693a2cc12f32c01fb",
+    "profiles": 144,
+    "sha256": "396445fa2eba56c267cff44e6c5d34e54406a051e616b363731ea8b1dbacb612"
+  },
+  "profiles": 1296,
+  "sha256": {
+    "examples/spf_ecmp-all-pairs.json": "b2cd59b6f5cdb97b184c6040ddc170b0cd179d33cf0b53dcd3f917cad419e502",
+    "examples/spf_ecmp-permutation.json": "ea50b5f4060568525aafba981bd8804e6221d525a0b47520a4b8f1382038c1fc",
+    "examples/spraypoint-all-pairs.json": "2bb88f14c46ac3950ecace690e250fafb9374e9ee5d52afd852b849ac13762c4",
+    "examples/spraypoint-permutation.json": "347d827cf9d1b834fb6881b4cbdedeb8b70925636cee1af030c5c816ad5e814a",
+    "plan.json": "75a377f3ba3ac65c73b6184518e9dd78d66f070ae99b44973cd0299b8f284178",
+    "report.json": "b4a93c04ed659d871eb7fb3f610bf58501a4d6ce83d4c4d291c0564d72434ea5",
+    "requests.json": "bdacb899a02ac649b9ffcc294628fa815304f914556c1d0ae45fb1ca7c409a66"
+  },
+  "supported_profiles": 1260,
+  "version": 1,
+  "vm_tests_run": false
+}

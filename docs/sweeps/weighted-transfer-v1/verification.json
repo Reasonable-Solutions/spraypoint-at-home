@@ -1,0 +1,66 @@
+{
+  "checks": [
+    "runtime source and binary match plan",
+    "exact request archives reconstruct original bytes and hashes",
+    "all 8 raw observation shards byte-identical to source",
+    "all schedules complete; exact pair totals fixed across all treatments",
+    "FIB and expected profiles fixed across count/hash/size assignments",
+    "sampled path counts fixed across size assignments",
+    "all supported demand delivered; unsupported results explicit",
+    "one-flow equal/elephant degeneracy exact",
+    "compact report has identical content to pretty report",
+    "full analysis replay byte-identical",
+    "preserved witness rows equal original indices"
+  ],
+  "focused_tests": {
+    "clippy_warnings_denied": "passed",
+    "python_analysis": 2,
+    "python_lint_format": "passed",
+    "rust_format": "passed",
+    "rust_weighted": 3
+  },
+  "independent_reference": {
+    "cases": 4,
+    "enumerated_paths": 402,
+    "maximum_absolute_error": 0.0,
+    "method": "Fraction full-path enumeration and full Case replay",
+    "script": "analysis/check_weighted_reference.py"
+  },
+  "local_pretty_report_sha256": "804afc0e266d03dc8cd5e1d6c95c8e736b42ed0f807f66329d91619b3e5176bd",
+  "observations": 6912,
+  "prior_campaigns_rerun": false,
+  "sha256": {
+    "README.md": "4bf74d477843037c148d8e5d19f2eb6014a99cec8057e0ef02b707e5f9069e5a",
+    "observations/29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3.jsonl": "9a8f489ff6169ed96cadab4fc646aa57f2470e3b42fe3a99611f1e354e9ae4c7",
+    "observations/355c6b242e9648c5dfa177a83492ff22fee1d6460f674f48aeb36d82a9058cce.jsonl": "9efc5d12eb7482d21d790c0814170c73fc46903d1381a5cd6f9b02afa652d7fb",
+    "observations/85573b92dc2b1ab8a236966b45b6b80a74c5719dbe95f42b29a2afeeaebdbc66.jsonl": "7f01e73c2c20865930be039435af131d6365f8385f822fdba83926210bad18f1",
+    "observations/8bcf89478090c3ee9bd43bba1ef26a010a41acff35e487e4ebf3ea09e6d97c7e.jsonl": "8d561e31f4cf959a89e94a980cf70c083cbaa1860ea9d94bda942c0656f0e970",
+    "observations/90aa6e6c40edc351a0094d2d0ad99feb05633346d4f5adbaace90fad3f120ed3.jsonl": "d458a911f8b1e25cd4816ec04ecd6ae9cd9d734c993c116c9c1f72efb3218682",
+    "observations/94bb3f200442f915eb06ccd9d81c62a64d960722f9d486ac2204c50abede6c0a.jsonl": "09f56ede1ad907c8bbd93d5bfde113e41e73068f5c09d8367675fde1132a2281",
+    "observations/ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae.jsonl": "bef7c813d6283b80659391540f5fdaccd6e003e0666ec4b19ea8cfb7cefdda7e",
+    "observations/fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7.jsonl": "93aed2a908f7647aa75a0da8d6bf2741fa7ec8a751fb4c496982f069fbd4f1b6",
+    "panel.json": "cbadc63d16491f8f07327b2d1c142204d786f145e50acaac919f1ad25d7423fa",
+    "plan.json": "c073db916cda554028fdcf119a88f5c894fb75a387e8e6a625e41a13b5780407",
+    "report.json": "993d2ee1b9da11064b12e635587b8f0cbd5d2ab26ea8819135f1a6dfd9b99fda",
+    "requests.json": "1fe0e178c3168927d6d77f2df1f03ae39ee4eff3bf36c1bfeec74bb55c2c18e5",
+    "selection.json": "8d64c608a61a30ced5a59aecfc491001893a25061506ecaa542c37f4c637a3fb",
+    "witness-and-support.json": "933c70d4fabe4b2a77b363a37cd01fdc53d4275fb4192f46d0ce076b4d9493a1",
+    "witness-elephant-case.json": "9c173f9e8a2a25e63fb5b544b24f948912cd6a7cfc2c10d866a7a6037c99c250",
+    "witness-equal-case.json": "91cbbaa4e223c09fbfad8c12d2c78be49bbee77eceaf30f5daad907118347069"
+  },
+  "shard_process_replay": {
+    "byte_identical": true,
+    "graph_id": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+    "rows": 864
+  },
+  "supported_observations": 5616,
+  "unsupported_observations": 1296,
+  "version": 1,
+  "vm_tests_run": false,
+  "witness_full_replay": {
+    "cases": 2,
+    "flows_per_case": 256,
+    "identical_flow_results": true,
+    "identical_full_calculation": true
+  }
+}

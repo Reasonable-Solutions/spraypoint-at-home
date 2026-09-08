@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "exact_after_histogram_key_normalization": true,
+  "scores_checked": 3083,
+  "normalized_differences": {
+    "distance_histogram": 261
+  },
+  "sources": {
+    "audit.py": "1ee3d3d6427cd66d360ced10072bf017c4a4321a81ffce5e59c415f78630ee17",
+    "diagnose.py": "a697f3476b765495d3f5e99355b9b905644ca91fc274a681545ce8b232708dc4",
+    "features.py": "c72161bfdc4de8d6b87a52a429d0e7d66191829b4c919615517258cda9a353ac",
+    "resume.py": "b088e3b14c43019829b2cb5f317f48e6ce056873febb106f185e4369c2e8cd47",
+    "test_features.py": "ce7b1105ffc78ebdc28b46ee5818daa53fbf34d7140479534356ddb57671aa39",
+    "test_resume.py": "e4dd364d6d9b5f7ec97e1fc0bf5d867395f19e049aa67ece169653edf2a92340"
+  },
+  "plan_sha256": "b59585bb0ae7044a8cded0ad7f018ae9f6f721cea99cdce9ac501864d0f64a80"
+}

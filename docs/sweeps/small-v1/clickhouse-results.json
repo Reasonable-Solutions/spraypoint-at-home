@@ -1,0 +1,3561 @@
+{
+  "version": 1,
+  "database": "spraypoint_small_v1",
+  "clickhouse_version": "26.7.1.1315",
+  "source_manifest": "manifest.json",
+  "source_observations_sha256": "782a13498f096c85e3e26db04dc0aa0469e716db9d1560acafa41de0a5fb156a",
+  "policy": "bounded-small-v1",
+  "semantics": "Descriptive SQL aggregates, not causal estimates. Performance conditional on supported construction; repeated seeds averaged within graphs. Raw JSON retains exact source ratios.",
+  "parquet": {
+    "local_directory": "target/small-v1-parquet",
+    "tables": {
+      "cases": {
+        "rows": 2814552,
+        "bytes": 122777592,
+        "sha256": "9888130dae2d42e6b705ac697bbb288475ea31874994f1849aff2a52740544c7"
+      },
+      "graphs": {
+        "rows": 12112,
+        "bytes": 733587,
+        "sha256": "81880f5009d5959675a73b8b97b9f958f0dd8af387e2b0b3542188ccc2e00933"
+      },
+      "link_loads": {
+        "rows": 17269992,
+        "bytes": 64689944,
+        "sha256": "5769852d6c865fe7bdf81237bc3d72bbe64e73571df3c5ca49166580e5848bcd"
+      },
+      "pair_summary": {
+        "rows": 745926,
+        "bytes": 33832717,
+        "sha256": "d08a15a5779c6d7cf0c26c49e6ba3485045d3283b69fa4952f9d3ed789122b8e"
+      },
+      "pairs": {
+        "rows": 15526306,
+        "bytes": 71442775,
+        "sha256": "79b505a601bdde0f890942b20e304e878c1db3950324720fe7f1903b44bd0683"
+      },
+      "topologies": {
+        "rows": 18019,
+        "bytes": 517781,
+        "sha256": "c7bb1a658715bc6c9ff07ef68ad6758caf37c77b82bb10782a7d53d488513a90"
+      }
+    }
+  },
+  "queries": [
+    {
+      "name": "01_coverage",
+      "database": "spraypoint_small_v1",
+      "query": "SELECT phase,routing,status,count() AS cases,uniqExact(graph_id) AS graphs,\n       sum(delivered_flows) AS delivered_flows,sum(unreachable_flows) AS physically_unreachable_flows\nFROM cases GROUP BY phase,routing,status ORDER BY phase,routing,status\n",
+      "rows": [
+        {
+          "cases": 1723018,
+          "delivered_flows": 0,
+          "graphs": 12112,
+          "phase": "construction",
+          "physically_unreachable_flows": 0,
+          "routing": "spraypoint",
+          "status": "success"
+        },
+        {
+          "cases": 297134,
+          "delivered_flows": 0,
+          "graphs": 10183,
+          "phase": "construction",
+          "physically_unreachable_flows": 0,
+          "routing": "spraypoint",
+          "status": "unsupported_construction"
+        },
+        {
+          "cases": 144888,
+          "delivered_flows": 20589652,
+          "graphs": 130,
+          "phase": "measurement",
+          "physically_unreachable_flows": 5256264,
+          "routing": "spf_ecmp",
+          "status": "success"
+        },
+        {
+          "cases": 144888,
+          "delivered_flows": 20589652,
+          "graphs": 130,
+          "phase": "measurement",
+          "physically_unreachable_flows": 5256264,
+          "routing": "spf_single",
+          "status": "success"
+        },
+        {
+          "cases": 456150,
+          "delivered_flows": 65717648,
+          "graphs": 130,
+          "phase": "measurement",
+          "physically_unreachable_flows": 14564121,
+          "routing": "spraypoint",
+          "status": "success"
+        },
+        {
+          "cases": 48474,
+          "delivered_flows": 0,
+          "graphs": 108,
+          "phase": "measurement",
+          "physically_unreachable_flows": 0,
+          "routing": "spraypoint",
+          "status": "unsupported_construction"
+        }
+      ]
+    },
+    {
+      "name": "02_construction_by_size",
+      "database": "spraypoint_small_v1",
+      "query": "-- Fixed p/h/ell and four routing seeds per graph: no degree-weighted pooling.\nSELECT g.n,c.p,c.ell,count() AS graph_seed_cases,uniqExact(c.graph_id) AS graphs,\n       round(avg(c.status='success'),6) AS support_rate\nFROM cases c INNER JOIN graphs g USING(graph_id)\nWHERE c.phase='construction' AND c.p IN (1,2) AND c.ell IN (0,1,2)\nGROUP BY g.n,c.p,c.ell ORDER BY c.p,c.ell,g.n\n",
+      "rows": [
+        {
+          "ell": 0,
+          "graph_seed_cases": 4,
+          "graphs": 1,
+          "n": 2,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 4,
+          "graphs": 1,
+          "n": 2,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 1,
+          "support_rate": 0.833333
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 1,
+          "support_rate": 0.714286
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 1,
+          "support_rate": 0.604911
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 1,
+          "support_rate": 0.549531
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 1,
+          "support_rate": 0.547765
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 1,
+          "support_rate": 1
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 1,
+          "support_rate": 0.833333
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 1,
+          "support_rate": 0.690476
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 1,
+          "support_rate": 0.555804
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 1,
+          "support_rate": 0.423798
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 1,
+          "support_rate": 0.370086
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 0,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 2,
+          "support_rate": 0.928571
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 2,
+          "support_rate": 0.919643
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 2,
+          "support_rate": 0.848183
+        },
+        {
+          "ell": 1,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 2,
+          "support_rate": 0.858685
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 8,
+          "graphs": 2,
+          "n": 3,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 24,
+          "graphs": 6,
+          "n": 4,
+          "p": 2,
+          "support_rate": 1
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 84,
+          "graphs": 21,
+          "n": 5,
+          "p": 2,
+          "support_rate": 0.928571
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 448,
+          "graphs": 112,
+          "n": 6,
+          "p": 2,
+          "support_rate": 0.897321
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 3412,
+          "graphs": 853,
+          "n": 7,
+          "p": 2,
+          "support_rate": 0.805393
+        },
+        {
+          "ell": 2,
+          "graph_seed_cases": 44468,
+          "graphs": 11117,
+          "n": 8,
+          "p": 2,
+          "support_rate": 0.806558
+        }
+      ]
+    },
+    {
+      "name": "03_paired_intact",
+      "database": "spraypoint_small_v1",
+      "query": "-- First average repeated measurements WITHIN each graph, then equally weight\n-- graphs. All means/ratios below are conditional on successful construction.\nWITH per_graph AS (\n SELECT graph_id,p,h,ell,count() AS requested,countIf(spray_status='success') AS supported,\n        avgIf(utilization_ratio,spray_status='success') AS graph_utilization_ratio,\n        avgIf(hop_ratio,spray_status='success') AS graph_hop_ratio,\n        avgIf(toFloat64(utilization_ratio<1-1e-9),spray_status='success') AS better_fraction\n FROM paired WHERE failure_count=0 AND traffic='all-pairs' AND flow_ids=16\n GROUP BY graph_id,p,h,ell\n)\nSELECT p,h,ell,count() AS graphs,countIf(supported>0) AS graphs_with_measurements,\n       round(avg(supported/requested),5) AS mean_graph_support_rate,\n       round(avg(graph_utilization_ratio),5) AS mean_graph_utilization_ratio,\n       round(avg(graph_hop_ratio),5) AS mean_graph_hop_ratio,\n       round(avg(better_fraction),5) AS mean_graph_better_load_fraction\nFROM per_graph GROUP BY p,h,ell ORDER BY p,h,ell\n",
+      "rows": [
+        {
+          "ell": 0,
+          "graphs": 130,
+          "graphs_with_measurements": 130,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.503,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.62142,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 130,
+          "graphs_with_measurements": 100,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.57937,
+          "mean_graph_support_rate": 0.67885,
+          "mean_graph_utilization_ratio": 1.79862,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 129,
+          "graphs_with_measurements": 88,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.60325,
+          "mean_graph_support_rate": 0.62209,
+          "mean_graph_utilization_ratio": 1.81928,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 129,
+          "graphs_with_measurements": 129,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.5069,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.48409,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 129,
+          "graphs_with_measurements": 99,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.58514,
+          "mean_graph_support_rate": 0.67636,
+          "mean_graph_utilization_ratio": 1.60897,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 129,
+          "graphs_with_measurements": 88,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.60335,
+          "mean_graph_support_rate": 0.62209,
+          "mean_graph_utilization_ratio": 1.62476,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 22,
+          "graphs_with_measurements": 13,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.48291,
+          "mean_graph_support_rate": 0.53409,
+          "mean_graph_utilization_ratio": 1.45174,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 22,
+          "graphs_with_measurements": 11,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.52768,
+          "mean_graph_support_rate": 0.47727,
+          "mean_graph_utilization_ratio": 1.51275,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.37128,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 33,
+          "graphs_with_measurements": 24,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.56272,
+          "mean_graph_support_rate": 0.58333,
+          "mean_graph_utilization_ratio": 1.48955,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 33,
+          "graphs_with_measurements": 21,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59135,
+          "mean_graph_support_rate": 0.51515,
+          "mean_graph_utilization_ratio": 1.50872,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.45461,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 24,
+          "graphs_with_measurements": 18,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.63909,
+          "mean_graph_support_rate": 0.70833,
+          "mean_graph_utilization_ratio": 1.56427,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 24,
+          "graphs_with_measurements": 16,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.6628,
+          "mean_graph_support_rate": 0.625,
+          "mean_graph_utilization_ratio": 1.56188,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.50193,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 23,
+          "graphs_with_measurements": 17,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.67925,
+          "mean_graph_support_rate": 0.6413,
+          "mean_graph_utilization_ratio": 1.64481,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 23,
+          "graphs_with_measurements": 15,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.68887,
+          "mean_graph_support_rate": 0.6087,
+          "mean_graph_utilization_ratio": 1.65908,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76018,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.71455,
+          "mean_graph_support_rate": 0.83333,
+          "mean_graph_utilization_ratio": 1.79714,
+          "p": 1
+        },
+        {
+          "ell": 2,
+          "graphs": 15,
+          "graphs_with_measurements": 13,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.73521,
+          "mean_graph_support_rate": 0.78333,
+          "mean_graph_utilization_ratio": 1.83842,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "graphs": 129,
+          "graphs_with_measurements": 129,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.5069,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.62624,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 129,
+          "graphs_with_measurements": 125,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0.002,
+          "mean_graph_hop_ratio": 1.52339,
+          "mean_graph_support_rate": 0.90891,
+          "mean_graph_utilization_ratio": 1.64991,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 129,
+          "graphs_with_measurements": 119,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0.0021,
+          "mean_graph_hop_ratio": 1.52993,
+          "mean_graph_support_rate": 0.88178,
+          "mean_graph_utilization_ratio": 1.66389,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 129,
+          "graphs_with_measurements": 129,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.5069,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.48409,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 129,
+          "graphs_with_measurements": 125,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.52339,
+          "mean_graph_support_rate": 0.90891,
+          "mean_graph_utilization_ratio": 1.49768,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 129,
+          "graphs_with_measurements": 119,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.52993,
+          "mean_graph_support_rate": 0.88178,
+          "mean_graph_utilization_ratio": 1.50836,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.37128,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 33,
+          "graphs_with_measurements": 31,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.48856,
+          "mean_graph_support_rate": 0.87879,
+          "mean_graph_utilization_ratio": 1.39952,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 33,
+          "graphs_with_measurements": 30,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.49722,
+          "mean_graph_support_rate": 0.84848,
+          "mean_graph_utilization_ratio": 1.39879,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.45461,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 24,
+          "graphs_with_measurements": 23,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.56627,
+          "mean_graph_support_rate": 0.82292,
+          "mean_graph_utilization_ratio": 1.45675,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 24,
+          "graphs_with_measurements": 20,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59671,
+          "mean_graph_support_rate": 0.77083,
+          "mean_graph_utilization_ratio": 1.48418,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.50193,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 23,
+          "graphs_with_measurements": 22,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.63258,
+          "mean_graph_support_rate": 0.8913,
+          "mean_graph_utilization_ratio": 1.52871,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 23,
+          "graphs_with_measurements": 20,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.64369,
+          "mean_graph_support_rate": 0.83696,
+          "mean_graph_utilization_ratio": 1.55954,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76018,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70701,
+          "mean_graph_support_rate": 0.93333,
+          "mean_graph_utilization_ratio": 1.75825,
+          "p": 2
+        },
+        {
+          "ell": 2,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70701,
+          "mean_graph_support_rate": 0.93333,
+          "mean_graph_utilization_ratio": 1.75825,
+          "p": 2
+        },
+        {
+          "ell": 0,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.4236,
+          "p": 3
+        },
+        {
+          "ell": 1,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.42678,
+          "p": 3
+        },
+        {
+          "ell": 2,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.41578,
+          "p": 3
+        },
+        {
+          "ell": 0,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.31681,
+          "p": 3
+        },
+        {
+          "ell": 1,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.31999,
+          "p": 3
+        },
+        {
+          "ell": 2,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.31908,
+          "p": 3
+        },
+        {
+          "ell": 0,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 3
+        },
+        {
+          "ell": 1,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 3
+        },
+        {
+          "ell": 2,
+          "graphs": 22,
+          "graphs_with_measurements": 22,
+          "h": 3,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.3798,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.32269,
+          "p": 3
+        },
+        {
+          "ell": 0,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.5263,
+          "p": 4
+        },
+        {
+          "ell": 1,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.52993,
+          "p": 4
+        },
+        {
+          "ell": 2,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.53564,
+          "p": 4
+        },
+        {
+          "ell": 0,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.39979,
+          "p": 4
+        },
+        {
+          "ell": 1,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.39617,
+          "p": 4
+        },
+        {
+          "ell": 2,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.39658,
+          "p": 4
+        },
+        {
+          "ell": 0,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.37128,
+          "p": 4
+        },
+        {
+          "ell": 1,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.37128,
+          "p": 4
+        },
+        {
+          "ell": 2,
+          "graphs": 33,
+          "graphs_with_measurements": 33,
+          "h": 4,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.46649,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.37128,
+          "p": 4
+        },
+        {
+          "ell": 0,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.62662,
+          "p": 5
+        },
+        {
+          "ell": 1,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.63605,
+          "p": 5
+        },
+        {
+          "ell": 2,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.63468,
+          "p": 5
+        },
+        {
+          "ell": 0,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.49856,
+          "p": 5
+        },
+        {
+          "ell": 1,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.46997,
+          "p": 5
+        },
+        {
+          "ell": 2,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.46997,
+          "p": 5
+        },
+        {
+          "ell": 0,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.45461,
+          "p": 5
+        },
+        {
+          "ell": 1,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.45461,
+          "p": 5
+        },
+        {
+          "ell": 2,
+          "graphs": 24,
+          "graphs_with_measurements": 24,
+          "h": 5,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.53819,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.45461,
+          "p": 5
+        },
+        {
+          "ell": 0,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.77581,
+          "p": 6
+        },
+        {
+          "ell": 1,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76465,
+          "p": 6
+        },
+        {
+          "ell": 2,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76593,
+          "p": 6
+        },
+        {
+          "ell": 0,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.55555,
+          "p": 6
+        },
+        {
+          "ell": 1,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.55947,
+          "p": 6
+        },
+        {
+          "ell": 2,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.56037,
+          "p": 6
+        },
+        {
+          "ell": 0,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.50193,
+          "p": 6
+        },
+        {
+          "ell": 1,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.50193,
+          "p": 6
+        },
+        {
+          "ell": 2,
+          "graphs": 23,
+          "graphs_with_measurements": 23,
+          "h": 6,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.59866,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.50193,
+          "p": 6
+        },
+        {
+          "ell": 0,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 2.04833,
+          "p": 7
+        },
+        {
+          "ell": 1,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 2.0451,
+          "p": 7
+        },
+        {
+          "ell": 2,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 1,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 2.0451,
+          "p": 7
+        },
+        {
+          "ell": 0,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.84364,
+          "p": 7
+        },
+        {
+          "ell": 1,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.86129,
+          "p": 7
+        },
+        {
+          "ell": 2,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 2,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.86129,
+          "p": 7
+        },
+        {
+          "ell": 0,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76018,
+          "p": 7
+        },
+        {
+          "ell": 1,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76018,
+          "p": 7
+        },
+        {
+          "ell": 2,
+          "graphs": 15,
+          "graphs_with_measurements": 15,
+          "h": 7,
+          "mean_graph_better_load_fraction": 0,
+          "mean_graph_hop_ratio": 1.70519,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.76018,
+          "p": 7
+        }
+      ]
+    },
+    {
+      "name": "04_structural_correlations",
+      "database": "spraypoint_small_v1",
+      "query": "-- Exploratory within-(n,m) correlations, not causal effects or independent\n-- seed samples. Parameters fixed; graph success is the average over four seeds.\nWITH rates AS (\n SELECT graph_id,avg(status='success') AS support_rate\n FROM cases WHERE phase='construction' AND p=1 AND ell=1 GROUP BY graph_id\n)\nSELECT n,m,count() AS graphs,round(avg(support_rate),5) AS mean_support_rate,\n       round(corr(expansion,support_rate),5) AS corr_expansion,\n       round(corr(toFloat64(edge_connectivity),support_rate),5) AS corr_edge_connectivity,\n       round(corr(toFloat64(diameter),support_rate),5) AS corr_diameter,\n       round(corr(toFloat64(max_degree),support_rate),5) AS corr_max_degree\nFROM rates INNER JOIN graphs USING(graph_id)\nGROUP BY n,m HAVING graphs>=50 ORDER BY n,m\n",
+      "rows": [
+        {
+          "corr_diameter": 0.32555,
+          "corr_edge_connectivity": 0.22224,
+          "corr_expansion": -0.3109,
+          "corr_max_degree": -0.26211,
+          "graphs": 67,
+          "m": 8,
+          "mean_support_rate": 0.3806,
+          "n": 7
+        },
+        {
+          "corr_diameter": 0.17668,
+          "corr_edge_connectivity": 0.36808,
+          "corr_expansion": -0.32256,
+          "corr_max_degree": -0.26285,
+          "graphs": 107,
+          "m": 9,
+          "mean_support_rate": 0.39019,
+          "n": 7
+        },
+        {
+          "corr_diameter": 0.19858,
+          "corr_edge_connectivity": 0.35178,
+          "corr_expansion": -0.23295,
+          "corr_max_degree": -0.34901,
+          "graphs": 132,
+          "m": 10,
+          "mean_support_rate": 0.45076,
+          "n": 7
+        },
+        {
+          "corr_diameter": 0.11105,
+          "corr_edge_connectivity": 0.41395,
+          "corr_expansion": -0.02833,
+          "corr_max_degree": -0.38656,
+          "graphs": 138,
+          "m": 11,
+          "mean_support_rate": 0.52355,
+          "n": 7
+        },
+        {
+          "corr_diameter": -0.06052,
+          "corr_edge_connectivity": 0.40497,
+          "corr_expansion": -0.03688,
+          "corr_max_degree": -0.20261,
+          "graphs": 126,
+          "m": 12,
+          "mean_support_rate": 0.59722,
+          "n": 7
+        },
+        {
+          "corr_diameter": -0.05866,
+          "corr_edge_connectivity": 0.39372,
+          "corr_expansion": 0.01314,
+          "corr_max_degree": -0.24954,
+          "graphs": 95,
+          "m": 13,
+          "mean_support_rate": 0.68158,
+          "n": 7
+        },
+        {
+          "corr_diameter": 0.08182,
+          "corr_edge_connectivity": 0.31898,
+          "corr_expansion": -0.03559,
+          "corr_max_degree": -0.34982,
+          "graphs": 64,
+          "m": 14,
+          "mean_support_rate": 0.74219,
+          "n": 7
+        },
+        {
+          "corr_diameter": 0.36861,
+          "corr_edge_connectivity": 0.21532,
+          "corr_expansion": 0.00825,
+          "corr_max_degree": -0.41594,
+          "graphs": 89,
+          "m": 8,
+          "mean_support_rate": 0.26685,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.3567,
+          "corr_edge_connectivity": 0.26883,
+          "corr_expansion": -0.18404,
+          "corr_max_degree": -0.44869,
+          "graphs": 236,
+          "m": 9,
+          "mean_support_rate": 0.33051,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.24464,
+          "corr_edge_connectivity": 0.32227,
+          "corr_expansion": -0.18231,
+          "corr_max_degree": -0.38754,
+          "graphs": 486,
+          "m": 10,
+          "mean_support_rate": 0.37603,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.15083,
+          "corr_edge_connectivity": 0.37415,
+          "corr_expansion": -0.19952,
+          "corr_max_degree": -0.37186,
+          "graphs": 814,
+          "m": 11,
+          "mean_support_rate": 0.41063,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.09488,
+          "corr_edge_connectivity": 0.42592,
+          "corr_expansion": -0.12963,
+          "corr_max_degree": -0.30739,
+          "graphs": 1169,
+          "m": 12,
+          "mean_support_rate": 0.43499,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.05308,
+          "corr_edge_connectivity": 0.45841,
+          "corr_expansion": -0.02652,
+          "corr_max_degree": -0.29723,
+          "graphs": 1454,
+          "m": 13,
+          "mean_support_rate": 0.47679,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.00223,
+          "corr_edge_connectivity": 0.47356,
+          "corr_expansion": 0.08179,
+          "corr_max_degree": -0.2474,
+          "graphs": 1579,
+          "m": 14,
+          "mean_support_rate": 0.51615,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.04112,
+          "corr_edge_connectivity": 0.47505,
+          "corr_expansion": 0.0848,
+          "corr_max_degree": -0.2527,
+          "graphs": 1515,
+          "m": 15,
+          "mean_support_rate": 0.56601,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.10322,
+          "corr_edge_connectivity": 0.46169,
+          "corr_expansion": 0.06718,
+          "corr_max_degree": -0.25127,
+          "graphs": 1290,
+          "m": 16,
+          "mean_support_rate": 0.61899,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.12567,
+          "corr_edge_connectivity": 0.44005,
+          "corr_expansion": 0.03028,
+          "corr_max_degree": -0.24108,
+          "graphs": 970,
+          "m": 17,
+          "mean_support_rate": 0.66469,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.13935,
+          "corr_edge_connectivity": 0.42746,
+          "corr_expansion": 0.02194,
+          "corr_max_degree": -0.21412,
+          "graphs": 658,
+          "m": 18,
+          "mean_support_rate": 0.71884,
+          "n": 8
+        },
+        {
+          "corr_diameter": -0.04475,
+          "corr_edge_connectivity": 0.34517,
+          "corr_expansion": 0.03493,
+          "corr_max_degree": -0.2687,
+          "graphs": 400,
+          "m": 19,
+          "mean_support_rate": 0.755,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.01167,
+          "corr_edge_connectivity": 0.28685,
+          "corr_expansion": -0.01532,
+          "corr_max_degree": -0.2811,
+          "graphs": 220,
+          "m": 20,
+          "mean_support_rate": 0.81591,
+          "n": 8
+        },
+        {
+          "corr_diameter": 0.07773,
+          "corr_edge_connectivity": 0.18316,
+          "corr_expansion": -0.07789,
+          "corr_max_degree": -0.3044,
+          "graphs": 114,
+          "m": 21,
+          "mean_support_rate": 0.88158,
+          "n": 8
+        },
+        {
+          "corr_diameter": null,
+          "corr_edge_connectivity": 0.02708,
+          "corr_expansion": -0.25876,
+          "corr_max_degree": -0.18184,
+          "graphs": 56,
+          "m": 22,
+          "mean_support_rate": 0.91964,
+          "n": 8
+        }
+      ]
+    },
+    {
+      "name": "05_named_cases",
+      "database": "spraypoint_small_v1",
+      "query": "WITH outcomes AS (\n SELECT graph_id,p,h,ell,count() AS requested,countIf(spray_status='success') AS supported,\n        avgIf(utilization_ratio,spray_status='success') AS utilization_ratio,\n        avgIf(hop_ratio,spray_status='success') AS hop_ratio\n FROM paired WHERE failure_count=0 AND traffic='all-pairs' AND flow_ids=16\n AND (p,h,ell) IN ((1,1,0),(1,1,1),(2,2,1)) GROUP BY graph_id,p,h,ell\n)\nSELECT arrayFilter(x->x!='geng-connected',families) AS aliases,n,m,p,h,ell,requested,supported,\n       round(utilization_ratio,5) AS utilization_ratio,round(hop_ratio,5) AS hop_ratio,graph_id\nFROM outcomes INNER JOIN graphs USING(graph_id) WHERE named ORDER BY n,m,graph_id,p,h,ell\n",
+      "rows": [
+        {
+          "aliases": [
+            "path",
+            "complete",
+            "connected-random",
+            "two-router"
+          ],
+          "ell": 0,
+          "graph_id": "129f26b50977ac899e18fc36c159e6875395e972aa74d1746cfbf195a99d4fef",
+          "h": 1,
+          "hop_ratio": 1,
+          "m": 1,
+          "n": 2,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1
+        },
+        {
+          "aliases": [
+            "path",
+            "complete",
+            "connected-random",
+            "two-router"
+          ],
+          "ell": 1,
+          "graph_id": "129f26b50977ac899e18fc36c159e6875395e972aa74d1746cfbf195a99d4fef",
+          "h": 1,
+          "hop_ratio": 1,
+          "m": 1,
+          "n": 2,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 0,
+          "graph_id": "06f0f124d32c48d13805f9aa80c41042757d0c914aa4c4ea6f5b0008d6767840",
+          "h": 1,
+          "hop_ratio": 1.26562,
+          "m": 2,
+          "n": 3,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "06f0f124d32c48d13805f9aa80c41042757d0c914aa4c4ea6f5b0008d6767840",
+          "h": 1,
+          "hop_ratio": 1.26562,
+          "m": 2,
+          "n": 3,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "06f0f124d32c48d13805f9aa80c41042757d0c914aa4c4ea6f5b0008d6767840",
+          "h": 2,
+          "hop_ratio": 1.26562,
+          "m": 2,
+          "n": 3,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "ring",
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "46f4c4a8755363a2d6600bbdd8e34e04577ee60a02c07bea1bf2831c57d0263c",
+          "h": 1,
+          "hop_ratio": 1.5,
+          "m": 3,
+          "n": 3,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.8125
+        },
+        {
+          "aliases": [
+            "ring",
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "46f4c4a8755363a2d6600bbdd8e34e04577ee60a02c07bea1bf2831c57d0263c",
+          "h": 1,
+          "hop_ratio": 1.5,
+          "m": 3,
+          "n": 3,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.8125
+        },
+        {
+          "aliases": [
+            "ring",
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "46f4c4a8755363a2d6600bbdd8e34e04577ee60a02c07bea1bf2831c57d0263c",
+          "h": 2,
+          "hop_ratio": 1.5,
+          "m": 3,
+          "n": 3,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.8125
+        },
+        {
+          "aliases": [
+            "path",
+            "bottleneck"
+          ],
+          "ell": 0,
+          "graph_id": "495664c3234d270aa10e15c81cf4812f6a8a949818f8873a39d6b6fd2f6d1305",
+          "h": 1,
+          "hop_ratio": 1.2875,
+          "m": 3,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.25
+        },
+        {
+          "aliases": [
+            "path",
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "495664c3234d270aa10e15c81cf4812f6a8a949818f8873a39d6b6fd2f6d1305",
+          "h": 1,
+          "hop_ratio": 1.2875,
+          "m": 3,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.25
+        },
+        {
+          "aliases": [
+            "path",
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "495664c3234d270aa10e15c81cf4812f6a8a949818f8873a39d6b6fd2f6d1305",
+          "h": 2,
+          "hop_ratio": 1.2875,
+          "m": 3,
+          "n": 4,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.25
+        },
+        {
+          "aliases": [
+            "ring",
+            "routing-diamond"
+          ],
+          "ell": 0,
+          "graph_id": "d3c3639e480ca7d40d06f825f64e6f03619bfa553f45015b23c19fdd7d67da83",
+          "h": 1,
+          "hop_ratio": 1.45312,
+          "m": 4,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.75
+        },
+        {
+          "aliases": [
+            "ring",
+            "routing-diamond"
+          ],
+          "ell": 1,
+          "graph_id": "d3c3639e480ca7d40d06f825f64e6f03619bfa553f45015b23c19fdd7d67da83",
+          "h": 1,
+          "hop_ratio": 1.45312,
+          "m": 4,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.81944
+        },
+        {
+          "aliases": [
+            "ring",
+            "routing-diamond"
+          ],
+          "ell": 1,
+          "graph_id": "d3c3639e480ca7d40d06f825f64e6f03619bfa553f45015b23c19fdd7d67da83",
+          "h": 2,
+          "hop_ratio": 1.45312,
+          "m": 4,
+          "n": 4,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.52778
+        },
+        {
+          "aliases": [
+            "diamond-k4-minus-edge"
+          ],
+          "ell": 0,
+          "graph_id": "70a31902154c924179bd7eb0ac5749ce43da7add0e52d44028539a8c215243c3",
+          "h": 1,
+          "hop_ratio": 1.5,
+          "m": 5,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.63462
+        },
+        {
+          "aliases": [
+            "diamond-k4-minus-edge"
+          ],
+          "ell": 1,
+          "graph_id": "70a31902154c924179bd7eb0ac5749ce43da7add0e52d44028539a8c215243c3",
+          "h": 1,
+          "hop_ratio": 1.5,
+          "m": 5,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.63462
+        },
+        {
+          "aliases": [
+            "diamond-k4-minus-edge"
+          ],
+          "ell": 1,
+          "graph_id": "70a31902154c924179bd7eb0ac5749ce43da7add0e52d44028539a8c215243c3",
+          "h": 2,
+          "hop_ratio": 1.5,
+          "m": 5,
+          "n": 4,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.46154
+        },
+        {
+          "aliases": [
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "d079eb9b21c8b705180c5005dfd4ff34c97335c886fa4f300587efeb79db9560",
+          "h": 1,
+          "hop_ratio": 1.66146,
+          "m": 6,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "d079eb9b21c8b705180c5005dfd4ff34c97335c886fa4f300587efeb79db9560",
+          "h": 1,
+          "hop_ratio": 1.66146,
+          "m": 6,
+          "n": 4,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "complete",
+            "regular",
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "d079eb9b21c8b705180c5005dfd4ff34c97335c886fa4f300587efeb79db9560",
+          "h": 2,
+          "hop_ratio": 1.66146,
+          "m": 6,
+          "n": 4,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 0,
+          "graph_id": "d0d3909248f0272903f4849986721c16613233c1b5869ba840210ff3ca7b8bf8",
+          "h": 1,
+          "hop_ratio": 1.2875,
+          "m": 4,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "d0d3909248f0272903f4849986721c16613233c1b5869ba840210ff3ca7b8bf8",
+          "h": 1,
+          "hop_ratio": 1.2875,
+          "m": 4,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "d0d3909248f0272903f4849986721c16613233c1b5869ba840210ff3ca7b8bf8",
+          "h": 2,
+          "hop_ratio": 1.2875,
+          "m": 4,
+          "n": 5,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.28125
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 0,
+          "graph_id": "7cc1174348c2d805d3f9b8f629e959dd2cce744adef6f55f6a8bd6cf22e16a2e",
+          "h": 1,
+          "hop_ratio": 1.38051,
+          "m": 5,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21875
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "7cc1174348c2d805d3f9b8f629e959dd2cce744adef6f55f6a8bd6cf22e16a2e",
+          "h": 1,
+          "hop_ratio": 1.40533,
+          "m": 5,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21875
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "7cc1174348c2d805d3f9b8f629e959dd2cce744adef6f55f6a8bd6cf22e16a2e",
+          "h": 2,
+          "hop_ratio": 1.38051,
+          "m": 5,
+          "n": 5,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21875
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 0,
+          "graph_id": "9a50bf3f5a2f24722a82389cbef89d85f866220c8a5bd91961e03f86b234055a",
+          "h": 1,
+          "hop_ratio": 1.49583,
+          "m": 5,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.625
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "9a50bf3f5a2f24722a82389cbef89d85f866220c8a5bd91961e03f86b234055a",
+          "h": 1,
+          "hop_ratio": 1.49583,
+          "m": 5,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.625
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "9a50bf3f5a2f24722a82389cbef89d85f866220c8a5bd91961e03f86b234055a",
+          "h": 2,
+          "hop_ratio": 1.49583,
+          "m": 5,
+          "n": 5,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.625
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "6e6b336bd1a04811301e5082a0fcb1aa00b58ecdfdf5b9c1a49a41b0eb47b453",
+          "h": 1,
+          "hop_ratio": 1.50721,
+          "m": 7,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.45625
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "6e6b336bd1a04811301e5082a0fcb1aa00b58ecdfdf5b9c1a49a41b0eb47b453",
+          "h": 1,
+          "hop_ratio": 1.52404,
+          "m": 7,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.5
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "6e6b336bd1a04811301e5082a0fcb1aa00b58ecdfdf5b9c1a49a41b0eb47b453",
+          "h": 2,
+          "hop_ratio": 1.50721,
+          "m": 7,
+          "n": 5,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.5
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 0,
+          "graph_id": "5b11ca90b804927d8998ac0cc570449fe10ee8a047b026f21643972a55920fec",
+          "h": 1,
+          "hop_ratio": 1.75938,
+          "m": 10,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "5b11ca90b804927d8998ac0cc570449fe10ee8a047b026f21643972a55920fec",
+          "h": 1,
+          "hop_ratio": 1.75938,
+          "m": 10,
+          "n": 5,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "5b11ca90b804927d8998ac0cc570449fe10ee8a047b026f21643972a55920fec",
+          "h": 2,
+          "hop_ratio": 1.75938,
+          "m": 10,
+          "n": 5,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.125
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 0,
+          "graph_id": "16b8c9be82e28870427eafd260b4bbba8209822bd5f97eba410c1539fabf067f",
+          "h": 1,
+          "hop_ratio": 1.27321,
+          "m": 5,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21528
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "16b8c9be82e28870427eafd260b4bbba8209822bd5f97eba410c1539fabf067f",
+          "h": 1,
+          "hop_ratio": 1.27321,
+          "m": 5,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21528
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "16b8c9be82e28870427eafd260b4bbba8209822bd5f97eba410c1539fabf067f",
+          "h": 2,
+          "hop_ratio": 1.27321,
+          "m": 5,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21528
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 0,
+          "graph_id": "75eecc0e934b7f2c3b65f37474273eb6903510e7b74b59784211d892ea160afb",
+          "h": 1,
+          "hop_ratio": 1.49306,
+          "m": 6,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.87162
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "75eecc0e934b7f2c3b65f37474273eb6903510e7b74b59784211d892ea160afb",
+          "h": 1,
+          "hop_ratio": 1.49306,
+          "m": 6,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.83784
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "75eecc0e934b7f2c3b65f37474273eb6903510e7b74b59784211d892ea160afb",
+          "h": 2,
+          "hop_ratio": 1.49306,
+          "m": 6,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.59459
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 0,
+          "graph_id": "cd4d1fede33667e5fab685d55d736c4395c773e6d7ceb58af64acd243d65d935",
+          "h": 1,
+          "hop_ratio": 1.36806,
+          "m": 7,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.14583
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "cd4d1fede33667e5fab685d55d736c4395c773e6d7ceb58af64acd243d65d935",
+          "h": 1,
+          "hop_ratio": 1.39236,
+          "m": 7,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.14583
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "cd4d1fede33667e5fab685d55d736c4395c773e6d7ceb58af64acd243d65d935",
+          "h": 2,
+          "hop_ratio": 1.36806,
+          "m": 7,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.14583
+        },
+        {
+          "aliases": [
+            "clos"
+          ],
+          "ell": 0,
+          "graph_id": "6a458d2e98403df22c55cb53b523982699c11fad05509e3af416c996d596bcaa",
+          "h": 1,
+          "hop_ratio": 1.42045,
+          "m": 8,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.81731
+        },
+        {
+          "aliases": [
+            "clos"
+          ],
+          "ell": 1,
+          "graph_id": "6a458d2e98403df22c55cb53b523982699c11fad05509e3af416c996d596bcaa",
+          "h": 1,
+          "hop_ratio": null,
+          "m": 8,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 0,
+          "utilization_ratio": null
+        },
+        {
+          "aliases": [
+            "clos"
+          ],
+          "ell": 1,
+          "graph_id": "6a458d2e98403df22c55cb53b523982699c11fad05509e3af416c996d596bcaa",
+          "h": 2,
+          "hop_ratio": null,
+          "m": 8,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 0,
+          "utilization_ratio": null
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 0,
+          "graph_id": "2536d15e1300bbe1bb205f0ac90346fd4235689632e70fa50cd751c2fcb5e14b",
+          "h": 1,
+          "hop_ratio": 1.59375,
+          "m": 9,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.64352
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 1,
+          "graph_id": "2536d15e1300bbe1bb205f0ac90346fd4235689632e70fa50cd751c2fcb5e14b",
+          "h": 1,
+          "hop_ratio": 1.59375,
+          "m": 9,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.76389
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 1,
+          "graph_id": "2536d15e1300bbe1bb205f0ac90346fd4235689632e70fa50cd751c2fcb5e14b",
+          "h": 2,
+          "hop_ratio": 1.59375,
+          "m": 9,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.2963
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "f9fc7e1a1133606af026f61b733af1b6dae8eede455173712cac1eb27836b372",
+          "h": 1,
+          "hop_ratio": 1.46875,
+          "m": 9,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.175
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "f9fc7e1a1133606af026f61b733af1b6dae8eede455173712cac1eb27836b372",
+          "h": 1,
+          "hop_ratio": 1.53835,
+          "m": 9,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 2,
+          "utilization_ratio": 1.21875
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "f9fc7e1a1133606af026f61b733af1b6dae8eede455173712cac1eb27836b372",
+          "h": 2,
+          "hop_ratio": 1.49148,
+          "m": 9,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.175
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 0,
+          "graph_id": "4019d1c6ba9dbe0a3f9a5311fb044767a719563023f3490dda7c9084f65a9840",
+          "h": 1,
+          "hop_ratio": 1.78958,
+          "m": 15,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.5625
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "4019d1c6ba9dbe0a3f9a5311fb044767a719563023f3490dda7c9084f65a9840",
+          "h": 1,
+          "hop_ratio": 1.78958,
+          "m": 15,
+          "n": 6,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.5625
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "4019d1c6ba9dbe0a3f9a5311fb044767a719563023f3490dda7c9084f65a9840",
+          "h": 2,
+          "hop_ratio": 1.78958,
+          "m": 15,
+          "n": 6,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.5625
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 0,
+          "graph_id": "fb9070370fb57fe492b0793afdce8937302288e9fc411d5d3c64870eccabfd49",
+          "h": 1,
+          "hop_ratio": 1.28683,
+          "m": 6,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21354
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "fb9070370fb57fe492b0793afdce8937302288e9fc411d5d3c64870eccabfd49",
+          "h": 1,
+          "hop_ratio": 1.28683,
+          "m": 6,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21354
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "fb9070370fb57fe492b0793afdce8937302288e9fc411d5d3c64870eccabfd49",
+          "h": 2,
+          "hop_ratio": 1.28683,
+          "m": 6,
+          "n": 7,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.21354
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 0,
+          "graph_id": "2ed8b0a560c7c51fc8c6cbf1d4e8350db0a87ddde7660edf24347743a9d2dca0",
+          "h": 1,
+          "hop_ratio": 1.40923,
+          "m": 7,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.52083
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "2ed8b0a560c7c51fc8c6cbf1d4e8350db0a87ddde7660edf24347743a9d2dca0",
+          "h": 1,
+          "hop_ratio": 1.40923,
+          "m": 7,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.52083
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "2ed8b0a560c7c51fc8c6cbf1d4e8350db0a87ddde7660edf24347743a9d2dca0",
+          "h": 2,
+          "hop_ratio": 1.40923,
+          "m": 7,
+          "n": 7,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.52083
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "448247f8d6371b4c9b3b2364ebd9ad30cc72fd2d9deab4c19ba9d3d9de6e51e4",
+          "h": 1,
+          "hop_ratio": 1.44107,
+          "m": 10,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.52035
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "448247f8d6371b4c9b3b2364ebd9ad30cc72fd2d9deab4c19ba9d3d9de6e51e4",
+          "h": 1,
+          "hop_ratio": 1.51585,
+          "m": 10,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.86337
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "448247f8d6371b4c9b3b2364ebd9ad30cc72fd2d9deab4c19ba9d3d9de6e51e4",
+          "h": 2,
+          "hop_ratio": 1.4567,
+          "m": 10,
+          "n": 7,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.39535
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 0,
+          "graph_id": "e98c8fe699cc917bdca0ec584376a7166909918e5ec40a31a1581dcb23d3ed73",
+          "h": 1,
+          "hop_ratio": 1.42763,
+          "m": 10,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.125
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "e98c8fe699cc917bdca0ec584376a7166909918e5ec40a31a1581dcb23d3ed73",
+          "h": 1,
+          "hop_ratio": 1.46361,
+          "m": 10,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.125
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "e98c8fe699cc917bdca0ec584376a7166909918e5ec40a31a1581dcb23d3ed73",
+          "h": 2,
+          "hop_ratio": 1.44017,
+          "m": 10,
+          "n": 7,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.125
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 0,
+          "graph_id": "7d6eba60f3ed9c7562c0b64b1df3440e1bd6c0544c274cbc3c78865b255bd437",
+          "h": 1,
+          "hop_ratio": 1.81845,
+          "m": 21,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.9375
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "7d6eba60f3ed9c7562c0b64b1df3440e1bd6c0544c274cbc3c78865b255bd437",
+          "h": 1,
+          "hop_ratio": 1.81845,
+          "m": 21,
+          "n": 7,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.9375
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "7d6eba60f3ed9c7562c0b64b1df3440e1bd6c0544c274cbc3c78865b255bd437",
+          "h": 2,
+          "hop_ratio": 1.81845,
+          "m": 21,
+          "n": 7,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.9375
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 0,
+          "graph_id": "912972fb205dcfdbe9e2c1ac7133ae13a16b2c02922d206cf64456ee802f8de5",
+          "h": 1,
+          "hop_ratio": 1.25967,
+          "m": 7,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.1875
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "912972fb205dcfdbe9e2c1ac7133ae13a16b2c02922d206cf64456ee802f8de5",
+          "h": 1,
+          "hop_ratio": 1.25967,
+          "m": 7,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.1875
+        },
+        {
+          "aliases": [
+            "path"
+          ],
+          "ell": 1,
+          "graph_id": "912972fb205dcfdbe9e2c1ac7133ae13a16b2c02922d206cf64456ee802f8de5",
+          "h": 2,
+          "hop_ratio": 1.25967,
+          "m": 7,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.1875
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 0,
+          "graph_id": "d14cdbd56749df9ebbf912be75a7c719328ea0b6d1f3ee9b5a24ee527a61b811",
+          "h": 1,
+          "hop_ratio": 1.36523,
+          "m": 8,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.48148
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "d14cdbd56749df9ebbf912be75a7c719328ea0b6d1f3ee9b5a24ee527a61b811",
+          "h": 1,
+          "hop_ratio": 1.36523,
+          "m": 8,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.48148
+        },
+        {
+          "aliases": [
+            "ring"
+          ],
+          "ell": 1,
+          "graph_id": "d14cdbd56749df9ebbf912be75a7c719328ea0b6d1f3ee9b5a24ee527a61b811",
+          "h": 2,
+          "hop_ratio": 1.36523,
+          "m": 8,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.37778
+        },
+        {
+          "aliases": [
+            "cube",
+            "census-max-expansion-cubic-8"
+          ],
+          "ell": 0,
+          "graph_id": "59ece44705c24594dd778ea0034c7bb68ec25ba50803196f6a312fc0701c0d79",
+          "h": 1,
+          "hop_ratio": 1.46745,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.98
+        },
+        {
+          "aliases": [
+            "cube",
+            "census-max-expansion-cubic-8"
+          ],
+          "ell": 1,
+          "graph_id": "59ece44705c24594dd778ea0034c7bb68ec25ba50803196f6a312fc0701c0d79",
+          "h": 1,
+          "hop_ratio": 1.56934,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.25333
+        },
+        {
+          "aliases": [
+            "cube",
+            "census-max-expansion-cubic-8"
+          ],
+          "ell": 1,
+          "graph_id": "59ece44705c24594dd778ea0034c7bb68ec25ba50803196f6a312fc0701c0d79",
+          "h": 2,
+          "hop_ratio": 1.46745,
+          "m": 12,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.45333
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 0,
+          "graph_id": "ea50e5c4ab59764c1a99d1ab78efc4c0a6532780f0bb3dce9677620fdafa10e0",
+          "h": 1,
+          "hop_ratio": 1.54545,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.49062
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 1,
+          "graph_id": "ea50e5c4ab59764c1a99d1ab78efc4c0a6532780f0bb3dce9677620fdafa10e0",
+          "h": 1,
+          "hop_ratio": 1.65057,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 2,
+          "utilization_ratio": 1.73125
+        },
+        {
+          "aliases": [
+            "regular"
+          ],
+          "ell": 1,
+          "graph_id": "ea50e5c4ab59764c1a99d1ab78efc4c0a6532780f0bb3dce9677620fdafa10e0",
+          "h": 2,
+          "hop_ratio": 1.54545,
+          "m": 12,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.475
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 0,
+          "graph_id": "f44e40d9aab67d0c402a3c0fe56f9b9bd0257bbb5ffab7520bea552300621e94",
+          "h": 1,
+          "hop_ratio": 1.47331,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.26068
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "f44e40d9aab67d0c402a3c0fe56f9b9bd0257bbb5ffab7520bea552300621e94",
+          "h": 1,
+          "hop_ratio": 1.61475,
+          "m": 12,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.5
+        },
+        {
+          "aliases": [
+            "connected-random"
+          ],
+          "ell": 1,
+          "graph_id": "f44e40d9aab67d0c402a3c0fe56f9b9bd0257bbb5ffab7520bea552300621e94",
+          "h": 2,
+          "hop_ratio": 1.52018,
+          "m": 12,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.22222
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 0,
+          "graph_id": "524f32cec9161a63ce45b6ffb8cc622ed8d64ac931188047d8d0638703b41ea9",
+          "h": 1,
+          "hop_ratio": 1.42308,
+          "m": 13,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.05859
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "524f32cec9161a63ce45b6ffb8cc622ed8d64ac931188047d8d0638703b41ea9",
+          "h": 1,
+          "hop_ratio": 1.45673,
+          "m": 13,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.05859
+        },
+        {
+          "aliases": [
+            "bottleneck"
+          ],
+          "ell": 1,
+          "graph_id": "524f32cec9161a63ce45b6ffb8cc622ed8d64ac931188047d8d0638703b41ea9",
+          "h": 2,
+          "hop_ratio": 1.4384,
+          "m": 13,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 1.05859
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 0,
+          "graph_id": "3d23a3f0f24d4ffb0e510175e7d172fabb12a4554c1ae1e9001b1b61aac67a6c",
+          "h": 1,
+          "hop_ratio": 1.85156,
+          "m": 28,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.8125
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "3d23a3f0f24d4ffb0e510175e7d172fabb12a4554c1ae1e9001b1b61aac67a6c",
+          "h": 1,
+          "hop_ratio": 1.85156,
+          "m": 28,
+          "n": 8,
+          "p": 1,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.8125
+        },
+        {
+          "aliases": [
+            "complete"
+          ],
+          "ell": 1,
+          "graph_id": "3d23a3f0f24d4ffb0e510175e7d172fabb12a4554c1ae1e9001b1b61aac67a6c",
+          "h": 2,
+          "hop_ratio": 1.85156,
+          "m": 28,
+          "n": 8,
+          "p": 2,
+          "requested": 4,
+          "supported": 4,
+          "utilization_ratio": 2.8125
+        }
+      ]
+    },
+    {
+      "name": "06_paired_failures",
+      "database": "spraypoint_small_v1",
+      "query": "WITH per_graph AS (\n SELECT graph_id,p,h,ell,failure_kind,count() AS requested,countIf(spray_status='success') AS supported,\n        avgIf(utilization_ratio,spray_status='success' AND reachable_demand>0) AS utilization_ratio,\n        avgIf(hop_ratio,spray_status='success' AND reachable_demand>0) AS hop_ratio\n FROM paired WHERE failure_count>0 AND traffic='all-pairs' AND flow_ids=16\n GROUP BY graph_id,p,h,ell,failure_kind\n)\nSELECT p,h,ell,failure_kind,count() AS graphs,round(avg(supported/requested),5) AS mean_graph_support_rate,\n       round(avg(utilization_ratio),5) AS mean_graph_utilization_ratio,\n       round(avg(hop_ratio),5) AS mean_graph_hop_ratio\nFROM per_graph GROUP BY p,h,ell,failure_kind ORDER BY p,h,ell,failure_kind\n",
+      "rows": [
+        {
+          "ell": 0,
+          "failure_kind": "edge",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.46653,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.52071,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "failure_kind": "edge+edge",
+          "graphs": 129,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.43504,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.4533,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "failure_kind": "node",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.46321,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.54655,
+          "p": 1
+        },
+        {
+          "ell": 0,
+          "failure_kind": "node+node",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.41122,
+          "mean_graph_support_rate": 1,
+          "mean_graph_utilization_ratio": 1.49912,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "failure_kind": "edge",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.52029,
+          "mean_graph_support_rate": 0.6805,
+          "mean_graph_utilization_ratio": 1.64297,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "failure_kind": "edge+edge",
+          "graphs": 129,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.49204,
+          "mean_graph_support_rate": 0.673,
+          "mean_graph_utilization_ratio": 1.59413,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "failure_kind": "node",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.49825,
+          "mean_graph_support_rate": 0.74163,
+          "mean_graph_utilization_ratio": 1.64169,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "failure_kind": "node+node",
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_hop_ratio": 1.43456,
+          "mean_graph_support_rate": 0.84965,
+          "mean_graph_utilization_ratio": 1.54806,
+          "p": 1
+        },
+        {
+          "ell": 1,
+          "failure_kind": "edge",
+          "graphs": 130,
+          "h": 2,
+          "mean_graph_hop_ratio": 1.47978,
+          "mean_graph_support_rate": 0.92159,
+          "mean_graph_utilization_ratio": 1.40626,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "failure_kind": "edge+edge",
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_hop_ratio": 1.44874,
+          "mean_graph_support_rate": 0.92436,
+          "mean_graph_utilization_ratio": 1.36088,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "failure_kind": "node",
+          "graphs": 130,
+          "h": 2,
+          "mean_graph_hop_ratio": 1.47111,
+          "mean_graph_support_rate": 0.94688,
+          "mean_graph_utilization_ratio": 1.45158,
+          "p": 2
+        },
+        {
+          "ell": 1,
+          "failure_kind": "node+node",
+          "graphs": 130,
+          "h": 2,
+          "mean_graph_hop_ratio": 1.41387,
+          "mean_graph_support_rate": 0.97473,
+          "mean_graph_utilization_ratio": 1.42642,
+          "p": 2
+        }
+      ]
+    },
+    {
+      "name": "07_audit",
+      "database": "spraypoint_small_v1",
+      "query": "SELECT 'case_key_duplicates' AS check_name,count()-uniqExact(case_id) AS violations FROM cases\nUNION ALL SELECT 'topology_key_duplicates',count()-uniqExact((graph_id,failures_key)) FROM topologies\nUNION ALL SELECT 'baseline_key_duplicates',count()-uniqExact((graph_id,seed,traffic,flow_ids,failures_key)) FROM cases WHERE phase='measurement' AND routing='spf_ecmp'\nUNION ALL SELECT 'unmatched_spray_cases',(SELECT count() FROM cases WHERE phase='measurement' AND routing='spraypoint')-(SELECT count() FROM paired)\nUNION ALL SELECT 'reachable_demand_not_delivered',countIf(abs(reachable_demand-delivered_demand)>1e-10) FROM cases WHERE measured\nUNION ALL SELECT 'paired_demand_mismatch',countIf(abs(reachable_demand-spf_reachable_demand)>1e-10) FROM paired WHERE spray_status='success'\nUNION ALL SELECT 'sampled_exceeds_permitted',countIf(sampled_paths>permitted_paths AND permitted_complete) FROM pairs\nUNION ALL SELECT 'truncated_permitted_pairs',countIf(NOT permitted_complete) FROM pairs\nUNION ALL SELECT 'unavailable_disjoint_scores',countIf(shortest_hops IS NOT NULL AND disjoint_status!='exact') FROM pairs\nUNION ALL SELECT 'permitted_stretch_below_one',countIf(mean_permitted_stretch<1-1e-10) FROM pairs\n",
+      "rows": [
+        {
+          "check_name": "baseline_key_duplicates",
+          "violations": 0
+        },
+        {
+          "check_name": "case_key_duplicates",
+          "violations": 0
+        },
+        {
+          "check_name": "paired_demand_mismatch",
+          "violations": 0
+        },
+        {
+          "check_name": "permitted_stretch_below_one",
+          "violations": 0
+        },
+        {
+          "check_name": "reachable_demand_not_delivered",
+          "violations": 0
+        },
+        {
+          "check_name": "sampled_exceeds_permitted",
+          "violations": 0
+        },
+        {
+          "check_name": "topology_key_duplicates",
+          "violations": 0
+        },
+        {
+          "check_name": "truncated_permitted_pairs",
+          "violations": 0
+        },
+        {
+          "check_name": "unavailable_disjoint_scores",
+          "violations": 0
+        },
+        {
+          "check_name": "unmatched_spray_cases",
+          "violations": 0
+        }
+      ]
+    },
+    {
+      "name": "08_traffic_profiles",
+      "database": "spraypoint_small_v1",
+      "query": "WITH per_graph AS (\n SELECT graph_id,p,h,ell,traffic,flow_ids,count() AS requested,countIf(spray_status='success') AS supported,\n        avgIf(utilization_ratio,spray_status='success') AS graph_util_ratio,\n        avgIf(hop_ratio,spray_status='success') AS graph_hop_ratio,\n        avgIf(toFloat64(utilization_ratio<1-1e-9),spray_status='success') AS graph_better_fraction\n FROM paired WHERE failure_count=0 AND (p,h,ell) IN ((1,1,0),(2,2,1))\n GROUP BY graph_id,p,h,ell,traffic,flow_ids\n)\nSELECT p,h,ell,traffic,flow_ids,count() AS graphs,countIf(supported>0) AS measured_graphs,\n       round(avg(supported/requested),5) AS graph_support_rate,\n       round(avg(graph_util_ratio),5) AS mean_graph_util_ratio,\n       round(avg(graph_hop_ratio),5) AS mean_graph_hop_ratio,\n       round(avg(graph_better_fraction),5) AS mean_graph_better_fraction\nFROM per_graph GROUP BY p,h,ell,traffic,flow_ids ORDER BY p,h,ell,traffic,flow_ids\n",
+      "rows": [
+        {
+          "ell": 0,
+          "flow_ids": 1,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0,
+          "mean_graph_hop_ratio": 1.51025,
+          "mean_graph_util_ratio": 1.80233,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "all-pairs"
+        },
+        {
+          "ell": 0,
+          "flow_ids": 16,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0,
+          "mean_graph_hop_ratio": 1.503,
+          "mean_graph_util_ratio": 1.62142,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "all-pairs"
+        },
+        {
+          "ell": 0,
+          "flow_ids": 1,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0.03846,
+          "mean_graph_hop_ratio": 1.38787,
+          "mean_graph_util_ratio": 1.25593,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "hub"
+        },
+        {
+          "ell": 0,
+          "flow_ids": 16,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0.06731,
+          "mean_graph_hop_ratio": 1.37613,
+          "mean_graph_util_ratio": 1.18581,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "hub"
+        },
+        {
+          "ell": 0,
+          "flow_ids": 1,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0.02115,
+          "mean_graph_hop_ratio": 1.54079,
+          "mean_graph_util_ratio": 1.71923,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "permutation"
+        },
+        {
+          "ell": 0,
+          "flow_ids": 16,
+          "graph_support_rate": 1,
+          "graphs": 130,
+          "h": 1,
+          "mean_graph_better_fraction": 0.30385,
+          "mean_graph_hop_ratio": 1.54073,
+          "mean_graph_util_ratio": 1.11823,
+          "measured_graphs": 130,
+          "p": 1,
+          "traffic": "permutation"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 1,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0,
+          "mean_graph_hop_ratio": 1.5324,
+          "mean_graph_util_ratio": 1.77123,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "all-pairs"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 16,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0,
+          "mean_graph_hop_ratio": 1.52339,
+          "mean_graph_util_ratio": 1.49768,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "all-pairs"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 1,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0.048,
+          "mean_graph_hop_ratio": 1.41189,
+          "mean_graph_util_ratio": 1.25086,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "hub"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 16,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0.10133,
+          "mean_graph_hop_ratio": 1.39972,
+          "mean_graph_util_ratio": 1.10108,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "hub"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 1,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0.02,
+          "mean_graph_hop_ratio": 1.56467,
+          "mean_graph_util_ratio": 1.769,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "permutation"
+        },
+        {
+          "ell": 1,
+          "flow_ids": 16,
+          "graph_support_rate": 0.90891,
+          "graphs": 129,
+          "h": 2,
+          "mean_graph_better_fraction": 0.366,
+          "mean_graph_hop_ratio": 1.56549,
+          "mean_graph_util_ratio": 1.06551,
+          "measured_graphs": 125,
+          "p": 2,
+          "traffic": "permutation"
+        }
+      ]
+    },
+    {
+      "name": "09_diversity",
+      "database": "spraypoint_small_v1",
+      "query": "WITH matched AS (\n SELECT s.graph_id AS graph_id,s.seed AS seed,s.p AS p,s.h AS h,s.ell AS ell,\n        ps.mean_sampled_paths AS spray_sampled,pb.mean_sampled_paths AS spf_sampled,\n        ps.mean_permitted_paths AS spray_permitted,pb.mean_permitted_paths AS spf_permitted,\n        ps.mean_permitted_edge_disjoint AS spray_disjoint,pb.mean_permitted_edge_disjoint AS spf_disjoint,\n        ps.mean_edge_jaccard AS spray_jaccard,pb.mean_edge_jaccard AS spf_jaccard\n FROM cases s INNER JOIN cases b ON s.graph_id=b.graph_id AND s.seed=b.seed AND s.traffic=b.traffic\n AND s.flow_ids=b.flow_ids AND s.failures_key=b.failures_key\n INNER JOIN pair_summary ps ON s.case_id=ps.case_id INNER JOIN pair_summary pb ON b.case_id=pb.case_id\n WHERE s.routing='spraypoint' AND b.routing='spf_ecmp' AND s.status='success'\n AND s.failure_count=0 AND s.traffic='all-pairs' AND s.flow_ids=16\n AND (s.p,s.h,s.ell) IN ((1,1,0),(2,2,1))\n), per_graph AS (\n SELECT graph_id,p,h,ell,avg(spray_sampled) AS a,avg(spf_sampled) AS b,\n        avg(spray_permitted) AS c,avg(spf_permitted) AS d,\n        avg(spray_disjoint) AS e,avg(spf_disjoint) AS f\n FROM matched GROUP BY graph_id,p,h,ell\n)\nSELECT p,h,ell,count() AS supported_graphs,\n       round(avg(a),5) AS spray_sampled_paths,round(avg(b),5) AS spf_sampled_paths,\n       round(avg(c),5) AS spray_permitted_paths,round(avg(d),5) AS spf_permitted_paths,\n       round(avg(e),5) AS spray_edge_disjoint,round(avg(f),5) AS spf_edge_disjoint\nFROM per_graph GROUP BY p,h,ell ORDER BY p,h,ell\n",
+      "rows": [
+        {
+          "ell": 0,
+          "h": 1,
+          "p": 1,
+          "spf_edge_disjoint": 1.28046,
+          "spf_permitted_paths": 1.3094,
+          "spf_sampled_paths": 1.30298,
+          "spray_edge_disjoint": 2.68766,
+          "spray_permitted_paths": 3.42918,
+          "spray_sampled_paths": 3.32119,
+          "supported_graphs": 130
+        },
+        {
+          "ell": 1,
+          "h": 2,
+          "p": 2,
+          "spf_edge_disjoint": 1.2865,
+          "spf_permitted_paths": 1.31659,
+          "spf_sampled_paths": 1.31018,
+          "spray_edge_disjoint": 2.84696,
+          "spray_permitted_paths": 4.16389,
+          "spray_sampled_paths": 3.86805,
+          "supported_graphs": 125
+        }
+      ]
+    },
+    {
+      "name": "10_same_scores_different_support",
+      "database": "spraypoint_small_v1",
+      "query": "WITH rates AS (\n SELECT graph_id,avg(status='success') AS support_rate\n FROM cases WHERE phase='construction' AND p=1 AND ell=1 GROUP BY graph_id\n)\nSELECT n,m,min_degree,max_degree,diameter,edge_connectivity,vertex_connectivity,expansion,conductance,\n       count() AS graphs,min(support_rate) AS min_support,max(support_rate) AS max_support,\n       argMin(graph_id,(support_rate,graph_id)) AS low_graph,\n       argMin(graph_id,(-support_rate,graph_id)) AS high_graph\nFROM rates INNER JOIN graphs USING(graph_id)\nWHERE n=8\nGROUP BY n,m,min_degree,max_degree,diameter,edge_connectivity,vertex_connectivity,expansion,conductance\nHAVING graphs>=5 AND max_support-min_support>=0.75\nORDER BY m,graphs DESC LIMIT 10\n",
+      "rows": [
+        {
+          "conductance": 0.25,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 7,
+          "high_graph": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+          "low_graph": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+          "m": 8,
+          "max_degree": 3,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.25,
+          "diameter": 5,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 5,
+          "high_graph": "03b39321478f3ab7bf98bfe11186748915b1bba4ece964800f7bdb82f84e2cb5",
+          "low_graph": "09a31e7882e576e4bbfcedc9b42672eb52e9800d9bd6dba1c4124582a9d27d42",
+          "m": 8,
+          "max_degree": 3,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.2,
+          "diameter": 5,
+          "edge_connectivity": 1,
+          "expansion": 0.3333333333333333,
+          "graphs": 5,
+          "high_graph": "5e853a141ea429c5af59dfc3dbba0579b335b49765d548ca34c1c07614db67fb",
+          "low_graph": "0d2821088e30594e44b293f574e52c087453742b0d4dbeb984563fdbadc42024",
+          "m": 8,
+          "max_degree": 3,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.25,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 27,
+          "high_graph": "3eadfb200c54ee59c10af4958cefecd1be3988c1b7a1c032493c037fda87dcc8",
+          "low_graph": "09abc641c09eeb2c4ae292a32b5f15165b888f60dc38fd2f2d285394bec6b017",
+          "m": 9,
+          "max_degree": 4,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.25,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 14,
+          "high_graph": "2186c078af078eb6cda787a5d43ad9d56c708380dcdb222914f5ede1aec3ed32",
+          "low_graph": "ab553a50bb57dabd2b321341efa72cb728d80fd7046a1a2c59fe193b7ed466b2",
+          "m": 9,
+          "max_degree": 3,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0.25,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.3333333333333333,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 13,
+          "high_graph": "8953db63a5a92f53e56287af1d220131abc6f8402a5120241803b833fe8865fd",
+          "low_graph": "3671e75337e19855f95b7349d6eaad7ad7a37258ecbc25813f078441ab42c273",
+          "m": 9,
+          "max_degree": 4,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.3333333333333333,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.6666666666666666,
+          "graphs": 13,
+          "high_graph": "54cfc8af9f72b591124519a6ea21acf6c6e8e5b4d9e5a11b83cd0a492b31595f",
+          "low_graph": "0af3ac351cd557ce76a450fcb04abe67f8ef6663fe10eba3570686468f26e24d",
+          "m": 9,
+          "max_degree": 4,
+          "max_support": 0.75,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.3333333333333333,
+          "diameter": 4,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 9,
+          "high_graph": "a02c5c89a32a26ee94d83894ade658af4312074559b79e41c8ebc6269e32b8c5",
+          "low_graph": "164a6e3b872ff32f775717437694973b531940cfa431fac8cbbb4ebcc4289d52",
+          "m": 9,
+          "max_degree": 5,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.25,
+          "diameter": 5,
+          "edge_connectivity": 1,
+          "expansion": 0.5,
+          "graphs": 7,
+          "high_graph": "b17e7f7c8c2d41064cf6f34d4661794b0a8a393e09d0cd6cc20eff3d1fd94eb6",
+          "low_graph": "0ec66f37c890716ac6099da4bb83cf365b3d3394bfd4e7d784a0052703746186",
+          "m": 9,
+          "max_degree": 4,
+          "max_support": 1,
+          "min_degree": 1,
+          "min_support": 0.25,
+          "n": 8,
+          "vertex_connectivity": 1
+        },
+        {
+          "conductance": 0.3333333333333333,
+          "diameter": 3,
+          "edge_connectivity": 1,
+          "expansion": 0.6666666666666666,
+          "graphs": 7,
+          "high_graph": "1fc319131968effb6be0b60c8c1fd34f2983faef4a770b0933f0e9b404ec81e8",
+          "low_graph": "18b06f945eca70166506f985d30fb0ada9652445548c0b0d4b62b589f45a6537",
+          "m": 9,
+          "max_degree": 4,
+          "max_support": 0.75,
+          "min_degree": 1,
+          "min_support": 0,
+          "n": 8,
+          "vertex_connectivity": 1
+        }
+      ]
+    }
+  ]
+}

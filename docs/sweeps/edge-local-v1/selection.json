@@ -1,0 +1,70 @@
+{
+  "controls": "uniform pair totals, excluded from fitting and held-out scoring",
+  "evaluation": "all six models frozen before new train/test assignments; same graphs/FIBs/hash seeds; no feature or hyperparameter selection on test results; report natural-log error and win/tie/loss agreement",
+  "feature_schema": [
+    "inverse sqrt global effective flows",
+    "ln expected SprayPoint K",
+    "ln expected baseline K",
+    "root flow-contribution HHI at expected SprayPoint peak edge",
+    "root flow-contribution HHI at expected baseline peak edge"
+  ],
+  "fit": "separate h/baseline models; training-only standardization; graph-balanced mean squared loss + 1e-6 ridge on slopes; intercept unpenalized",
+  "flow_counts": [
+    4,
+    16
+  ],
+  "flow_seeds": [
+    271828,
+    271829
+  ],
+  "hypotheses": [
+    "expected-peak local flow-contribution HHI may improve held-out numeric and decision accuracy over global features"
+  ],
+  "local_semantics": "u_fe=d_f * expected_traversal_count_fe / capacity_e; HHI_e=sum_f(u_fe^2)/(sum_f u_fe)^2; NOT routing-choice variance; select peak by expected utilization with stable edge tie break; load-weighted root HHI recorded but not fitted",
+  "model_target": "ln(actual SprayPoint/baseline peak ratio / expected peak ratio)",
+  "models": {
+    "edge_local": [
+      3,
+      4
+    ],
+    "effective": [
+      0
+    ],
+    "effective_concentration": [
+      0,
+      1,
+      2
+    ],
+    "expected": [],
+    "global_plus_local": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "intercept": []
+  },
+  "pair_skew": "q=max(1,floor(P/5)) pairs share 80%; remaining pairs share 20%; seeded ranked assignment",
+  "panel": "all eight weighted-transfer-v1 graphs, no support filtering",
+  "routing_seeds": [
+    42
+  ],
+  "size_seeds": [
+    12345
+  ],
+  "test_pair_seeds": [
+    10001,
+    10002,
+    10003
+  ],
+  "traffic_seeds": [
+    909
+  ],
+  "train_pair_seeds": [
+    3001,
+    3002,
+    3003
+  ],
+  "version": 1
+}

@@ -1,0 +1,81 @@
+{
+  "demand": "fixed equal endpoint-pair totals and total offered demand n; one elephant has 80% of each pair's demand, remaining flows equally share 20%; count=1 is identical in both models",
+  "flow_counts": [
+    1,
+    4,
+    16
+  ],
+  "hypotheses": [
+    "degree-6 regular permutation advantage need not transfer to every topology family",
+    "at 16 IDs an 80%-elephant keeps realization error higher than equal flows",
+    "path counts alone cannot capture load changes caused by flow sizes"
+  ],
+  "scope": "families held out of the degree-6 decomposition; grid/Clos fixtures were previously in the exploratory scale panel, not globally untouched data",
+  "size_models": [
+    "equal",
+    "elephant80"
+  ],
+  "size_seeds": [
+    12345,
+    67890
+  ],
+  "specs": [
+    {
+      "degree": 4,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 16,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "clos",
+      "generator_n": 12,
+      "n": 16,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "bridged-regular",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 104729
+    },
+    {
+      "degree": 4,
+      "family": "connected-random",
+      "generator_n": 16,
+      "n": 16,
+      "seed": 104729
+    },
+    {
+      "degree": 8,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 32,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "clos",
+      "generator_n": 28,
+      "n": 32,
+      "seed": 0
+    },
+    {
+      "degree": 4,
+      "family": "bridged-regular",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 104729
+    },
+    {
+      "degree": 4,
+      "family": "connected-random",
+      "generator_n": 32,
+      "n": 32,
+      "seed": 104729
+    }
+  ],
+  "version": 1
+}

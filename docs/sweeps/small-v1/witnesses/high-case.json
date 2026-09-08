@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": 0,
+        "up": true
+      },
+      {
+        "id": 1,
+        "up": true
+      },
+      {
+        "id": 2,
+        "up": true
+      },
+      {
+        "id": 3,
+        "up": true
+      },
+      {
+        "id": 4,
+        "up": true
+      },
+      {
+        "id": 5,
+        "up": true
+      },
+      {
+        "id": 6,
+        "up": true
+      },
+      {
+        "id": 7,
+        "up": true
+      }
+    ],
+    "edges": [
+      {
+        "id": 0,
+        "a": 0,
+        "b": 7,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 1,
+        "a": 1,
+        "b": 5,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 2,
+        "a": 1,
+        "b": 7,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 3,
+        "a": 2,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 4,
+        "a": 2,
+        "b": 7,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 5,
+        "a": 3,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 6,
+        "a": 3,
+        "b": 5,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      },
+      {
+        "id": 7,
+        "a": 4,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "up": true
+      }
+    ]
+  },
+  "routing": "spraypoint",
+  "policy": "bounded-small-v1",
+  "params": {
+    "p": 1,
+    "h": 1,
+    "levels": 1,
+    "design_degree": 3
+  },
+  "routing_seed": 0,
+  "flow_seed": 271828,
+  "endpoints": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "flows": [],
+  "failures": [],
+  "demand_scale": {
+    "numerator": 0,
+    "denominator": 1
+  },
+  "path_budget": 100000,
+  "packing_budget": 1000000
+}

@@ -1,0 +1,64 @@
+{
+  "panel_byte_equal": true,
+  "panel_jobs": 768,
+  "panel_timings": [
+    {
+      "mode": "reference",
+      "seconds": 15.686730636982247
+    },
+    {
+      "mode": "cold",
+      "seconds": 16.252848446951248
+    },
+    {
+      "mode": "warm",
+      "seconds": 0.6378500100690871
+    },
+    {
+      "mode": "reference",
+      "seconds": 14.279672938981093
+    },
+    {
+      "mode": "reference",
+      "seconds": 13.61119464202784
+    },
+    {
+      "mode": "warm",
+      "seconds": 0.6416461450280622
+    }
+  ],
+  "selection_digest": "1e2dc699072cbbb81c3c4b0c2852f4db5781fb65fb4a709ac32dd1fdf8b897fa",
+  "sources": {
+    "analysis/allocation_replication.py": "251698d6ace8a94417b4662992018bb8639a4e46d000795a2280072a66f4aa12",
+    "analysis/joint_maximum_campaign.py": "86f61215b1dfc524a82cc0da5eb4080e1de2b9d3b9143e2014b5b49acfcecf35",
+    "analysis/regime_campaign.py": "e20e4c8f5d51898edc6f0ba8215836800f414fa13d760158d69ffa379c61e4f5",
+    "analysis/regime_protocol.py": "5d6a6ba7f12ffad39e361a614a792d6e0837f53bb24a65bc075e27b9fdc1e2b2",
+    "analysis/regime_statistics.py": "3678954cd1e421061cb770516810c50c3e0f751001858d41d88fd25ed7143af3",
+    "experiments/selection/profile_selector.py": "be457780eda219eb08fb44f17498364bf8bb042d16e97c5c9600e7cc24ea2c39",
+    "experiments/selection/selector.py": "fab8b9d6870b509fa4e1641c7008b2a18b7e5a626fbca9f93446e0baea96e5d4",
+    "experiments/selection/test_selector.py": "8d1810f51e269b20111f05732cb3f11768599856681889666b826defb399f4df",
+    "experiments/selection/verify_selector.py": "94a51f9128ccaa4497ead9c85c7818acdd8144fd3b30d937fd37a12698db8457"
+  },
+  "stratum_checks": [
+    {
+      "counts": {
+        "built": 947,
+        "memory_hits": 4297
+      },
+      "exact": true,
+      "seconds": 11.32512246700935,
+      "workers": 1
+    },
+    {
+      "counts": {
+        "disk_hits": 947,
+        "memory_hits": 4297
+      },
+      "exact": true,
+      "seconds": 1.1986737550469115,
+      "workers": 2
+    }
+  ],
+  "stratum_reference_seconds": 23.52011460706126,
+  "version": 1
+}

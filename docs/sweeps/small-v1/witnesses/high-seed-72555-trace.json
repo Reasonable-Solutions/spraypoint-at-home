@@ -1,0 +1,4674 @@
+{
+  "case": {
+    "demand_scale": {
+      "denominator": 1,
+      "numerator": 0
+    },
+    "endpoints": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "failures": [],
+    "flow_seed": 271828,
+    "flows": [],
+    "graph": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 0,
+          "up": true
+        },
+        {
+          "a": 1,
+          "b": 5,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 1,
+          "up": true
+        },
+        {
+          "a": 1,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 2,
+          "up": true
+        },
+        {
+          "a": 2,
+          "b": 6,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 3,
+          "up": true
+        },
+        {
+          "a": 2,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 4,
+          "up": true
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 5,
+          "up": true
+        },
+        {
+          "a": 3,
+          "b": 5,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 6,
+          "up": true
+        },
+        {
+          "a": 4,
+          "b": 6,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 7,
+          "up": true
+        }
+      ],
+      "nodes": [
+        {
+          "id": 0,
+          "up": true
+        },
+        {
+          "id": 1,
+          "up": true
+        },
+        {
+          "id": 2,
+          "up": true
+        },
+        {
+          "id": 3,
+          "up": true
+        },
+        {
+          "id": 4,
+          "up": true
+        },
+        {
+          "id": 5,
+          "up": true
+        },
+        {
+          "id": 6,
+          "up": true
+        },
+        {
+          "id": 7,
+          "up": true
+        }
+      ],
+      "version": 1
+    },
+    "packing_budget": 1000000,
+    "params": {
+      "design_degree": 3,
+      "h": 1,
+      "levels": 1,
+      "p": 1
+    },
+    "path_budget": 100000,
+    "policy": "bounded-small-v1",
+    "routing": "spraypoint",
+    "routing_seed": 72555,
+    "version": 1
+  },
+  "case_digest": "99b52d97baf8c16dc4f9bbc5d07d9cbc22c56ab6d8043b9aaaab32131b19665a",
+  "graph_digest": "61afb16fcd3108924979f571c12f39767d8b7c5098b00b6a33497ad28e09d009",
+  "trace": {
+    "events": [
+      {
+        "destination": 0,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          7
+        ]
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14894540954530300253,
+            "link": 4,
+            "router": 2
+          },
+          {
+            "hash": 15476940596669661875,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 14894540954530300253,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 0,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          2
+        ]
+      },
+      {
+        "destination": 0,
+        "inner": [
+          6
+        ],
+        "kind": "rings",
+        "outer": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            7
+          ],
+          [
+            2
+          ]
+        ]
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 776126267248004298,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 776126267248004298,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5352185042637107328,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5352185042637107328,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16358893861813361370,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 16358893861813361370,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 8609011189512615226,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 8609011189512615226,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 37682900934736290,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 37682900934736290,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6239959282738067403,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 6239959282738067403,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 719130519567997309,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 719130519567997309,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          5,
+          7
+        ]
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1095828038825426878,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 1095828038825426878,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 743319651696949164,
+            "link": 0,
+            "router": 0
+          },
+          {
+            "hash": 9328438399617932491,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 743319651696949164,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          0,
+          3
+        ]
+      },
+      {
+        "destination": 1,
+        "inner": [
+          4
+        ],
+        "kind": "rings",
+        "outer": [
+          2,
+          6
+        ],
+        "waypoints": [
+          [
+            5,
+            7
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3201024975795659542,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 3201024975795659542,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6355240063337101723,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 6355240063337101723,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15154531789354656659,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15154531789354656659,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13990567976591376234,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 13990567976591376234,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 10212573993446720149,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 10212573993446720149,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14164831297449202686,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 14164831297449202686,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13207049412313734171,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 13207049412313734171,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          6,
+          7
+        ]
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13763532436925370806,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 13763532436925370806,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2510732892044990614,
+            "link": 0,
+            "router": 0
+          },
+          {
+            "hash": 17009734037818570211,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 2510732892044990614,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          0,
+          4
+        ]
+      },
+      {
+        "destination": 2,
+        "inner": [
+          3
+        ],
+        "kind": "rings",
+        "outer": [
+          1,
+          5
+        ],
+        "waypoints": [
+          [
+            6,
+            7
+          ],
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5595818759642173978,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5595818759642173978,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6172614564041890079,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 6172614564041890079,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2592246092212503760,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 2592246092212503760,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14575623826011697136,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 14575623826011697136,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14648367323273047971,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 14648367323273047971,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 18436716479934463323,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 18436716479934463323,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 18067157608459829393,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 18067157608459829393,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          4,
+          5
+        ]
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 8922248487117657715,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 8922248487117657715,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 11031291452844911286,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 11031291452844911286,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          1,
+          6
+        ]
+      },
+      {
+        "destination": 3,
+        "inner": [
+          2,
+          7
+        ],
+        "kind": "rings",
+        "outer": [
+          0
+        ],
+        "waypoints": [
+          [
+            4,
+            5
+          ],
+          [
+            1,
+            6
+          ]
+        ]
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 11784559492416925191,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 11784559492416925191,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4579974136796729470,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 4579974136796729470,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9708787817407751101,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9708787817407751101,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 17503304297502291682,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 17503304297502291682,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 7502767801233782187,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 7502767801233782187,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15717596849513341953,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15717596849513341953,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1248675510240628422,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 1248675510240628422,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          3,
+          6
+        ]
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4590100813752017697,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 4590100813752017697,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 10977995231611327458,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 10977995231611327458,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          2,
+          5
+        ]
+      },
+      {
+        "destination": 4,
+        "inner": [
+          1,
+          7
+        ],
+        "kind": "rings",
+        "outer": [
+          0
+        ],
+        "waypoints": [
+          [
+            3,
+            6
+          ],
+          [
+            2,
+            5
+          ]
+        ]
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1593506666253485583,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 1593506666253485583,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16067715331827083607,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 16067715331827083607,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4687497922440611236,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 4687497922440611236,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2531707870782188403,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 2531707870782188403,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 12177417739269191131,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 12177417739269191131,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 333666809382294666,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 333666809382294666,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6501426068259093455,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 6501426068259093455,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          1,
+          3
+        ]
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9919174213281194090,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 9919174213281194090,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3023607523266571,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 3023607523266571,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          4,
+          7
+        ]
+      },
+      {
+        "destination": 5,
+        "inner": [
+          0,
+          2,
+          6
+        ],
+        "kind": "rings",
+        "outer": [],
+        "waypoints": [
+          [
+            1,
+            3
+          ],
+          [
+            4,
+            7
+          ]
+        ]
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13799849274194066288,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 13799849274194066288,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9774586778140612315,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 9774586778140612315,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4412103084754061645,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 4412103084754061645,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 12791959557381641128,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 12791959557381641128,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 12171447920873335848,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 12171447920873335848,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9273296654956546906,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9273296654956546906,
+            "link": 7,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16238372396155567694,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 16238372396155567694,
+            "link": 2,
+            "router": 1
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          2,
+          4
+        ]
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 10225924267697310503,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 10225924267697310503,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2930630469448875129,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 2930630469448875129,
+            "link": 5,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          3,
+          7
+        ]
+      },
+      {
+        "destination": 6,
+        "inner": [
+          0,
+          1,
+          5
+        ],
+        "kind": "rings",
+        "outer": [],
+        "waypoints": [
+          [
+            2,
+            4
+          ],
+          [
+            3,
+            7
+          ]
+        ]
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13684194519756380628,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 13684194519756380628,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15220130081820114630,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 15220130081820114630,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4488605829008582620,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 4488605829008582620,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13363425099077995439,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 13363425099077995439,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9767460611090071439,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 9767460611090071439,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 12546578003244886799,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 12546578003244886799,
+            "link": 6,
+            "router": 3
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15321422176355928665,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15321422176355928665,
+            "link": 4,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [],
+        "router": 0,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [],
+        "router": 0,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16674317748018632908,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 16674317748018632908,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5237466180254026826,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5237466180254026826,
+            "link": 3,
+            "router": 6
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 7,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          5,
+          6
+        ]
+      },
+      {
+        "destination": 7,
+        "inner": [
+          3,
+          4
+        ],
+        "kind": "rings",
+        "outer": [],
+        "waypoints": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            5,
+            6
+          ]
+        ]
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5402171547917619450,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 5402171547917619450,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 17061235554318456910,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 17061235554318456910,
+            "link": 2,
+            "router": 7
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 8660814732703388619,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 8660814732703388619,
+            "link": 4,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 7547268463963285008,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 7547268463963285008,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1642120025173217737,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 1642120025173217737,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3420607777129292781,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 3420607777129292781,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1303905213390573838,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 7,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 1303905213390573838,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      }
+    ],
+    "result": {
+      "Ok": {
+        "forwarding": {
+          "routers": {
+            "0": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 8,
+                    "link": 0,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "0": "spray",
+                "8": "pointing"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "host": 0,
+                    "interface": 0,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "host": 0,
+                    "interface": 0,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "1": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 10,
+                    "link": 1,
+                    "neighbor": 5,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 12,
+                    "link": 2,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 12,
+                    "link": 2,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 10,
+                    "link": 1,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 10,
+                    "link": 1,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 10,
+                    "link": 1,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 10,
+                    "link": 1,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 12,
+                    "link": 2,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 12,
+                    "link": 2,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "1": "spray",
+                "10": "pointing",
+                "12": "pointing"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "host": 1,
+                    "interface": 1,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "host": 1,
+                    "interface": 1,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "2": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 14,
+                    "link": 3,
+                    "neighbor": 6,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 16,
+                    "link": 4,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 16,
+                    "link": 4,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 14,
+                    "link": 3,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 14,
+                    "link": 3,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 14,
+                    "link": 3,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 16,
+                    "link": 4,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 14,
+                    "link": 3,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 16,
+                    "link": 4,
+                    "neighbor": 7,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "14": "pointing",
+                "16": "pointing",
+                "2": "spray"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "host": 2,
+                    "interface": 2,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "host": 2,
+                    "interface": 2,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "3": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 18,
+                    "link": 5,
+                    "neighbor": 4,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 20,
+                    "link": 6,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 18,
+                    "link": 5,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 20,
+                    "link": 6,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 18,
+                    "link": 5,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 18,
+                    "link": 5,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 20,
+                    "link": 6,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 18,
+                    "link": 5,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 20,
+                    "link": 6,
+                    "neighbor": 5,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "18": "pointing",
+                "20": "pointing",
+                "3": "spray"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "host": 3,
+                    "interface": 3,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "host": 3,
+                    "interface": 3,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "4": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 19,
+                    "link": 5,
+                    "neighbor": 3,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 22,
+                    "link": 7,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 22,
+                    "link": 7,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 19,
+                    "link": 5,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 22,
+                    "link": 7,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 19,
+                    "link": 5,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 19,
+                    "link": 5,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 22,
+                    "link": 7,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 22,
+                    "link": 7,
+                    "neighbor": 6,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "19": "pointing",
+                "22": "pointing",
+                "4": "spray"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "host": 4,
+                    "interface": 4,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "host": 4,
+                    "interface": 4,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "5": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 11,
+                    "link": 1,
+                    "neighbor": 1,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 11,
+                    "link": 1,
+                    "neighbor": 1,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 21,
+                    "link": 6,
+                    "neighbor": 3,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 11,
+                    "link": 1,
+                    "neighbor": 1,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "11": "pointing",
+                "21": "pointing",
+                "5": "spray"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "host": 5,
+                    "interface": 5,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "host": 5,
+                    "interface": 5,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "6": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 15,
+                    "link": 3,
+                    "neighbor": 2,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 23,
+                    "link": 7,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 15,
+                    "link": 3,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 23,
+                    "link": 7,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 15,
+                    "link": 3,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 23,
+                    "link": 7,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 23,
+                    "link": 7,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 23,
+                    "link": 7,
+                    "neighbor": 4,
+                    "weight": 1
+                  }
+                ],
+                "8": [
+                  {
+                    "interface": 15,
+                    "link": 3,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "15": "pointing",
+                "23": "pointing",
+                "6": "spray"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "host": 6,
+                    "interface": 6,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 8,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "host": 6,
+                    "interface": 6,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            },
+            "7": {
+              "groups": {
+                "0": [
+                  {
+                    "interface": 9,
+                    "link": 0,
+                    "neighbor": 0,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 13,
+                    "link": 2,
+                    "neighbor": 1,
+                    "weight": 1
+                  },
+                  {
+                    "interface": 17,
+                    "link": 4,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ],
+                "1": [
+                  {
+                    "interface": 9,
+                    "link": 0,
+                    "neighbor": 0,
+                    "weight": 1
+                  }
+                ],
+                "2": [
+                  {
+                    "interface": 13,
+                    "link": 2,
+                    "neighbor": 1,
+                    "weight": 1
+                  }
+                ],
+                "3": [
+                  {
+                    "interface": 17,
+                    "link": 4,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ],
+                "4": [
+                  {
+                    "interface": 13,
+                    "link": 2,
+                    "neighbor": 1,
+                    "weight": 1
+                  }
+                ],
+                "5": [
+                  {
+                    "interface": 17,
+                    "link": 4,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ],
+                "6": [
+                  {
+                    "interface": 13,
+                    "link": 2,
+                    "neighbor": 1,
+                    "weight": 1
+                  }
+                ],
+                "7": [
+                  {
+                    "interface": 17,
+                    "link": 4,
+                    "neighbor": 2,
+                    "weight": 1
+                  }
+                ]
+              },
+              "ingress": {
+                "13": "pointing",
+                "17": "pointing",
+                "7": "spray",
+                "9": "pointing"
+              },
+              "pointing": {
+                "0": {
+                  "action": {
+                    "id": 1,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 2,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 3,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 4,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 5,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 6,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 7,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "host": 7,
+                    "interface": 7,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              },
+              "spray": {
+                "0": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772160
+                  }
+                },
+                "1": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772416
+                  }
+                },
+                "2": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772672
+                  }
+                },
+                "3": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167772928
+                  }
+                },
+                "4": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773184
+                  }
+                },
+                "5": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773440
+                  }
+                },
+                "6": {
+                  "action": {
+                    "id": 0,
+                    "kind": "group"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773696
+                  }
+                },
+                "7": {
+                  "action": {
+                    "host": 7,
+                    "interface": 7,
+                    "kind": "deliver"
+                  },
+                  "prefix": {
+                    "length": 24,
+                    "network": 167773952
+                  }
+                }
+              }
+            }
+          }
+        },
+        "levels": [
+          {
+            "destination": 0,
+            "inner": [
+              6
+            ],
+            "outer": [
+              1,
+              3,
+              4,
+              5
+            ],
+            "waypoints": [
+              [
+                7
+              ],
+              [
+                2
+              ]
+            ]
+          },
+          {
+            "destination": 1,
+            "inner": [
+              4
+            ],
+            "outer": [
+              2,
+              6
+            ],
+            "waypoints": [
+              [
+                5,
+                7
+              ],
+              [
+                0,
+                3
+              ]
+            ]
+          },
+          {
+            "destination": 2,
+            "inner": [
+              3
+            ],
+            "outer": [
+              1,
+              5
+            ],
+            "waypoints": [
+              [
+                6,
+                7
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          },
+          {
+            "destination": 3,
+            "inner": [
+              2,
+              7
+            ],
+            "outer": [
+              0
+            ],
+            "waypoints": [
+              [
+                4,
+                5
+              ],
+              [
+                1,
+                6
+              ]
+            ]
+          },
+          {
+            "destination": 4,
+            "inner": [
+              1,
+              7
+            ],
+            "outer": [
+              0
+            ],
+            "waypoints": [
+              [
+                3,
+                6
+              ],
+              [
+                2,
+                5
+              ]
+            ]
+          },
+          {
+            "destination": 5,
+            "inner": [
+              0,
+              2,
+              6
+            ],
+            "outer": [],
+            "waypoints": [
+              [
+                1,
+                3
+              ],
+              [
+                4,
+                7
+              ]
+            ]
+          },
+          {
+            "destination": 6,
+            "inner": [
+              0,
+              1,
+              5
+            ],
+            "outer": [],
+            "waypoints": [
+              [
+                2,
+                4
+              ],
+              [
+                3,
+                7
+              ]
+            ]
+          },
+          {
+            "destination": 7,
+            "inner": [
+              3,
+              4
+            ],
+            "outer": [],
+            "waypoints": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ],
+        "warnings": [
+          "bounded-small-v1 destination=7 parent=0 level=1 requested_p=1 achieved_p=0",
+          "experimental sparse/small profile; paper asymptotic performance bounds are not asserted",
+          "irregular active graph; automatic levels use the fixed design degree and declared router count"
+        ]
+      }
+    },
+    "version": 1
+  }
+}

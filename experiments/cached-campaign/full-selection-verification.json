@@ -1,0 +1,30 @@
+{
+  "candidate_sha256": "47b5df89f5bf939e080f28dfbca8839d0c9dfd2e74179e8fd0f23c79b3cc4296",
+  "completed_graphs": 520,
+  "completion_counts": {
+    "built": 234647,
+    "disk_hits": 403,
+    "memory_hits": 710016
+  },
+  "namespace": "61720f5d37fca900130308eacc978b33b0941c1ae8f007e7370cb8012f8537e1",
+  "original_invocation": "a97c96e5cc734056858121618a41d58f",
+  "plan_sha256": "b59585bb0ae7044a8cded0ad7f018ae9f6f721cea99cdce9ac501864d0f64a80",
+  "progress_digest": "0519a1c13f9b91e74f29ba196957083db459e01c52a7df006de94871570c2780",
+  "recovered_from_completed_output": true,
+  "recovery_note": "All graph groups completed and candidate was saved; original final comparison failed because reference was not yet present. This report resumes only that comparison. No computation or timing claims are reconstructed.",
+  "reference_equal": true,
+  "reference_sha256": "47b5df89f5bf939e080f28dfbca8839d0c9dfd2e74179e8fd0f23c79b3cc4296",
+  "selection_digest": "47b5df89f5bf939e080f28dfbca8839d0c9dfd2e74179e8fd0f23c79b3cc4296",
+  "sources": {
+    "analysis/allocation_replication.py": "251698d6ace8a94417b4662992018bb8639a4e46d000795a2280072a66f4aa12",
+    "analysis/joint_maximum_campaign.py": "86f61215b1dfc524a82cc0da5eb4080e1de2b9d3b9143e2014b5b49acfcecf35",
+    "analysis/regime_campaign.py": "e20e4c8f5d51898edc6f0ba8215836800f414fa13d760158d69ffa379c61e4f5",
+    "analysis/regime_protocol.py": "5d6a6ba7f12ffad39e361a614a792d6e0837f53bb24a65bc075e27b9fdc1e2b2",
+    "analysis/regime_statistics.py": "3678954cd1e421061cb770516810c50c3e0f751001858d41d88fd25ed7143af3",
+    "experiments/selection/profile_selector.py": "be457780eda219eb08fb44f17498364bf8bb042d16e97c5c9600e7cc24ea2c39",
+    "experiments/selection/selector.py": "fab8b9d6870b509fa4e1641c7008b2a18b7e5a626fbca9f93446e0baea96e5d4",
+    "experiments/selection/test_selector.py": "8d1810f51e269b20111f05732cb3f11768599856681889666b826defb399f4df",
+    "experiments/selection/verify_selector.py": "94a51f9128ccaa4497ead9c85c7818acdd8144fd3b30d937fd37a12698db8457"
+  },
+  "version": 1
+}

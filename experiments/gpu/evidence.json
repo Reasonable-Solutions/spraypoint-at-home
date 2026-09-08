@@ -1,0 +1,1070 @@
+{
+  "binary_sha256": "0f0fb34f9d26a2651ecf2cb35bb74ab804a7353f912c6c958dc4c35fdf62aa20",
+  "campaign_plan_sha256": "b59585bb0ae7044a8cded0ad7f018ae9f6f721cea99cdce9ac501864d0f64a80",
+  "campaign_sources_unchanged": true,
+  "jj_snapshot_at_receipt": "onwlvzlylstnzrykmqpxplrvzpzkokpm 94781e9e0743d5a9e7c4a75ecc76592c15cbf775",
+  "limitations": "Feasibility measurements with the CPU campaign running concurrently. Three repeats, not a campaign throughput estimate. v1 sequential-per-sample n256 SprayPoint failed with OpenCL -5 and i915 context reset; v1 is incomplete. v2 uses bounded parallel-flow dispatch plus timed CPU reduction; v3 retains buffers across those bounded dispatches.",
+  "prototype_sources_sha256": {
+    "experiments/gpu/Cargo.lock": "112bc2e440034d7feb100fbf021a606a2462ee96153e85c69c981bc0230fac06",
+    "experiments/gpu/Cargo.toml": "bf16378fca1c4fa66ef0997c1c2cb2be5c852df2405649ab93ec4c30379a011a",
+    "experiments/gpu/archive.py": "01a209528ede61b62c6571f58f10b124fc990e730ec741f002d7a3b4b0bb8d01",
+    "experiments/gpu/receipt.py": "72d77b8a45c832ad26410290beb279c3ea38a88a849633ee6ec10f4c2c1a1145",
+    "experiments/gpu/run.sh": "2caaf93468b0e22256bd842e22e965aca9e24c76b3bdd2a7895d6ef603eb01f5",
+    "experiments/gpu/shell.nix": "2fe80691b4b09f6dc475bc962a2d85c2bcf5e0434292b061cee95cfc4aa53045",
+    "experiments/gpu/src/kernel.cl": "db6471e07e834a117934abb161571d68471329c07a85baba05403e7f55ea099d",
+    "experiments/gpu/src/lib.rs": "a08734b891b8d300731e1d8cfd68c86250e7e8e15839b13107d7d2151d45cc1e",
+    "experiments/gpu/src/main.rs": "0b0f5c0e88d0bb932f21bcb5186612a6a2339aa78b4e38d579e16bf6bee97cff",
+    "experiments/gpu/src/opencl.rs": "1f7325dfdd58f73eabb848e1eff5a5334931d91fa0f208905f361da9c0c008a4",
+    "experiments/gpu/tests/equivalence.rs": "02ebaf22f3f65ef00ec97f4d7419a9e34a0aae07a1d8438e9169b0ca9fd15605"
+  },
+  "receipts": {
+    "target/gpu-bench-v1/device.json": {
+      "data": {
+        "device": "Intel(R) Arc(TM) Graphics",
+        "driver": "26.31.039395",
+        "runtime_and_compile_seconds": 0.019684272
+      },
+      "sha256": "ce46b0a342cf139c53f61095f8059c9142a9f13b9b1b1f29500ab4753656bf16"
+    },
+    "target/gpu-bench-v1/failure.json": {
+      "data": {
+        "case": "n256-spraypoint",
+        "error": "OpenCL readback: -5",
+        "interpretation": "Sequential-per-realization layout exceeded practical GPU execution limits; failure is not a completed benchmark or a routing failure. Later bounded parallel-flow layouts completed this case.",
+        "kernel_evidence": "i915 GPU HANG ecode 12:10:85def5fa; spraypoint-gpu context reset",
+        "kernel_log_time": "2026-09-10 12:08:22 CEST",
+        "status": "gpu_dispatch_failed",
+        "version": 1
+      },
+      "sha256": "bd566e4fe3b2a31a5d7a1f4830f2ce382d29c6a4c73d57b8613befd11947c175"
+    },
+    "target/gpu-bench-v1/n16-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.152007495,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.00196301,
+          0.002611765,
+          0.002022559
+        ],
+        "flows": 64,
+        "gpu_upload_dispatch_readback_seconds": [
+          0.152422397,
+          0.150747131,
+          0.151847966
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.013319631821739385,
+        "median_tracer_over_gpu": 0.05161142560184177,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.015274724,
+        "request_digest": "adc91339e5a056f23d7cc7eee6927176e61e39825ea2679312261842965e4504",
+        "routing": "spf_ecmp",
+        "sample_digest": "aad44994d0382dc9c02bf21e2c5f7bfeed902f4c62efe32c158d44980a33110e",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.009665259,
+          0.00783709,
+          0.007329388
+        ],
+        "version": 1
+      },
+      "sha256": "76251b30f81f150432f84a45eba0956c2e7bb894f621479bec8d57711705aa40"
+    },
+    "target/gpu-bench-v1/n16-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.862179157,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.011704023,
+          0.008459801,
+          0.008292915
+        ],
+        "flows": 64,
+        "gpu_upload_dispatch_readback_seconds": [
+          0.848081049,
+          0.845366486,
+          0.847058229
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.009987272079261034,
+        "median_tracer_over_gpu": 0.02902312398171625,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.020315119,
+        "request_digest": "031a112010e39ad1063ddae9c40182b8f6ddc94ca83b1fee075dfdb1f3754146",
+        "routing": "spraypoint",
+        "sample_digest": "be902093d5b61f7bac9a6f38a07dc7b6c545d0b4d558616e80d762007884b739",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.029444563,
+          0.023013643,
+          0.024584276
+        ],
+        "version": 1
+      },
+      "sha256": "776fa694ae1f756684f8d7c7de371d0f45d51d1f8ce9278b507973b32dcfdff1"
+    },
+    "target/gpu-bench-v1/n256-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 4.281136336,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 1536,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.057029044,
+          0.061912248,
+          0.082802108
+        ],
+        "flows": 1024,
+        "gpu_upload_dispatch_readback_seconds": [
+          4.275240183,
+          4.314648813,
+          4.421514129
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.01434931339335404,
+        "median_tracer_over_gpu": 0.17500416481752717,
+        "n": 256,
+        "preparation_including_reference_validation_seconds": 1.523875507,
+        "request_digest": "610f90909bfb2a236ae63286bb40f5143ce3d957d9d61bb2b4263e2fc6c9677f",
+        "routing": "spf_ecmp",
+        "sample_digest": "d3113dfab9934e877557ab7338f9c7b536f649a366476223ffef335ae2d19e3d",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.755081512,
+          0.668026403,
+          0.943484842
+        ],
+        "version": 1
+      },
+      "sha256": "f3771a53da1775fa5994173080209d4fec95f17c0f5b5156a556bf51862af133"
+    },
+    "target/gpu-bench-v1/n64-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.786985772,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.010130593,
+          0.01532731,
+          0.014050543
+        ],
+        "flows": 256,
+        "gpu_upload_dispatch_readback_seconds": [
+          0.777038258,
+          0.777589868,
+          0.775980848
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.018082176592133768,
+        "median_tracer_over_gpu": 0.10169063001271167,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.117231307,
+        "request_digest": "d89649b53ef8016707988ecfab8ef43ffd03c9baf684406704a6bdbf33242b11",
+        "routing": "spf_ecmp",
+        "sample_digest": "cadaf254ab11a45a443207255f583dc9831527a0ba645ce3388085ef28ce0b13",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.07901751,
+          0.085762545,
+          0.078854715
+        ],
+        "version": 1
+      },
+      "sha256": "0890c0560b494d2955c82aa70ee974a32d8f7feffd0d085df997ca4300b56699"
+    },
+    "target/gpu-bench-v1/n64-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 4.259201911,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.028008531,
+          0.126157811,
+          0.034063947
+        ],
+        "flows": 256,
+        "gpu_upload_dispatch_readback_seconds": [
+          4.240055613,
+          4.241365992,
+          4.235758735
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.008033844390049984,
+        "median_tracer_over_gpu": 0.05501588759468,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.209858261,
+        "request_digest": "365ba3656af55d41e31225873a1fd0497f19475c8e917cf2954295b3e434490e",
+        "routing": "spraypoint",
+        "sample_digest": "5c1f70ccbc08793985e6e916db90a39cbf1a0d0add5ab5c977ce8480493d6e76",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.22865425,
+          0.399108176,
+          0.233270423
+        ],
+        "version": 1
+      },
+      "sha256": "8817c05900cbfe1d96e4b31256efcf105ae312e090bbab570133117170e82299"
+    },
+    "target/gpu-bench-v1/n8-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.018958375,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.000278536,
+          0.000320145,
+          0.000256055
+        ],
+        "flows": 32,
+        "gpu_upload_dispatch_readback_seconds": [
+          0.011920906,
+          0.013075617,
+          0.01145461
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.02336533817144435,
+        "median_tracer_over_gpu": 0.25176970609448646,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.002760627,
+        "request_digest": "8569bf67aea2975ad472eee0da388919fc14fa75b50b175d6894ffc2ff61bcbd",
+        "routing": "spf_ecmp",
+        "sample_digest": "9ffc3a572d7bd2fbeb771088d0aaa3bae9a59396b61a1c3624b3dab8bca2beb6",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.002831418,
+          0.003001323,
+          0.003285356
+        ],
+        "version": 1
+      },
+      "sha256": "1c4a6fcaa9d679ef464d98fd7669bb5cf0a4074289dbb80da12acafab1f17417"
+    },
+    "target/gpu-bench-v1/n8-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.236769727,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.002599459,
+          0.004564374,
+          0.002395279
+        ],
+        "flows": 32,
+        "gpu_upload_dispatch_readback_seconds": [
+          0.237275555,
+          0.238899509,
+          0.237654866
+        ],
+        "kernel_digest": "d7d8a85ada2ccbc16e7e15630fb6cdeeb4995402a60946e342b78e3d78e29cf7",
+        "median_flat_cpu_over_gpu": 0.010937958240669898,
+        "median_tracer_over_gpu": 0.03548460901280263,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.00685444,
+        "request_digest": "5660480938e277b9a16ade99523a3d258bdff36398dce529e24640c07a9b43c0",
+        "routing": "spraypoint",
+        "sample_digest": "7f713e7aac1b0dfc99baa3c575c3daa9e1f3b1c80065011ffdcb0fbcc1335832",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU; realization only; GPU includes upload/readback; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.006692835,
+          0.009433099,
+          0.00843309
+        ],
+        "version": 1
+      },
+      "sha256": "dcb2ac51563a85456eed805e88742025d4e887ceb97a29e400c0d56c6c34a2fe"
+    },
+    "target/gpu-bench-v2/device.json": {
+      "data": {
+        "device": "Intel(R) Arc(TM) Graphics",
+        "driver": "26.31.039395",
+        "runtime_and_compile_seconds": 0.025628275
+      },
+      "sha256": "26aa54316f7e644c23c07fa1bc6fe4f604cbc4300112262770a15757248587aa"
+    },
+    "target/gpu-bench-v2/n16-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.022706818,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.002096002,
+          0.002384706,
+          0.002651968
+        ],
+        "flows": 64,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.020216653,
+          0.025517942,
+          0.024556405
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 2,
+        "median_flat_cpu_over_gpu": 0.09711136463175289,
+        "median_tracer_over_gpu": 0.3863177040776123,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.011450459,
+        "request_digest": "adc91339e5a056f23d7cc7eee6927176e61e39825ea2679312261842965e4504",
+        "routing": "spf_ecmp",
+        "sample_digest": "aad44994d0382dc9c02bf21e2c5f7bfeed902f4c62efe32c158d44980a33110e",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.009486574,
+          0.010254224,
+          0.007523812
+        ],
+        "version": 1
+      },
+      "sha256": "c212f0dc0c2e34c09c494c1e34096014a1dd988f56e34f6545d6253ac024b7a8"
+    },
+    "target/gpu-bench-v2/n16-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.054824821,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.010474917,
+          0.007323357,
+          0.008677066
+        ],
+        "flows": 64,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.042607289,
+          0.042797094,
+          0.054101444
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 4,
+        "median_flat_cpu_over_gpu": 0.20274895300134163,
+        "median_tracer_over_gpu": 0.44222163775886275,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.02259999,
+        "request_digest": "031a112010e39ad1063ddae9c40182b8f6ddc94ca83b1fee075dfdb1f3754146",
+        "routing": "spraypoint",
+        "sample_digest": "be902093d5b61f7bac9a6f38a07dc7b6c545d0b4d558616e80d762007884b739",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.018878307,
+          0.018925801,
+          0.019153112
+        ],
+        "version": 1
+      },
+      "sha256": "d9a8b63809aaad25a76ff3f191c90d068a67f29037cf6771993ecf0ef290b459"
+    },
+    "target/gpu-bench-v2/n256-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.975050175,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 1536,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.061317522,
+          0.138800982,
+          0.085870814
+        ],
+        "flows": 1024,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.942867869,
+          0.95194885,
+          1.352127164
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 5,
+        "median_flat_cpu_over_gpu": 0.09020528151276196,
+        "median_tracer_over_gpu": 1.372271875742063,
+        "n": 256,
+        "preparation_including_reference_validation_seconds": 1.368128067,
+        "request_digest": "610f90909bfb2a236ae63286bb40f5143ce3d957d9d61bb2b4263e2fc6c9677f",
+        "routing": "spf_ecmp",
+        "sample_digest": "d3113dfab9934e877557ab7338f9c7b536f649a366476223ffef335ae2d19e3d",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.682689488,
+          1.664873915,
+          1.3063326339999999
+        ],
+        "version": 1
+      },
+      "sha256": "bd7f82ab9c1c75c0f6dfeb8ae84871194f4e93f2def835cc882d9cf8ad19a600"
+    },
+    "target/gpu-bench-v2/n256-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 1.365184716,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 1536,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.240233766,
+          0.248135136,
+          0.212366125
+        ],
+        "flows": 1024,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          1.304858382,
+          1.351604301,
+          1.6321407940000001
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 7,
+        "median_flat_cpu_over_gpu": 0.17773971703275895,
+        "median_tracer_over_gpu": 1.6612981494204346,
+        "n": 256,
+        "preparation_including_reference_validation_seconds": 3.695016775,
+        "request_digest": "423487d64bfa2e427de2c60a5fe873ec3b02b162e2234372188a8266cd14dd0e",
+        "routing": "spraypoint",
+        "sample_digest": "368394cda0f959930fac3085d6296b9c68bae66d895b67471ce2b2c2ca84e769",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          2.198829467,
+          2.390304727,
+          2.245417724
+        ],
+        "version": 1
+      },
+      "sha256": "a68a09506cab548f5cd058c1b2bc6d837fca38cd1d4d88e532aa8d6c2bded9e6"
+    },
+    "target/gpu-bench-v2/n64-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.131820946,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.010509862,
+          0.011567061,
+          0.012177956
+        ],
+        "flows": 256,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.129153336,
+          0.44311037,
+          0.116528278
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 4,
+        "median_flat_cpu_over_gpu": 0.08956068312474716,
+        "median_tracer_over_gpu": 0.505735980369876,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.090066443,
+        "request_digest": "d89649b53ef8016707988ecfab8ef43ffd03c9baf684406704a6bdbf33242b11",
+        "routing": "spf_ecmp",
+        "sample_digest": "cadaf254ab11a45a443207255f583dc9831527a0ba645ce3388085ef28ce0b13",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.062007278,
+          0.069414686,
+          0.065317489
+        ],
+        "version": 1
+      },
+      "sha256": "ab5fa2b7d6d01682afcdbf3e452117b38ee9a280be2bd653b778e6c9078d1943"
+    },
+    "target/gpu-bench-v2/n64-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.226398758,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.037260002,
+          0.032577803,
+          0.030084049
+        ],
+        "flows": 256,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.214369363,
+          0.204200827,
+          0.234155719
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 6,
+        "median_flat_cpu_over_gpu": 0.15197042405728473,
+        "median_tracer_over_gpu": 0.9778206086286686,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.473992755,
+        "request_digest": "365ba3656af55d41e31225873a1fd0497f19475c8e917cf2954295b3e434490e",
+        "routing": "spraypoint",
+        "sample_digest": "5c1f70ccbc08793985e6e916db90a39cbf1a0d0add5ab5c977ce8480493d6e76",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.225894489,
+          0.209614781,
+          0.183339181
+        ],
+        "version": 1
+      },
+      "sha256": "3091b04a5fe3dea94ae66dbebc3ae705ef8d38d878e48686e0949af6ebd973bc"
+    },
+    "target/gpu-bench-v2/n8-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.014613168,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.000265551,
+          0.000359947,
+          0.000342113
+        ],
+        "flows": 32,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.007267061,
+          0.009178936,
+          0.015926862
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 2,
+        "median_flat_cpu_over_gpu": 0.037271531253731366,
+        "median_tracer_over_gpu": 0.35701621625861646,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.002838905,
+        "request_digest": "8569bf67aea2975ad472eee0da388919fc14fa75b50b175d6894ffc2ff61bcbd",
+        "routing": "spf_ecmp",
+        "sample_digest": "9ffc3a572d7bd2fbeb771088d0aaa3bae9a59396b61a1c3624b3dab8bca2beb6",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.003471231,
+          0.003277029,
+          0.002519945
+        ],
+        "version": 1
+      },
+      "sha256": "cf61aea9453ca211d0d680a66ff2683c1f7961451495966e7bf0e257b301b70b"
+    },
+    "target/gpu-bench-v2/n8-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.019160341,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.002753635,
+          0.004500799,
+          0.0023699
+        ],
+        "flows": 32,
+        "gpu_layout": "parallel-flow-v2-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.018242748,
+          0.017400955,
+          0.019000909
+        ],
+        "kernel_digest": "94b5d4d013c1499635babf81869fe59e1cb39abd131935460cb523a436eea9f7",
+        "maximum_fib_hops": 3,
+        "median_flat_cpu_over_gpu": 0.15094409022149513,
+        "median_tracer_over_gpu": 0.34603213287822643,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.010513241,
+        "request_digest": "5660480938e277b9a16ade99523a3d258bdff36398dce529e24640c07a9b43c0",
+        "routing": "spraypoint",
+        "sample_digest": "7f713e7aac1b0dfc99baa3c575c3daa9e1f3b1c80065011ffdcb0fbcc1335832",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.009146247,
+          0.006312577,
+          0.005236378
+        ],
+        "version": 1
+      },
+      "sha256": "b64797f88c413af78a0d33b75b5377cb0da6bcb8eaba52204c63d661ff9f2bb4"
+    },
+    "target/gpu-bench-v3/device.json": {
+      "data": {
+        "device": "Intel(R) Arc(TM) Graphics",
+        "driver": "26.31.039395",
+        "runtime_and_compile_seconds": 0.047810135
+      },
+      "sha256": "21d3717af224aa3842273934e14e80f08e0c338a61fb5291d795e788514d3ad5"
+    },
+    "target/gpu-bench-v3/n16-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.020001018,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.002429343,
+          0.003678206,
+          0.00195006
+        ],
+        "flows": 64,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.015504803,
+          0.015159671,
+          0.021487589
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 2,
+        "median_flat_cpu_over_gpu": 0.15668325485980056,
+        "median_tracer_over_gpu": 0.6074855643119104,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.015258472,
+        "request_digest": "adc91339e5a056f23d7cc7eee6927176e61e39825ea2679312261842965e4504",
+        "routing": "spf_ecmp",
+        "sample_digest": "aad44994d0382dc9c02bf21e2c5f7bfeed902f4c62efe32c158d44980a33110e",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.009250807,
+          0.009491998,
+          0.009418944
+        ],
+        "version": 1
+      },
+      "sha256": "73bb893b87a5746580929dbfb25a671b8f7e8d4fdf798ab3570ba06c16c3e64d"
+    },
+    "target/gpu-bench-v3/n16-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.040410945,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 96,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.012163341,
+          0.009456706,
+          0.014465902
+        ],
+        "flows": 64,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.040650317,
+          0.039264419,
+          0.038098865
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 4,
+        "median_flat_cpu_over_gpu": 0.3097802364018171,
+        "median_tracer_over_gpu": 0.6896924413933134,
+        "n": 16,
+        "preparation_including_reference_validation_seconds": 0.024613756,
+        "request_digest": "031a112010e39ad1063ddae9c40182b8f6ddc94ca83b1fee075dfdb1f3754146",
+        "routing": "spraypoint",
+        "sample_digest": "be902093d5b61f7bac9a6f38a07dc7b6c545d0b4d558616e80d762007884b739",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.036124239,
+          0.027080373,
+          0.026591064
+        ],
+        "version": 1
+      },
+      "sha256": "a85aee0e102f8d3bcb7effc136e7154ebb78f3e8d94628af6ef880e12a212414"
+    },
+    "target/gpu-bench-v3/n256-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.520854809,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 1536,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.080132545,
+          0.098891223,
+          0.077131223
+        ],
+        "flows": 1024,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          1.179856855,
+          0.494793494,
+          0.495280245
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 5,
+        "median_flat_cpu_over_gpu": 0.16179233031997875,
+        "median_tracer_over_gpu": 2.5876950270851204,
+        "n": 256,
+        "preparation_including_reference_validation_seconds": 2.59163856,
+        "request_digest": "610f90909bfb2a236ae63286bb40f5143ce3d957d9d61bb2b4263e2fc6c9677f",
+        "routing": "spf_ecmp",
+        "sample_digest": "d3113dfab9934e877557ab7338f9c7b536f649a366476223ffef335ae2d19e3d",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          1.348628675,
+          1.281634227,
+          1.273755833
+        ],
+        "version": 1
+      },
+      "sha256": "a8336c7c3c285cc5016650f7cb01189947f5fb569d795718546e8636738d8e7f"
+    },
+    "target/gpu-bench-v3/n256-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.836027322,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 1536,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.286970801,
+          0.27242134,
+          0.13131717
+        ],
+        "flows": 1024,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.962216948,
+          0.793347368,
+          1.1287938020000001
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 7,
+        "median_flat_cpu_over_gpu": 0.2831184179058962,
+        "median_tracer_over_gpu": 1.644336189763309,
+        "n": 256,
+        "preparation_including_reference_validation_seconds": 3.674211064,
+        "request_digest": "423487d64bfa2e427de2c60a5fe873ec3b02b162e2234372188a8266cd14dd0e",
+        "routing": "spraypoint",
+        "sample_digest": "368394cda0f959930fac3085d6296b9c68bae66d895b67471ce2b2c2ca84e769",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          2.38370865,
+          1.58220815,
+          1.529329073
+        ],
+        "version": 1
+      },
+      "sha256": "2e118e9309f21011079ee399747477f0c0f76b34c1df3dd5ab28be7088c275c6"
+    },
+    "target/gpu-bench-v3/n64-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.097552175,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.010190051,
+          0.015349499,
+          0.013433883
+        ],
+        "flows": 256,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.076312599,
+          0.077168935,
+          0.07583022
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 4,
+        "median_flat_cpu_over_gpu": 0.1760375504967404,
+        "median_tracer_over_gpu": 1.1977899219498473,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.122367253,
+        "request_digest": "d89649b53ef8016707988ecfab8ef43ffd03c9baf684406704a6bdbf33242b11",
+        "routing": "spf_ecmp",
+        "sample_digest": "cadaf254ab11a45a443207255f583dc9831527a0ba645ce3388085ef28ce0b13",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.075327417,
+          0.106893606,
+          0.091406462
+        ],
+        "version": 1
+      },
+      "sha256": "1826550a315b4eb7519c7d85b11cb676939daee4857f902a8dda066f4bc1c68d"
+    },
+    "target/gpu-bench-v3/n64-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.182881038,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 384,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.042408273,
+          0.084891777,
+          0.03851221
+        ],
+        "flows": 256,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.178184577,
+          0.213712337,
+          0.192200173
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 6,
+        "median_flat_cpu_over_gpu": 0.22064638308103918,
+        "median_tracer_over_gpu": 1.33193019030217,
+        "n": 64,
+        "preparation_including_reference_validation_seconds": 0.355589455,
+        "request_digest": "365ba3656af55d41e31225873a1fd0497f19475c8e917cf2954295b3e434490e",
+        "routing": "spraypoint",
+        "sample_digest": "5c1f70ccbc08793985e6e916db90a39cbf1a0d0add5ab5c977ce8480493d6e76",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.253088761,
+          0.312186591,
+          0.255997213
+        ],
+        "version": 1
+      },
+      "sha256": "c3417d45d0847b6567a5f11b30a7b3131f192dec8f029f03dc5ff9ac30870b14"
+    },
+    "target/gpu-bench-v3/n8-ecmp-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.033980271,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.000307367,
+          0.000314621,
+          0.000253976
+        ],
+        "flows": 32,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.006619059,
+          0.008164187,
+          0.007312897
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 2,
+        "median_flat_cpu_over_gpu": 0.04203081213915635,
+        "median_tracer_over_gpu": 0.4242340620960476,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.007074521,
+        "request_digest": "8569bf67aea2975ad472eee0da388919fc14fa75b50b175d6894ffc2ff61bcbd",
+        "routing": "spf_ecmp",
+        "sample_digest": "9ffc3a572d7bd2fbeb771088d0aaa3bae9a59396b61a1c3624b3dab8bca2beb6",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.00310238,
+          0.002583171,
+          0.003876401
+        ],
+        "version": 1
+      },
+      "sha256": "482e56608489af356f097b81a4b552fbda0aebf746d3762236942495513a6cbf"
+    },
+    "target/gpu-bench-v3/n8-spraypoint-result.json": {
+      "data": {
+        "cold_gpu_upload_dispatch_readback_seconds": 0.172800024,
+        "device": "Intel(R) Arc(TM) Graphics",
+        "directional_edges": 24,
+        "driver": "26.31.039395",
+        "exact_match": true,
+        "flat_cpu_seconds": [
+          0.004799776,
+          0.004269232,
+          0.002747759
+        ],
+        "flows": 32,
+        "gpu_layout": "parallel-flow-v3-resident-batch-host-reduction",
+        "gpu_upload_dispatch_readback_seconds": [
+          0.029391411,
+          0.03082389,
+          0.023666773
+        ],
+        "kernel_digest": "fb7d76a39f17dc5484ef2bdc7bd2b98ce58ccb5dd9d61356b561dc3d3c5f7ee4",
+        "maximum_fib_hops": 3,
+        "median_flat_cpu_over_gpu": 0.1452544078268308,
+        "median_tracer_over_gpu": 0.25634934641280066,
+        "n": 8,
+        "preparation_including_reference_validation_seconds": 0.013005825,
+        "request_digest": "5660480938e277b9a16ade99523a3d258bdff36398dce529e24640c07a9b43c0",
+        "routing": "spraypoint",
+        "sample_digest": "7f713e7aac1b0dfc99baa3c575c3daa9e1f3b1c80065011ffdcb0fbcc1335832",
+        "samples": 256,
+        "scope": "single CPU thread vs GPU+host reduction; realization only; GPU timing includes upload/readback and CPU load reduction; construction, expected moments, serialization, scheduling and runtime compilation excluded from timed realization; concurrent campaign contention uncontrolled",
+        "tracer_seconds": [
+          0.007534469,
+          0.006006017,
+          0.009222777
+        ],
+        "version": 1
+      },
+      "sha256": "4b4f871e4f473adfe707f58470c11fd02f5352cf909b2ce0773dac34a19ead41"
+    },
+    "target/gpu-replay-v3-241a0d11b51e00892fec760623c63f87f04475caa5e9f0aa2ce161355cd12328/verification.json": {
+      "data": {
+        "binary_sha256": "0f0fb34f9d26a2651ecf2cb35bb74ab804a7353f912c6c958dc4c35fdf62aa20",
+        "exact_archive_match": true,
+        "forwarding_digest": "26f0cb01b904ea30511827a2af298f95f4487a10414725538150ee3f500e1698",
+        "job": "241a0d11b51e00892fec760623c63f87f04475caa5e9f0aa2ce161355cd12328",
+        "job_metadata": {
+          "cohort": "discovery",
+          "graph": "n16-d3-discovery-0-long-switch",
+          "parameter": "p2-h2-l1",
+          "params": [
+            2,
+            2,
+            1
+          ],
+          "profile": "primary",
+          "routing": "spraypoint",
+          "routing_seed": 11354510562887989776,
+          "state": "edge-after",
+          "stratum": "n16-d3-long-switch"
+        },
+        "samples_per_workload": [
+          256,
+          256,
+          256,
+          256
+        ],
+        "version": 1
+      },
+      "sha256": "d70f28c6ee34bda82d92923eeda0339efad266856f961ba7dfa41cbdf87ac044"
+    },
+    "target/gpu-replay-v3-477c8feb0ff3e2385943d7777accdf68fb8fda74252c6580d1b8d0005a7c6001/verification.json": {
+      "data": {
+        "binary_sha256": "0f0fb34f9d26a2651ecf2cb35bb74ab804a7353f912c6c958dc4c35fdf62aa20",
+        "exact_archive_match": true,
+        "forwarding_digest": "6d11b363887a38a306efa325f1fdb1b9a459bda41d1a2d4e32798397717f4ff4",
+        "job": "477c8feb0ff3e2385943d7777accdf68fb8fda74252c6580d1b8d0005a7c6001",
+        "job_metadata": {
+          "cohort": "discovery",
+          "graph": "n256-d3-discovery-0-long-switch",
+          "parameter": "p2-h2-l1",
+          "params": [
+            2,
+            2,
+            1
+          ],
+          "profile": "primary",
+          "routing": "spraypoint",
+          "routing_seed": 11354510562887989776,
+          "state": "intact",
+          "stratum": "n256-d3-long-switch"
+        },
+        "samples_per_workload": [
+          256,
+          256,
+          256,
+          256
+        ],
+        "version": 1
+      },
+      "sha256": "d9861655eb793eceff6108a4d796cd2fdb962352422c3a27d189a1674113cc2a"
+    },
+    "target/gpu-replay-v3-87a52ef77d4373e532fde03fdfd9279ed8a30191d4bce57623473f0165fc85bb/verification.json": {
+      "data": {
+        "binary_sha256": "0f0fb34f9d26a2651ecf2cb35bb74ab804a7353f912c6c958dc4c35fdf62aa20",
+        "exact_archive_match": true,
+        "forwarding_digest": "b29078bebff3d7e31ba23d637a674565c79e8d7abcfcc1e599065f11cdebaf7c",
+        "job": "87a52ef77d4373e532fde03fdfd9279ed8a30191d4bce57623473f0165fc85bb",
+        "job_metadata": {
+          "cohort": "discovery",
+          "graph": "n16-d3-discovery-0-long-switch",
+          "parameter": "p2-h2-l1",
+          "params": [
+            2,
+            2,
+            1
+          ],
+          "profile": "primary",
+          "routing": "spraypoint",
+          "routing_seed": 11354510562887989776,
+          "state": "intact",
+          "stratum": "n16-d3-long-switch"
+        },
+        "samples_per_workload": [
+          256,
+          256,
+          256,
+          256
+        ],
+        "version": 1
+      },
+      "sha256": "28e82bd96df460dd02cef0f1786b4f67a50cedd6647e18ced4b0543b5b88ccd8"
+    },
+    "target/gpu-replay-v3-c91037698cdd3eafd38cd79187f6addfdcc4363909fffedd6ef2408c4b1feeca/verification.json": {
+      "data": {
+        "binary_sha256": "0f0fb34f9d26a2651ecf2cb35bb74ab804a7353f912c6c958dc4c35fdf62aa20",
+        "exact_archive_match": true,
+        "forwarding_digest": "1a5ad2aeac8738877855ffe4d1544dc59c5af731acd45de085e554ebc1a0642f",
+        "job": "c91037698cdd3eafd38cd79187f6addfdcc4363909fffedd6ef2408c4b1feeca",
+        "job_metadata": {
+          "cohort": "discovery",
+          "graph": "n16-d3-discovery-0-long-switch",
+          "parameter": "p2-h2-l1",
+          "params": [
+            2,
+            2,
+            1
+          ],
+          "profile": "primary",
+          "routing": "spraypoint",
+          "routing_seed": 11354510562887989776,
+          "state": "node-after",
+          "stratum": "n16-d3-long-switch"
+        },
+        "samples_per_workload": [
+          256,
+          256,
+          256,
+          256
+        ],
+        "version": 1
+      },
+      "sha256": "fce034fcdc35cc638a5d92e18f68f0c4ddf1d0269c2bef7ef50d2f6979052763"
+    }
+  },
+  "root_lockfiles_sha256": {
+    "Cargo.lock": "2ae921d805ad549abfd640cc9dc3b783abc1d32a8bc88e177398b0ff8f25d151",
+    "flake.lock": "76093215c20e06541beef249097a9bd0c6614e434958439a8b60bdd6096f0f05"
+  },
+  "version": 1
+}

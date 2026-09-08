@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "local_dataset": "target/small-v1",
+  "plan": {
+    "config": {
+      "canonical_labeler": "nauty_dense",
+      "nauty_version": "2.9.3",
+      "version": 1,
+      "min_n": 2,
+      "max_n": 8,
+      "routing_seeds": [
+        0,
+        1,
+        42,
+        72555
+      ],
+      "traffic_seed": 909,
+      "flow_seed": 271828,
+      "graphs_per_stratum": 2,
+      "include_named": true,
+      "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 01b1802ec94ee199a3ce88db602f61bf46fb2a79",
+      "source_digest": "437cccc53a6762264b9066e8f0339cc165afcf38c5117651c295b3bac6604e6b"
+    },
+    "graph_counts": {
+      "2": 1,
+      "3": 2,
+      "4": 6,
+      "5": 21,
+      "6": 112,
+      "7": 853,
+      "8": 11117
+    },
+    "graphs": 12112,
+    "deep_graphs": 130,
+    "construction_cases": 2020152,
+    "measurement_cases": 794400,
+    "failure_graphs": 5907
+  },
+  "summary": {
+    "graphs": 12112,
+    "observations": 2814552,
+    "statuses": {
+      "success": 2468944,
+      "unsupported_construction": 345608
+    },
+    "measured_cases": 745926,
+    "delivered_flows": 106896952,
+    "physically_unreachable_flows": 25076649,
+    "restored_cases": 726042
+  },
+  "coverage": {
+    "construction_success": 1723018,
+    "construction_unsupported": 297134,
+    "measurement_scheduled": 794400,
+    "measurement_success": 745926,
+    "measurement_unsupported": 48474,
+    "routing_correctness_failures": 0,
+    "restoration_comparisons_include_zero_failure_cases": true
+  },
+  "sha256": {
+    "config.json": "f685015859c09dc9eb34d6c0698adb022e3344854baf47c64e6b25a31fbf679d",
+    "plan.json": "0c551f761247b9221317edc300e8e35cc6fc5d1421038afcd61da5d3e8582f12",
+    "catalog.jsonl": "becfda9b445bb86ac4efcff865e42ac9995139c7af6e3ac76547e6e948f6b6f1",
+    "observations.jsonl": "782a13498f096c85e3e26db04dc0aa0469e716db9d1560acafa41de0a5fb156a",
+    "summary.json": "22ac85dd0f04f48456b772fbb259a54be17e0e2894206f7474451c1b1e928e01"
+  },
+  "verification": {
+    "rust_nextest": {
+      "tests": 86,
+      "passed": 86,
+      "features": "workspace all-features, vpp development shell"
+    },
+    "clippy": "workspace all targets, all features; warnings denied",
+    "hakari": "verified",
+    "independent_reference": {
+      "graphs": 142,
+      "max_n": 6,
+      "networkx": "3.6.1",
+      "codecs": "nauty copyg graph6/sparse6; dense/sparse/Traces canonical uniqueness"
+    },
+    "nix": "new package/check derivations evaluated; no VM checks run",
+    "replay": "cross-process byte identity; 100 in-process repeats; checkpoint resume byte identity"
+  }
+}

@@ -1,0 +1,220 @@
+{
+  "selection": "largest held-out win-to-loss ratio span among equal-size 16-flow h2/ECMP cases with only pair assignment changed; outcome-selected diagnostic",
+  "witness": {
+    "graph_id": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+    "high": {
+      "baseline": {
+        "actual": {
+          "delivered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "demand_weighted_mean_hops": 3.158974358974359,
+          "mean_sampled_paths": 2.625,
+          "offered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "peak_utilization": {
+            "denominator": 6500,
+            "numerator": 21
+          },
+          "total_link_demand": 50.54358974358974
+        },
+        "case_digest": "25a1c2ec1fc15d5d0142993f72e48a56f2a548744c13c29fefe672c6cc9a1438",
+        "effective_flows_per_pair": 16.0,
+        "effective_flows_total": 73.93364928909952,
+        "effective_pairs": 4.620853080568717,
+        "error": null,
+        "expected": {
+          "model": "independent-weighted-nexthop-v1",
+          "peak_expected_utilization": 0.0037794871794871792,
+          "peak_to_mean": 3.589285714285715,
+          "total_link_demand": 50.543589743589735
+        },
+        "flow_digest": "6c0a19e944453bb5f0e5ca1233a4b5f9004adb6b67a723f0fcc3ae31409c12ef",
+        "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+        "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+        "pair_demand_digest": "1b30bd840a6badea09415eb40199b80e5593fce84e2556dd35daea62ae435a9a",
+        "treatment": {
+          "base": {
+            "flow_ids": 16,
+            "flow_seed": 271829,
+            "h": 1,
+            "routing": "spf_ecmp",
+            "routing_seed": 42,
+            "traffic": "permutation",
+            "traffic_seed": 909
+          },
+          "pair_seed": 9001,
+          "size_seed": 12345,
+          "sizes": "equal"
+        }
+      },
+      "baseline_index": 326,
+      "expected_ratio": 1.052238805970149,
+      "pair_seed": 9001,
+      "ratio": 1.2412698412698415,
+      "spray": {
+        "actual": {
+          "delivered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "demand_weighted_mean_hops": 3.9903846153846154,
+          "mean_sampled_paths": 6.0625,
+          "offered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "peak_utilization": {
+            "denominator": 97500,
+            "numerator": 391
+          },
+          "total_link_demand": 63.84615384615385
+        },
+        "case_digest": "49a44deba0236c07341ebd8e45aa620eefe8973d17b77d28de3b3739564df44b",
+        "effective_flows_per_pair": 16.0,
+        "effective_flows_total": 73.93364928909952,
+        "effective_pairs": 4.620853080568717,
+        "error": null,
+        "expected": {
+          "model": "independent-weighted-nexthop-v1",
+          "peak_expected_utilization": 0.003976923076923076,
+          "peak_to_mean": 2.9987110633727165,
+          "total_link_demand": 63.65811965811966
+        },
+        "flow_digest": "6c0a19e944453bb5f0e5ca1233a4b5f9004adb6b67a723f0fcc3ae31409c12ef",
+        "forwarding_digest": "fec9507a2e22fbb43f71d6b51b09ec994626ae64b0e55d03a68093e44d9485bd",
+        "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+        "pair_demand_digest": "1b30bd840a6badea09415eb40199b80e5593fce84e2556dd35daea62ae435a9a",
+        "treatment": {
+          "base": {
+            "flow_ids": 16,
+            "flow_seed": 271829,
+            "h": 2,
+            "routing": "spraypoint",
+            "routing_seed": 42,
+            "traffic": "permutation",
+            "traffic_seed": 909
+          },
+          "pair_seed": 9001,
+          "size_seed": 12345,
+          "sizes": "equal"
+        }
+      },
+      "spray_index": 214
+    },
+    "low": {
+      "baseline": {
+        "actual": {
+          "delivered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "demand_weighted_mean_hops": 2.656410256410257,
+          "mean_sampled_paths": 2.625,
+          "offered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "peak_utilization": {
+            "denominator": 97500,
+            "numerator": 809
+          },
+          "total_link_demand": 42.502564102564115
+        },
+        "case_digest": "55bea77aad692b144d25aac42f777d6552a0f3feef3048f5cd8d7f3a46ef736b",
+        "effective_flows_per_pair": 16.0,
+        "effective_flows_total": 73.93364928909952,
+        "effective_pairs": 4.620853080568718,
+        "error": null,
+        "expected": {
+          "model": "independent-weighted-nexthop-v1",
+          "peak_expected_utilization": 0.009630769230769233,
+          "peak_to_mean": 10.876447876447882,
+          "total_link_demand": 42.50256410256409
+        },
+        "flow_digest": "4f7da22521290f0feae08b1bf95780f440ee3f3ca5522c0c46956042c009345d",
+        "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+        "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+        "pair_demand_digest": "0ab25cf009ddfb48bed294903d742c680c80b2346e92c040f60d8439c9416b40",
+        "treatment": {
+          "base": {
+            "flow_ids": 16,
+            "flow_seed": 271829,
+            "h": 1,
+            "routing": "spf_ecmp",
+            "routing_seed": 42,
+            "traffic": "permutation",
+            "traffic_seed": 909
+          },
+          "pair_seed": 9003,
+          "size_seed": 12345,
+          "sizes": "equal"
+        }
+      },
+      "baseline_index": 328,
+      "expected_ratio": 0.508342208022719,
+      "pair_seed": 9003,
+      "ratio": 0.6458590852904821,
+      "spray": {
+        "actual": {
+          "delivered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "demand_weighted_mean_hops": 3.7391025641025633,
+          "mean_sampled_paths": 6.0625,
+          "offered_demand": {
+            "denominator": 1,
+            "numerator": 16
+          },
+          "peak_utilization": {
+            "denominator": 39000,
+            "numerator": 209
+          },
+          "total_link_demand": 59.82564102564101
+        },
+        "case_digest": "9973cddd3f131d0b9e7409c62121bf27fbefd0c84fe46fc3d683e59743eabb87",
+        "effective_flows_per_pair": 16.0,
+        "effective_flows_total": 73.93364928909952,
+        "effective_pairs": 4.620853080568718,
+        "error": null,
+        "expected": {
+          "model": "independent-weighted-nexthop-v1",
+          "peak_expected_utilization": 0.004895726495726495,
+          "peak_to_mean": 3.9403806466406777,
+          "total_link_demand": 59.637606837606846
+        },
+        "flow_digest": "4f7da22521290f0feae08b1bf95780f440ee3f3ca5522c0c46956042c009345d",
+        "forwarding_digest": "fec9507a2e22fbb43f71d6b51b09ec994626ae64b0e55d03a68093e44d9485bd",
+        "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+        "pair_demand_digest": "0ab25cf009ddfb48bed294903d742c680c80b2346e92c040f60d8439c9416b40",
+        "treatment": {
+          "base": {
+            "flow_ids": 16,
+            "flow_seed": 271829,
+            "h": 2,
+            "routing": "spraypoint",
+            "routing_seed": 42,
+            "traffic": "permutation",
+            "traffic_seed": 909
+          },
+          "pair_seed": 9003,
+          "size_seed": 12345,
+          "sizes": "equal"
+        }
+      },
+      "spray_index": 216
+    },
+    "spec": {
+      "degree": 4,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 16,
+      "seed": 0
+    },
+    "spread": 1.9218895724158886
+  }
+}

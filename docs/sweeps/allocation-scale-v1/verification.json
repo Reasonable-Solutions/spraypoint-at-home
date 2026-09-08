@@ -1,0 +1,43 @@
+{
+  "analysis_replay_and_archive_byte_identical": true,
+  "archived_panel_projection_verified": true,
+  "archived_request_hashes_verified": 24,
+  "clippy": "experiments and graph, all targets, warnings denied",
+  "construction_diagnostics_equal_between_h": 96,
+  "independent_reference": {
+    "graphs": 24,
+    "metrics": [
+      "degree distribution",
+      "connectedness",
+      "diameter",
+      "edge connectivity",
+      "vertex connectivity"
+    ],
+    "networkx": "3.6.1"
+  },
+  "large_case": {
+    "cross_process_byte_identical": true,
+    "full_replay_sha256": "63ef67dbd7cd084e70e3ac3feaf560ce5090cfeb917acfa77cf6d4b60dba533f",
+    "graph_id": "c74560da5418d96de8c01e8284a17b4b3c574fb713400077ccb2f1dcc72daf8f",
+    "matches_compact_observation": true,
+    "observation_index": 116
+  },
+  "legacy_1152_row_replay_sha256": "8772f527db5e76b216dbfa7b0cecfc5e4c427b3d4f3f1d74250186fc591e0ea0",
+  "python_analysis_tests": 6,
+  "python_lint_and_format": "passed",
+  "requested_observations": 27648,
+  "routing_correctness_failures": 0,
+  "rust_allocation_tests": 4,
+  "rust_bridged_generator_tests": 1,
+  "sha256": {
+    "panel-summary.json": "fb2eddd358ec8e71946057c60d8db407b4e7b13acdf8641a06700e1d6346ff6f",
+    "plan.json": "748f6d435140cdfa2f0f5a7bded42eb423ab11b09bd88127f93b25e7bab2f673",
+    "report.json": "4fc4bc1d53441cf6cda67e0cd021895306de0b120c443a5117abac4051c0e417",
+    "requests.json": "3377ca54a4538417c7469f90aee256556d6331d6a40fbf4bed4672b18f787656",
+    "selection.json": "07618d9d2c0239edbf77f9518461432f2ad400a35e767653dba91b15b9b237c0"
+  },
+  "source_and_binary_match_plan": true,
+  "successful_measurements": 25632,
+  "unsupported_observations": 2016,
+  "version": 1
+}

@@ -1,0 +1,51 @@
+{
+  "cases": {
+    "elephant80": {
+      "case_digest": "79df533c7a7d20b55f6aabb3c3bd3416771b31befb48b8ea1c31fc32c78fc5b3",
+      "expected_peak": 0.0016205128205128204,
+      "forwarding_digest": "2c7467f4ac6e46dd6a74ef4a36b01c07fbd14cb7961a49c05c9c70883b86b05f",
+      "gap_2": 0.012658227848101283,
+      "hash_decomposition": {
+        "maximum_taking": 1.7240835970464137,
+        "mean_profile_shift": -0.020681698312236176,
+        "total": 1.7034018987341777
+      },
+      "hash_peak_ratio": 2.7034018987341777,
+      "independent_peak_ratio": 2.7331882911392404,
+      "name": "regular16-spraypoint-h2-permutation-elephant80",
+      "near95_count": 2,
+      "normalized_wasserstein": 0.04684862869198313,
+      "outside_expected_peak_fraction": 0.88671875,
+      "outside_near95_fraction": 0.787109375,
+      "summed_variance_ratio": 0.9968066115466895
+    },
+    "equal": {
+      "case_digest": "40c0c0c90adaa01d2ac22594067190c07f87c42d8f41313cb4126a4ac0fbf30b",
+      "expected_peak": 0.0016205128205128204,
+      "forwarding_digest": "2c7467f4ac6e46dd6a74ef4a36b01c07fbd14cb7961a49c05c9c70883b86b05f",
+      "gap_2": 0.012658227848101283,
+      "hash_decomposition": {
+        "maximum_taking": 0.995277887658228,
+        "mean_profile_shift": 0.005389636075949453,
+        "total": 1.0006675237341776
+      },
+      "hash_peak_ratio": 2.0006675237341773,
+      "independent_peak_ratio": 2.0056615901898738,
+      "name": "regular16-spraypoint-h2-permutation-equal",
+      "near95_count": 2,
+      "normalized_wasserstein": 0.008257515822784818,
+      "outside_expected_peak_fraction": 0.85546875,
+      "outside_near95_fraction": 0.7578125,
+      "summed_variance_ratio": 1.0054058360797244
+    }
+  },
+  "checks": [
+    "identical FIB digest",
+    "identical flow endpoint/id tuples",
+    "exactly identical normalized pair demands",
+    "expected per-edge means agree within 1e-15",
+    "per-flow selection excludes demand in both modes"
+  ],
+  "interpretation": "selected diagnostic witness; not held-out validation",
+  "version": 1
+}

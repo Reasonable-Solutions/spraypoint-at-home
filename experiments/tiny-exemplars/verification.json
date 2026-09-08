@@ -1,0 +1,11 @@
+{
+  "checker_sha256": "80b753237b89ac4f8ab5bbb9049ead5093c364d1e1bda0e496ca9bc19bb46473",
+  "cross_process_artifact_identity": true,
+  "exact_sensitivity_replay": true,
+  "files": 43,
+  "graphs": 7,
+  "manifest_sha256": "a810a6c02006a08a1dfc97cfb241095313c49ce40c93dc1eda1790164143d947",
+  "measurement_rows": 2880,
+  "new_routing_or_traffic_runs": 0,
+  "version": 1
+}

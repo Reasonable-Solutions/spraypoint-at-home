@@ -1,0 +1,2037 @@
+{
+  "case": {
+    "demand_scale": {
+      "denominator": 1,
+      "numerator": 0
+    },
+    "endpoints": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "failures": [],
+    "flow_seed": 271828,
+    "flows": [],
+    "graph": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 0,
+          "up": true
+        },
+        {
+          "a": 1,
+          "b": 5,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 1,
+          "up": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 2,
+          "up": true
+        },
+        {
+          "a": 2,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 3,
+          "up": true
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 4,
+          "up": true
+        },
+        {
+          "a": 4,
+          "b": 6,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 5,
+          "up": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 6,
+          "up": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "capacity": 1000,
+          "cost": 1,
+          "id": 7,
+          "up": true
+        }
+      ],
+      "nodes": [
+        {
+          "id": 0,
+          "up": true
+        },
+        {
+          "id": 1,
+          "up": true
+        },
+        {
+          "id": 2,
+          "up": true
+        },
+        {
+          "id": 3,
+          "up": true
+        },
+        {
+          "id": 4,
+          "up": true
+        },
+        {
+          "id": 5,
+          "up": true
+        },
+        {
+          "id": 6,
+          "up": true
+        },
+        {
+          "id": 7,
+          "up": true
+        }
+      ],
+      "version": 1
+    },
+    "packing_budget": 1000000,
+    "params": {
+      "design_degree": 3,
+      "h": 1,
+      "levels": 1,
+      "p": 1
+    },
+    "path_budget": 100000,
+    "policy": "bounded-small-v1",
+    "routing": "spraypoint",
+    "routing_seed": 0,
+    "version": 1
+  },
+  "case_digest": "eebe0ba9804f22b26c9248baa56f4e66b02b602de46de1768b394d5b7466bfcc",
+  "graph_digest": "a6b8408929c89117d2b64319d36117de6cd37eb0d1c6c4f4084e34d92581e734",
+  "trace": {
+    "events": [
+      {
+        "destination": 0,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          7
+        ]
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4177900286144008175,
+            "link": 7,
+            "router": 6
+          },
+          {
+            "hash": 8397679981876848471,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 4177900286144008175,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 0,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          6
+        ]
+      },
+      {
+        "destination": 0,
+        "inner": [
+          4,
+          5
+        ],
+        "kind": "rings",
+        "outer": [
+          1,
+          2,
+          3
+        ],
+        "waypoints": [
+          [
+            7
+          ],
+          [
+            6
+          ]
+        ]
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 7249980205280721539,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 7249980205280721539,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15031851575663107478,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 15031851575663107478,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13355327576365068537,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 13355327576365068537,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9623905348459817533,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9623905348459817533,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16285429495049759628,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 16285429495049759628,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 17348853861010234327,
+            "link": 7,
+            "router": 7
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 17348853861010234327,
+            "link": 7,
+            "router": 7
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4490767939323820211,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 0,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 4490767939323820211,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          5
+        ]
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2791960100670608867,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 2791960100670608867,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 1,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          6
+        ]
+      },
+      {
+        "destination": 1,
+        "inner": [
+          4,
+          7
+        ],
+        "kind": "rings",
+        "outer": [
+          0,
+          2,
+          3
+        ],
+        "waypoints": [
+          [
+            5
+          ],
+          [
+            6
+          ]
+        ]
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9708818608059933289,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9708818608059933289,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16949063152596389899,
+            "link": 3,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 16949063152596389899,
+            "link": 3,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 8450753979996121426,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 8450753979996121426,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 11212331844124747765,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 11212331844124747765,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5092848757263244990,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 5092848757263244990,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 17440042851146639005,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 17440042851146639005,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 1294352508627421710,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 1,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 1294352508627421710,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          3,
+          7
+        ]
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5453501632483896425,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5453501632483896425,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 7729583216045197919,
+            "link": 0,
+            "router": 0
+          },
+          {
+            "hash": 15747844159888430795,
+            "link": 7,
+            "router": 6
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 7729583216045197919,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 2,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          0,
+          4
+        ]
+      },
+      {
+        "destination": 2,
+        "inner": [
+          6
+        ],
+        "kind": "rings",
+        "outer": [
+          1,
+          5
+        ],
+        "waypoints": [
+          [
+            3,
+            7
+          ],
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6365331671393043203,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 6365331671393043203,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14648056383343632712,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 14648056383343632712,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15671637974857121513,
+            "link": 2,
+            "router": 2
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 15671637974857121513,
+            "link": 2,
+            "router": 2
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 18035643517816793952,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 18035643517816793952,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5274613651588567851,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 5274613651588567851,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5530938954443569355,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 5530938954443569355,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 17831859214465172687,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 2,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 17831859214465172687,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          2,
+          4
+        ]
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15223894715108316119,
+            "link": 3,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15223894715108316119,
+            "link": 3,
+            "router": 7
+          }
+        ],
+        "router": 2,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 10159594445656331534,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 10159594445656331534,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 3,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          6,
+          7
+        ]
+      },
+      {
+        "destination": 3,
+        "inner": [
+          0,
+          5
+        ],
+        "kind": "rings",
+        "outer": [
+          1
+        ],
+        "waypoints": [
+          [
+            2,
+            4
+          ],
+          [
+            6,
+            7
+          ]
+        ]
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 7957881153220239641,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 7957881153220239641,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 2694639270983018685,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 2694639270983018685,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3592785832716712452,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 3592785832716712452,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 993072201242644007,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 993072201242644007,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9576751459431191505,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9576751459431191505,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5796743172149382228,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5796743172149382228,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15446118430220247698,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 3,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15446118430220247698,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          3,
+          6
+        ]
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 8390171805435262805,
+            "link": 2,
+            "router": 2
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 8390171805435262805,
+            "link": 2,
+            "router": 2
+          }
+        ],
+        "router": 3,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4292171307933866284,
+            "link": 6,
+            "router": 5
+          },
+          {
+            "hash": 12651376399723995898,
+            "link": 7,
+            "router": 7
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 4292171307933866284,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 4,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          2,
+          5
+        ]
+      },
+      {
+        "destination": 4,
+        "inner": [
+          1,
+          7
+        ],
+        "kind": "rings",
+        "outer": [
+          0
+        ],
+        "waypoints": [
+          [
+            3,
+            6
+          ],
+          [
+            2,
+            5
+          ]
+        ]
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9974821243871758223,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 9974821243871758223,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15146755173171480516,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 15146755173171480516,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 9726906037252208367,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 9726906037252208367,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5151590976546188084,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 5151590976546188084,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14039040329193258659,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 14039040329193258659,
+            "link": 6,
+            "router": 6
+          }
+        ],
+        "router": 5,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 13760998720127559489,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 13760998720127559489,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 12950415095327066455,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 4,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 12950415095327066455,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          1,
+          6
+        ]
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [],
+        "router": 1,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3870426266662858660,
+            "link": 5,
+            "router": 4
+          },
+          {
+            "hash": 9953724504264685450,
+            "link": 7,
+            "router": 7
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 3870426266662858660,
+            "link": 5,
+            "router": 4
+          }
+        ],
+        "router": 6,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 5,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          4
+        ]
+      },
+      {
+        "destination": 5,
+        "inner": [
+          3
+        ],
+        "kind": "rings",
+        "outer": [
+          0,
+          2,
+          7
+        ],
+        "waypoints": [
+          [
+            1,
+            6
+          ],
+          [
+            4
+          ]
+        ]
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 14395119339483682079,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 14395119339483682079,
+            "link": 0,
+            "router": 7
+          }
+        ],
+        "router": 0,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16014946615707559148,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 16014946615707559148,
+            "link": 1,
+            "router": 5
+          }
+        ],
+        "router": 1,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 6187808067721679984,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 6187808067721679984,
+            "link": 2,
+            "router": 3
+          }
+        ],
+        "router": 2,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15841900859038722795,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 15841900859038722795,
+            "link": 4,
+            "router": 4
+          }
+        ],
+        "router": 3,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 15350290381607167362,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 15350290381607167362,
+            "link": 5,
+            "router": 6
+          }
+        ],
+        "router": 4,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": 0,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 10600857101282427851,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": 0,
+        "ranked": [
+          {
+            "hash": 10600857101282427851,
+            "link": 6,
+            "router": 5
+          }
+        ],
+        "router": 6,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "candidates",
+        "level": null,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 4880760088521159973,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 5,
+        "kind": "selected",
+        "level": null,
+        "ranked": [
+          {
+            "hash": 4880760088521159973,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "pointing"
+      },
+      {
+        "destination": 6,
+        "kind": "frontier",
+        "level": 0,
+        "routers": [
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 16393694310817511292,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 16393694310817511292,
+            "link": 4,
+            "router": 3
+          }
+        ],
+        "router": 4,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 3760953466809497678,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 3760953466809497678,
+            "link": 1,
+            "router": 1
+          }
+        ],
+        "router": 5,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "candidates",
+        "level": 1,
+        "limit": 1,
+        "ranked": [
+          {
+            "hash": 5513910844161258765,
+            "link": 3,
+            "router": 2
+          },
+          {
+            "hash": 14904638369533559543,
+            "link": 0,
+            "router": 0
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "selected",
+        "level": 1,
+        "ranked": [
+          {
+            "hash": 5513910844161258765,
+            "link": 3,
+            "router": 2
+          }
+        ],
+        "router": 7,
+        "stage": "waypoint"
+      },
+      {
+        "destination": 6,
+        "kind": "frontier",
+        "level": 1,
+        "routers": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "destination": 6,
+        "inner": [],
+        "kind": "rings",
+        "outer": [
+          0
+        ],
+        "waypoints": [
+          [
+            4,
+            5,
+            7
+          ],
+          [
+            1,
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "error": {
+          "destination": 6,
+          "kind": "unsupported",
+          "reason": "outer ring has no inner-ring target",
+          "router": null
+        },
+        "kind": "rejected"
+      }
+    ],
+    "result": {
+      "Err": {
+        "destination": 6,
+        "kind": "unsupported",
+        "reason": "outer ring has no inner-ring target",
+        "router": null
+      }
+    },
+    "version": 1
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "graph": {
+    "edges": [
+      {
+        "a": 0,
+        "b": 5,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 0,
+        "up": true
+      },
+      {
+        "a": 1,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 1,
+        "up": true
+      },
+      {
+        "a": 1,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 2,
+        "up": true
+      },
+      {
+        "a": 2,
+        "b": 4,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 3,
+        "up": true
+      },
+      {
+        "a": 2,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 4,
+        "up": true
+      },
+      {
+        "a": 3,
+        "b": 5,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 5,
+        "up": true
+      },
+      {
+        "a": 3,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 6,
+        "up": true
+      },
+      {
+        "a": 5,
+        "b": 6,
+        "capacity": 1000,
+        "cost": 1,
+        "id": 7,
+        "up": true
+      }
+    ],
+    "nodes": [
+      {
+        "id": 0,
+        "up": true
+      },
+      {
+        "id": 1,
+        "up": true
+      },
+      {
+        "id": 2,
+        "up": true
+      },
+      {
+        "id": 3,
+        "up": true
+      },
+      {
+        "id": 4,
+        "up": true
+      },
+      {
+        "id": 5,
+        "up": true
+      },
+      {
+        "id": 6,
+        "up": true
+      }
+    ],
+    "version": 1
+  },
+  "routing": "spraypoint",
+  "policy": "bounded-small-v1",
+  "params": {
+    "p": 1,
+    "h": 1,
+    "levels": 1,
+    "design_degree": 4
+  },
+  "routing_seed": 0,
+  "flow_seed": 271828,
+  "endpoints": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "flows": [],
+  "failures": [],
+  "demand_scale": {
+    "numerator": 0,
+    "denominator": 1
+  },
+  "path_budget": 100000,
+  "packing_budget": 1000000
+}

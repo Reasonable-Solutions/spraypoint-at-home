@@ -1,0 +1,778 @@
+{
+  "artifact_sha256": {
+    "audit.jsonl": "6c064c14e4ed0d2e4a6dd6e18c1cce30d8e85eb3a3b0d33fdfe4b19a1aa3abc6",
+    "baselines.json": "320abd726ae9a73024a210702e5dac097d9c91fc8208ba5680cfa7f091eccd9c"
+  },
+  "baseline_query": "SELECT graph_id,seed,status,forwarding_digest,unsupported_reason\nFROM cases WHERE phase='construction' AND p=1 AND h=1 AND ell=1\nORDER BY graph_id,seed",
+  "binary_sha256": "568b29364e9acf5493d1c793f4a87cc0b05a565778c10ca342957635f72e905b",
+  "independent_reference": {
+    "checker_sha256": "7e8c8946e285905bc5a876e42aa5cb80958b75b66a2180895673f1663f39683d",
+    "graphs": 12112,
+    "networkx": "3.6.1",
+    "profiles": 95716
+  },
+  "parameters": {
+    "ell": 1,
+    "h": 1,
+    "p": 1,
+    "policy": "bounded-small-v1"
+  },
+  "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 63ab08ec0ee1a8cc1408f33c5e975cddd3a71a33",
+  "seeds": [
+    0,
+    1,
+    42,
+    72555
+  ],
+  "source_manifest": {
+    "coverage": {
+      "construction_success": 1723018,
+      "construction_unsupported": 297134,
+      "measurement_scheduled": 794400,
+      "measurement_success": 745926,
+      "measurement_unsupported": 48474,
+      "restoration_comparisons_include_zero_failure_cases": true,
+      "routing_correctness_failures": 0
+    },
+    "local_dataset": "target/small-v1",
+    "plan": {
+      "config": {
+        "canonical_labeler": "nauty_dense",
+        "flow_seed": 271828,
+        "graphs_per_stratum": 2,
+        "include_named": true,
+        "max_n": 8,
+        "min_n": 2,
+        "nauty_version": "2.9.3",
+        "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 01b1802ec94ee199a3ce88db602f61bf46fb2a79",
+        "routing_seeds": [
+          0,
+          1,
+          42,
+          72555
+        ],
+        "source_digest": "437cccc53a6762264b9066e8f0339cc165afcf38c5117651c295b3bac6604e6b",
+        "traffic_seed": 909,
+        "version": 1
+      },
+      "construction_cases": 2020152,
+      "deep_graphs": 130,
+      "failure_graphs": 5907,
+      "graph_counts": {
+        "2": 1,
+        "3": 2,
+        "4": 6,
+        "5": 21,
+        "6": 112,
+        "7": 853,
+        "8": 11117
+      },
+      "graphs": 12112,
+      "measurement_cases": 794400
+    },
+    "sha256": {
+      "catalog.jsonl": "becfda9b445bb86ac4efcff865e42ac9995139c7af6e3ac76547e6e948f6b6f1",
+      "config.json": "f685015859c09dc9eb34d6c0698adb022e3344854baf47c64e6b25a31fbf679d",
+      "observations.jsonl": "782a13498f096c85e3e26db04dc0aa0469e716db9d1560acafa41de0a5fb156a",
+      "plan.json": "0c551f761247b9221317edc300e8e35cc6fc5d1421038afcd61da5d3e8582f12",
+      "summary.json": "22ac85dd0f04f48456b772fbb259a54be17e0e2894206f7474451c1b1e928e01"
+    },
+    "summary": {
+      "delivered_flows": 106896952,
+      "graphs": 12112,
+      "measured_cases": 745926,
+      "observations": 2814552,
+      "physically_unreachable_flows": 25076649,
+      "restored_cases": 726042,
+      "statuses": {
+        "success": 2468944,
+        "unsupported_construction": 345608
+      }
+    },
+    "verification": {
+      "clippy": "workspace all targets, all features; warnings denied",
+      "hakari": "verified",
+      "independent_reference": {
+        "codecs": "nauty copyg graph6/sparse6; dense/sparse/Traces canonical uniqueness",
+        "graphs": 142,
+        "max_n": 6,
+        "networkx": "3.6.1"
+      },
+      "nix": "new package/check derivations evaluated; no VM checks run",
+      "replay": "cross-process byte identity; 100 in-process repeats; checkpoint resume byte identity",
+      "rust_nextest": {
+        "features": "workspace all-features, vpp development shell",
+        "passed": 86,
+        "tests": 86
+      }
+    },
+    "version": 1
+  },
+  "source_sha256": {
+    "Cargo.lock": "0cbecfaf5bbfd76402b9b2de0610124533d616c924f8cf74c84f0fb162fa8577",
+    "Cargo.toml": "3ea83e74b26f7f95faec2efb7b0db2bc33b898aba7e50844271ce38f8431f1c0",
+    "analysis/obstruction.py": "933af3db10fb67fa132d70930a89ef7a8416fe6df141dec132e1e38eeda36898",
+    "crates/holo-topology/Cargo.toml": "853457e8a8abe0f573cafce00b5f7b0be8190403686e8d0194759029bd26c0ce",
+    "crates/holo-topology/src/gnmi.rs": "acfa8e1f4cb5cf3f860f4b61b34a47dc154593f040da84ff0f64661146c2e09b",
+    "crates/holo-topology/src/lib.rs": "3592ff9040246548652dd05f7f012bd72eca3953d708efcf3197d56f17957ee4",
+    "crates/holo-topology/src/main.rs": "a640446af4d9b6e8e4b0e6f503a07c3cce892880f442bad5ebac95316df0da82",
+    "crates/holo-topology/tests/decoder.rs": "c5bea1c920b5fb8112b50cdda189359b3e3220064d2102f9660d202ab5d5ed4f",
+    "crates/spraypoint-core/Cargo.toml": "bd0cf8d15606942ec36bc8d85e050869dbd96b94891ec5b90165bd8e6ec7d8f3",
+    "crates/spraypoint-core/src/catalog.rs": "71cf59be6e4846074db4b5f752c0582fdfaee1705a9c10dc868918d1e6bac717",
+    "crates/spraypoint-core/src/index.rs": "9b80be32544ba663fd5912f1cd63d3c3d9ef09baf7a2bb061555922ebb06f864",
+    "crates/spraypoint-core/src/input.rs": "d141b4b616f0aa144828d960eba88e5c1ae39c65e1e3dda6b705adb360fb1fe1",
+    "crates/spraypoint-core/src/lib.rs": "a3e96e8004e2a8c3e470fe7e07b50db9713b49ce567fa073cc2411563f4d47bc",
+    "crates/spraypoint-core/src/model.rs": "2eeadef9d4ded4bc5ecc87143bfe4ab1da61ebeefd8cdb0e755cf12aac568c23",
+    "crates/spraypoint-core/src/reconcile.rs": "9c68d59f5dd621080956059f6f5fbb04f6ce735fff62c4cd566b3bd9045f4cd3",
+    "crates/spraypoint-core/src/routing.rs": "198af5a56343d77abd0da69ffbec8396f3dd49a749a20bc7fa199335c06c3389",
+    "crates/spraypoint-core/src/shared.rs": "ab83ab9b172e6bc82aec24160805b433025e2e43cab8b8ffd33d1e55f8d2fd83",
+    "crates/spraypoint-core/src/verify.rs": "d3ea54ec1b8731982c4248951cd5cf0edcf20fc18c20470c7c1a2d131f56d5ba",
+    "crates/spraypoint-core/tests/routing.rs": "33182a35df2c26749fa29e4b90f257b7ce219ddee3c8ce3756dab5f092f14c0b",
+    "crates/spraypoint-experiments/Cargo.toml": "c6934a0d55861950b478db6005dc7ee29a7962e9da2a3f788f59b6ecce785d2c",
+    "crates/spraypoint-experiments/src/campaign.rs": "ab9c7d624f36b87154be726ae445a4e61d0ba190a0762fc10eee9b043edab6d6",
+    "crates/spraypoint-experiments/src/lib.rs": "e193a1bba6d929c69195ae15fa5f088b7c242cdcb8842cfe43d3deac85ea7447",
+    "crates/spraypoint-experiments/src/main.rs": "6a88e9d234ca2fa8d5817f6dbfa4b0a5d449e6fec468ba8fb5638d8857c84515",
+    "crates/spraypoint-experiments/src/obstruction.rs": "fef80bcbefb81b4b3ecfdd3e00679aef923abbb597b38ad3f5020d93bd60cff3",
+    "crates/spraypoint-experiments/src/paths.rs": "99d23e94305dc71c9a89c454309d5ab5135e43c8074d9bbb4cffaaf3c2032142",
+    "crates/spraypoint-experiments/tests/experiments.rs": "b2310a9d67b850b1402c2b0b161b988dcf33cd810407ea76f87d5491596bc797",
+    "crates/spraypoint-experiments/tests/obstruction.rs": "675ec934e6f800f683da6e4034c13f4e38aa1bc406c04965ac6dd4ed4f25cc00",
+    "crates/spraypoint-experiments/tests/witnesses.rs": "c6f3f4b8c3e7d852ae48ac3a184ae1402e5a77eda1147f0698f539ea93941b26",
+    "crates/spraypoint-graph/Cargo.toml": "52f5bda378d58659dd0b2b299950b2a3906fa1418bdccfbd5a0c444ace72fd2c",
+    "crates/spraypoint-graph/src/generate.rs": "b2290e0181ac196d1e0250c43603b9fbe124852da0af2099abae6100b7fedc89",
+    "crates/spraypoint-graph/src/graph6.rs": "bc87b8ca88e75be5d86f9447761b436c6ec0a03505d57dbae419bd9772a42fc9",
+    "crates/spraypoint-graph/src/lib.rs": "cd2d95ab66a0d11799adcf488a89dedcc37b94b1daae2e15a297dae7f5e49137",
+    "crates/spraypoint-graph/src/metrics.rs": "a5fdc08ff86b42054aedd57a53cd2acdaa1c7527051cd3c422111db05ce4360e",
+    "crates/spraypoint-graph/src/neighborhood.rs": "9a660239e7e503d37bb5423d413cc07890b3520da879a784fa9b9196df93e25c",
+    "crates/spraypoint-graph/tests/graphs.rs": "0997d4d29fde7f23279a77733ff1894263410b0dcc2a611dad6685851571e902",
+    "crates/spraypoint-graph/tests/neighborhood.rs": "91743005e4382a34a4275a4b72ba89c39a4c6e02def1ea5e9e2bd16db3a09cc7",
+    "crates/spraypoint-linux/Cargo.toml": "6cfee2aa2aee3040ac58b5ec2b1bb4043d57b22f63e72af8caeff737e761d6ad",
+    "crates/spraypoint-linux/src/backend.rs": "bdfe4520215ceecb1102bdeb4946ad9561d9f7dcc2e0f0b5626797c41434bd48",
+    "crates/spraypoint-linux/src/lib.rs": "971694cc4129585f70dc8902c4918966d0ebf2bf190f59177b99bd5da996b692",
+    "crates/spraypoint-linux/src/netlink.rs": "f37bc5f9f0570e0101d0d6e19d41b8b60b6541113a168052a4b43a8ace1df288",
+    "crates/spraypoint-sim/Cargo.toml": "6cc2b5d7716f19464a3e71cbde4c523e5eeb312e3d2ed1f48f0cd7707b65bb37",
+    "crates/spraypoint-sim/benches/allocations.rs": "e342eac3eab9050aa33d1c32f4d89c249688fa1f25ff15b04fb4f2048e6a8b83",
+    "crates/spraypoint-sim/benches/archive.rs": "5b3703061afa22fd4033bad61b7ce780af8712c5d1ebf8f7fd45314bb67fc3c3",
+    "crates/spraypoint-sim/benches/phases.rs": "2b28b13f2bb81624d3e23052e8eeaa143b95042d0eb9e5bb452a1abaa78ffb96",
+    "crates/spraypoint-sim/benches/scale.rs": "c1b52bd5ce04a225fdb810e1ff1a0618448be0fccfddc619cf70cb3a5e0ed0b6",
+    "crates/spraypoint-sim/examples/sweep/main.rs": "47b853b022ce0ab02669b5fffeb562d52c7116d36d4c87c0a1de9ba215ebe39e",
+    "crates/spraypoint-sim/examples/sweep/measure.rs": "305ccf0a5e186fbdb9567af98b4270736181b34cdd1507620c04b6bc70014334",
+    "crates/spraypoint-sim/src/generate.rs": "7d273305ad4a5d15c716e6e3134138348d13369181f4a4ff586b8e6ba1b2ad6c",
+    "crates/spraypoint-sim/src/lib.rs": "cf8dacbd7e6a697d9efd3303e507839350c902bc85cc7884d02eee6c773962d9",
+    "crates/spraypoint-sim/src/main.rs": "0269bf6be48ea1570bd7919ee4dcd1e8111e9d54854656bf54289cd0e1794b00",
+    "crates/spraypoint-sim/src/simulation.rs": "e241918f98c73d05dcfc13d6f0e42dd487d591e8bc38740460e6542183c7a627",
+    "crates/spraypoint-sim/tests/archive.rs": "b8678c4267ca283779badc5c4245a94bd2c5ae404b4d8004523d1de055921555",
+    "crates/spraypoint-sim/tests/cli.rs": "4b5d3d2a01ab76ec85022a0b86844713d19df1a7d517410441aa0b99ace4fd79",
+    "crates/spraypoint-sim/tests/dense_routing.rs": "5e3506d56605043f4b762c44b4f6c397e37ac6917fe3cc3e7f9d294b0f217a5a",
+    "crates/spraypoint-sim/tests/json_roundtrip.rs": "5926a2f60ec6139a5403fe09d00ed17535ba03377370b3e1566aa1c266ce6d82",
+    "crates/spraypoint-sim/tests/performance_equivalence.rs": "63ae2edd402c509e49781b66cfb1c532a8c9aeda9db336f41e97d7321f1c2e5c",
+    "crates/spraypoint-sim/tests/properties.rs": "3d20979c9b5507b7afb815b0fa9ad689f40cbeddd45d2450e6eff2b73b7f427a",
+    "crates/spraypoint-sim/tests/reference.rs": "5b59f7739533372a821282d1e527cab880431919134cce3b7236c13e03dbc80e",
+    "crates/spraypoint-sim/tests/support/generated.rs": "f582188c71d66784ec939dd26f4d36df82b662ca618405787b5b64631a786777",
+    "crates/spraypoint-sim/tests/support/mod.rs": "6332befca7505e1302e312d073deb939832e80f4eb91c56b6aeb77bf48f29d57",
+    "crates/spraypoint-sim/tests/support/model.rs": "a6ae54abe2117cd79d163fb76b55e5d131ffb30feffb4be009d9c1acaf8469f9",
+    "crates/spraypoint-sim/tests/support/runner.rs": "5ad6105f7880f54dba81b9a243f1807804417ad98823d6897dc902a4e493be84",
+    "crates/spraypoint-sim/tests/sweep_measurement.rs": "759701f81fe6e769eb1cdaab04c77942c4e98007504f83c6e0b075a4ac5680f2",
+    "crates/spraypoint-topology/Cargo.toml": "d67d802ced682460a729628f15dd308889933b4074bc39f891113e78a5d6d0ac",
+    "crates/spraypoint-topology/src/lib.rs": "faa87bf8480e86d3013df385ca637578f474aecddef3f8c44f4780e6f071a5df",
+    "crates/spraypoint-vpp/Cargo.toml": "15d9cfbfffe8c09ffc01920c344c5300cd44a764fd7940bc071e4022f834940f",
+    "crates/spraypoint-vpp/build.rs": "8bfd3a7738a7e8cb8e374a5391414164509d22653182b14a9475b6f9ae556910",
+    "crates/spraypoint-vpp/src/backend.rs": "177ac2434743cce4a056ce86d58b5c4a2fa4ab2419f488da8dc85b1b1d4f52a7",
+    "crates/spraypoint-vpp/src/lib.rs": "0cf341a0d1cfa10ae071ae68802032204ff35cb00433bda9108dd78e86531af9",
+    "crates/spraypoint-vpp/src/native.rs": "81a7c151a98b67594432a2b8abd0567667e7f939d4dd435eeb64c38b1d9e3d87",
+    "crates/spraypoint-vpp/src/wire.rs": "57c0014e43a1f0d52f3bf91277b6800875920e9aba9cc6171cb506f88b7581ae",
+    "crates/spraypoint-vpp/tests/backend.rs": "42194d8f14055f1842c31412424bd9eb13f80707c0e3fa546af9c7eb0c0a2eca",
+    "crates/spraypointd/Cargo.toml": "a419544d0d410d5e6680dc9a04aad94373ed71d8bbe498f67dc2d04023c3786a",
+    "crates/spraypointd/src/ctl.rs": "13b8ec23a32e8009fe70c2537e98d743ba98cd614e4e2ac94b065d36fcfc30b5",
+    "crates/spraypointd/src/fixture.rs": "6643f42a9b64bcb1ea1aab903917c26a3870dac7e8c9368226ee5135ed65f631",
+    "crates/spraypointd/src/learned.rs": "07bfd153f98bbc254c60945c2bb126a1ee75b9b3ef0f13d1ed8e19d0c0588979",
+    "crates/spraypointd/src/lib.rs": "77cf9fc27047b77518c2105597d4e101254550e7aed64f7f4f4c5f091764abd1",
+    "crates/spraypointd/src/main.rs": "6f8d2ccfb9b469ade2afedd7f2634cc7776278daa983b8bc83e90a4520dc3ebc",
+    "crates/spraypointd/tests/config.rs": "b81f01c152dd785a0e304c9db1f677230d035dd31089c274a1a9644ff9144409",
+    "crates/spraypointd/tests/learned.rs": "928fa36fd4a655b8d4bd2298df1d30a4146684d550cd9dd3e6ba274ffd8cda1e",
+    "crates/workspace-hack/Cargo.toml": "11a330300b70a011acfe468f17275749599982080edc410deed30dfb544c328e",
+    "crates/workspace-hack/src/lib.rs": "bd9e95edb673aeb6f504a6280da825f632fe4f0c81f15bbd32bd2e9b2e2f4b68"
+  },
+  "summary": {
+    "audited_rejections": 21852,
+    "examples": {
+      "leafless_failure": {
+        "graph_id": "651ddff62b3757307d39e7d045c437e956588ae22d54e801303959aecd1a7573",
+        "m": 6,
+        "n": 5,
+        "risks": [
+          {
+            "residual_disconnected": true,
+            "router": 0,
+            "shallow_choice_risk": true,
+            "small_shallow_components": 2
+          },
+          {
+            "residual_disconnected": true,
+            "router": 1,
+            "shallow_choice_risk": true,
+            "small_shallow_components": 2
+          },
+          {
+            "residual_disconnected": true,
+            "router": 2,
+            "shallow_choice_risk": true,
+            "small_shallow_components": 2
+          },
+          {
+            "residual_disconnected": false,
+            "router": 3,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 1
+          },
+          {
+            "residual_disconnected": false,
+            "router": 4,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 1
+          }
+        ],
+        "shape": "DFw",
+        "trials": [
+          {
+            "error": {
+              "destination": 0,
+              "kind": "unsupported",
+              "reason": "outer ring has no inner-ring target",
+              "router": null
+            },
+            "forwarding_digest": null,
+            "rejected_ring": {
+              "destination": 0,
+              "inner_size": 0,
+              "outer_size": 1,
+              "selected_components": 1,
+              "selected_whole_components": true
+            },
+            "seed": 0,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": -1,
+                "inner_outer_balance": -1,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 1,
+                  "4": 1
+                }
+              }
+            ]
+          },
+          {
+            "error": {
+              "destination": 1,
+              "kind": "unsupported",
+              "reason": "outer ring has no inner-ring target",
+              "router": null
+            },
+            "forwarding_digest": null,
+            "rejected_ring": {
+              "destination": 1,
+              "inner_size": 0,
+              "outer_size": 1,
+              "selected_components": 1,
+              "selected_whole_components": true
+            },
+            "seed": 1,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "3": 1,
+                  "4": 1
+                }
+              },
+              {
+                "destination": 1,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": -1,
+                "inner_outer_balance": -1,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 1,
+                  "4": 1
+                }
+              }
+            ]
+          },
+          {
+            "error": {
+              "destination": 0,
+              "kind": "unsupported",
+              "reason": "outer ring has no inner-ring target",
+              "router": null
+            },
+            "forwarding_digest": null,
+            "rejected_ring": {
+              "destination": 0,
+              "inner_size": 0,
+              "outer_size": 1,
+              "selected_components": 1,
+              "selected_whole_components": true
+            },
+            "seed": 42,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": -1,
+                "inner_outer_balance": -1,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 1,
+                  "4": 1
+                }
+              }
+            ]
+          },
+          {
+            "error": {
+              "destination": 0,
+              "kind": "unsupported",
+              "reason": "outer ring has no inner-ring target",
+              "router": null
+            },
+            "forwarding_digest": null,
+            "rejected_ring": {
+              "destination": 0,
+              "inner_size": 0,
+              "outer_size": 1,
+              "selected_components": 1,
+              "selected_whole_components": true
+            },
+            "seed": 72555,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": -1,
+                "inner_outer_balance": -1,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 1,
+                  "4": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "negative_balance": {
+        "graph_id": "0001d3953ef4c9f552c3b5ae25bb32c0cca8a6543a512e9ff7e0098e32de8e88",
+        "seed": 0,
+        "slack": {
+          "destination": 2,
+          "inner_candidates": 1,
+          "inner_nonempty_margin": 0,
+          "inner_outer_balance": -1,
+          "residual_requiring_attachment": 2,
+          "waypoint_choice_slack": {
+            "1": 1,
+            "6": 2,
+            "7": 2
+          }
+        }
+      },
+      "risk_without_observed_failure": {
+        "graph_id": "d0d3909248f0272903f4849986721c16613233c1b5869ba840210ff3ca7b8bf8",
+        "m": 4,
+        "n": 5,
+        "risks": [
+          {
+            "residual_disconnected": false,
+            "router": 0,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 0
+          },
+          {
+            "residual_disconnected": false,
+            "router": 1,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 0
+          },
+          {
+            "residual_disconnected": true,
+            "router": 2,
+            "shallow_choice_risk": true,
+            "small_shallow_components": 2
+          },
+          {
+            "residual_disconnected": false,
+            "router": 3,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 0
+          },
+          {
+            "residual_disconnected": false,
+            "router": 4,
+            "shallow_choice_risk": false,
+            "small_shallow_components": 0
+          }
+        ],
+        "shape": "DDW",
+        "trials": [
+          {
+            "error": null,
+            "forwarding_digest": "d508ca847ea3081163d06775df515796c0850415925391c1b10f1b6309f3094a",
+            "rejected_ring": null,
+            "seed": 0,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 0
+                }
+              },
+              {
+                "destination": 1,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "4": 0
+                }
+              },
+              {
+                "destination": 2,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "3": 0,
+                  "4": 0
+                }
+              },
+              {
+                "destination": 3,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "0": -1,
+                  "2": 0
+                }
+              },
+              {
+                "destination": 4,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "1": -1,
+                  "2": 0
+                }
+              }
+            ]
+          },
+          {
+            "error": null,
+            "forwarding_digest": "d508ca847ea3081163d06775df515796c0850415925391c1b10f1b6309f3094a",
+            "rejected_ring": null,
+            "seed": 1,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 0
+                }
+              },
+              {
+                "destination": 1,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "4": 0
+                }
+              },
+              {
+                "destination": 2,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "3": 0,
+                  "4": 0
+                }
+              },
+              {
+                "destination": 3,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "0": -1,
+                  "2": 0
+                }
+              },
+              {
+                "destination": 4,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "1": -1,
+                  "2": 0
+                }
+              }
+            ]
+          },
+          {
+            "error": null,
+            "forwarding_digest": "d508ca847ea3081163d06775df515796c0850415925391c1b10f1b6309f3094a",
+            "rejected_ring": null,
+            "seed": 42,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 0
+                }
+              },
+              {
+                "destination": 1,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "4": 0
+                }
+              },
+              {
+                "destination": 2,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "3": 0,
+                  "4": 0
+                }
+              },
+              {
+                "destination": 3,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "0": -1,
+                  "2": 0
+                }
+              },
+              {
+                "destination": 4,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "1": -1,
+                  "2": 0
+                }
+              }
+            ]
+          },
+          {
+            "error": null,
+            "forwarding_digest": "d508ca847ea3081163d06775df515796c0850415925391c1b10f1b6309f3094a",
+            "rejected_ring": null,
+            "seed": 72555,
+            "slack": [
+              {
+                "destination": 0,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "3": 0
+                }
+              },
+              {
+                "destination": 1,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": 0,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 1,
+                "waypoint_choice_slack": {
+                  "4": 0
+                }
+              },
+              {
+                "destination": 2,
+                "inner_candidates": 0,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 0,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "3": 0,
+                  "4": 0
+                }
+              },
+              {
+                "destination": 3,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "0": -1,
+                  "2": 0
+                }
+              },
+              {
+                "destination": 4,
+                "inner_candidates": 1,
+                "inner_nonempty_margin": null,
+                "inner_outer_balance": 1,
+                "residual_requiring_attachment": 0,
+                "waypoint_choice_slack": {
+                  "1": -1,
+                  "2": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "excluding_witnesses": {
+      "has_leaf": {
+        "false_negative": 4254,
+        "false_positive": 537,
+        "true_negative": 3771,
+        "true_positive": 3548
+      },
+      "residual_disconnected": {
+        "false_negative": 0,
+        "false_positive": 3117,
+        "true_negative": 1191,
+        "true_positive": 7802
+      },
+      "shallow_choice_risk": {
+        "false_negative": 0,
+        "false_positive": 2990,
+        "true_negative": 1318,
+        "true_positive": 7802
+      }
+    },
+    "graphs": 12112,
+    "matching_baselines": 48448,
+    "slack": {
+      "negative_balance_not_rejected": 20855,
+      "negative_balance_rejected": 21852,
+      "observed_destinations": 306575,
+      "shortened_parent_not_rejected": 93620,
+      "shortened_parent_rejected": 6648
+    },
+    "strata": {
+      "leafless": {
+        "graphs": 8025,
+        "graphs_with_observed_failure": 4254,
+        "risk_flagged": 6827,
+        "risk_flagged_without_observed_failure": 2573
+      },
+      "multicyclic": {
+        "graphs": 11922,
+        "graphs_with_observed_failure": 7652,
+        "risk_flagged": 10631,
+        "risk_flagged_without_observed_failure": 2979
+      },
+      "n=2": {
+        "graphs": 1,
+        "graphs_with_observed_failure": 0,
+        "risk_flagged": 0,
+        "risk_flagged_without_observed_failure": 0
+      },
+      "n=3": {
+        "graphs": 2,
+        "graphs_with_observed_failure": 0,
+        "risk_flagged": 0,
+        "risk_flagged_without_observed_failure": 0
+      },
+      "n=4": {
+        "graphs": 6,
+        "graphs_with_observed_failure": 1,
+        "risk_flagged": 1,
+        "risk_flagged_without_observed_failure": 0
+      },
+      "n=5": {
+        "graphs": 21,
+        "graphs_with_observed_failure": 7,
+        "risk_flagged": 9,
+        "risk_flagged_without_observed_failure": 2
+      },
+      "n=6": {
+        "graphs": 112,
+        "graphs_with_observed_failure": 56,
+        "risk_flagged": 72,
+        "risk_flagged_without_observed_failure": 16
+      },
+      "n=7": {
+        "graphs": 853,
+        "graphs_with_observed_failure": 512,
+        "risk_flagged": 696,
+        "risk_flagged_without_observed_failure": 184
+      },
+      "n=8": {
+        "graphs": 11115,
+        "graphs_with_observed_failure": 7226,
+        "risk_flagged": 10014,
+        "risk_flagged_without_observed_failure": 2788
+      },
+      "tree": {
+        "graphs": 47,
+        "graphs_with_observed_failure": 38,
+        "risk_flagged": 40,
+        "risk_flagged_without_observed_failure": 2
+      },
+      "unicyclic": {
+        "graphs": 141,
+        "graphs_with_observed_failure": 112,
+        "risk_flagged": 121,
+        "risk_flagged_without_observed_failure": 9
+      },
+      "with_leaves": {
+        "graphs": 4085,
+        "graphs_with_observed_failure": 3548,
+        "risk_flagged": 3965,
+        "risk_flagged_without_observed_failure": 417
+      }
+    },
+    "supported_trials": 26596,
+    "trials": 48448
+  },
+  "summary_script_sha256": "8167974387030d2835f0c85f1abc13804f1c529b72b3cfb0822d9ea3af0494d3",
+  "version": 1
+}

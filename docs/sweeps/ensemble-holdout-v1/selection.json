@@ -1,0 +1,68 @@
+{
+  "flow_counts": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "flow_seeds": [
+    271828,
+    271829,
+    271830,
+    271831
+  ],
+  "hypotheses": [
+    "h2 versus ECMP: expected all-pairs peak ratio > 1",
+    "h2 versus ECMP: expected permutation peak ratio < 1",
+    "absolute log measured/expected peak-ratio error falls from 1 to 16 IDs"
+  ],
+  "interpretation": "new graphs, same family; no fitted model; identities are not validation; no outcome-based replacements",
+  "routing_seeds": [
+    42,
+    72555
+  ],
+  "specs": [
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 16,
+      "seed": 104729
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 16,
+      "seed": 130363
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 32,
+      "seed": 104729
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 32,
+      "seed": 130363
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 64,
+      "seed": 104729
+    },
+    {
+      "degree": 6,
+      "family": "regular",
+      "n": 64,
+      "seed": 130363
+    }
+  ],
+  "traffic_seeds": [
+    909,
+    910
+  ],
+  "version": 1
+}

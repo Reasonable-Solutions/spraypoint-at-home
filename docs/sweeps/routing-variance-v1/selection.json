@@ -1,0 +1,102 @@
+{
+  "competition_semantics": "sum over nonpeak edges with V>0 of V/(V+(U_peak-U_e)^2); expected peak chosen before outcomes; marginal score, not probability peak switches; covariance between edges not modeled",
+  "controls": "uniform pair totals, excluded from fitting and held-out scoring",
+  "descriptive_only": [
+    "near_peak_90_edges",
+    "one_sigma_envelope_uplift",
+    "sum_edge_variances"
+  ],
+  "evaluation": "all nine models and ridge strength frozen before fresh assignments; same graphs/FIBs/hash seeds, NOT graph/family holdout; no model selection on test results; report natural-log error and win/tie/loss agreement",
+  "feature_schema": [
+    "inverse sqrt global effective flows",
+    "ln expected SprayPoint K",
+    "ln expected baseline K",
+    "root flow-contribution HHI at expected SprayPoint peak edge",
+    "root flow-contribution HHI at expected baseline peak edge",
+    "SprayPoint CV at expected peak edge",
+    "baseline CV at expected peak edge",
+    "ln(1 + SprayPoint competition score)",
+    "ln(1 + baseline competition score)"
+  ],
+  "fit": "separate h/baseline models; training-only standardization; graph-balanced mean squared loss + 1e-6 ridge on slopes; intercept unpenalized",
+  "flow_counts": [
+    4,
+    16
+  ],
+  "flow_seeds": [
+    271828,
+    271829
+  ],
+  "hypotheses": [
+    "routing-choice variance and competing expected near-peaks may improve held-out ratio error and winner agreement over concentration alone"
+  ],
+  "local_semantics": "u_fe=d_f * expected_traversal_count_fe / capacity_e; HHI_e=sum_f(u_fe^2)/(sum_f u_fe)^2; NOT routing-choice variance; select peak by expected utilization with stable edge tie break; load-weighted root HHI recorded but not fitted",
+  "model_target": "ln(actual SprayPoint/baseline peak ratio / expected peak ratio)",
+  "models": {
+    "edge_local": [
+      3,
+      4
+    ],
+    "effective": [
+      0
+    ],
+    "effective_concentration": [
+      0,
+      1,
+      2
+    ],
+    "expected": [],
+    "global_local_variance": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "global_plus_local": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "intercept": [],
+    "variance": [
+      5,
+      6
+    ],
+    "variance_competition": [
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "pair_skew": "q=max(1,floor(P/5)) pairs share 80%; remaining pairs share 20%; seeded ranked assignment",
+  "panel": "all eight weighted-transfer-v1 graphs, no support filtering",
+  "routing_seeds": [
+    42
+  ],
+  "size_seeds": [
+    12345
+  ],
+  "test_pair_seeds": [
+    11001,
+    11002,
+    11003
+  ],
+  "traffic_seeds": [
+    909
+  ],
+  "train_pair_seeds": [
+    4001,
+    4002,
+    4003
+  ],
+  "variance_semantics": "independent weighted hop choices and independent flows; N counts traversals; V_e=sum_f (d_f/C_e)^2*(E[N_fe^2]-E[N_fe]^2); peak CV=sqrt(V_peak)/U_peak",
+  "version": 1
+}

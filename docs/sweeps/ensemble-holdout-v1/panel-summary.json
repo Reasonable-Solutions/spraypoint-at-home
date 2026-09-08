@@ -1,0 +1,56 @@
+[
+  {
+    "graph_id": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 16,
+      "seed": 104729
+    }
+  },
+  {
+    "graph_id": "ae6a5e0f021c7824e808265f1e07618180a404b4b8ced2d819c2fb59f243c525",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 16,
+      "seed": 130363
+    }
+  },
+  {
+    "graph_id": "1f39cf3384e82f7af3f7713eb5d7f8c9025d60bd1f763e974849d3a840876ff6",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 32,
+      "seed": 104729
+    }
+  },
+  {
+    "graph_id": "9de60b610c676c3e584c7025e7776eb2790cd8cdfd6abd6d9020f1c3cc7ba595",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 32,
+      "seed": 130363
+    }
+  },
+  {
+    "graph_id": "248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 64,
+      "seed": 104729
+    }
+  },
+  {
+    "graph_id": "867d7c46ec4f4f9421f354a0323cc3333088e9e13d72fbd010198d4329ffd559",
+    "spec": {
+      "degree": 6,
+      "family": "regular",
+      "n": 64,
+      "seed": 130363
+    }
+  }
+]

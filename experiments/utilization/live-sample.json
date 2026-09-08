@@ -1,0 +1,114 @@
+{
+  "service": {
+    "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/spraypoint-regime-v1.service",
+    "InvocationID": "55d632ac418e41b8821dbc47e7ac6217",
+    "MainPID": "2226609"
+  },
+  "summary": {
+    "average_cores": 3.909496831360514,
+    "cgroup_cpu_seconds": 176.118069,
+    "child_observations": [
+      {
+        "count": 438,
+        "name": "spraypoint-flat",
+        "state": "R",
+        "wait": "0"
+      },
+      {
+        "count": 178,
+        "name": "crashpad_handle",
+        "state": "S",
+        "wait": "do_epoll_wait"
+      },
+      {
+        "count": 178,
+        "name": "python3.14",
+        "state": "S",
+        "wait": "anon_pipe_read"
+      },
+      {
+        "count": 72,
+        "name": "spraypoint-flat",
+        "state": "S",
+        "wait": "anon_pipe_read"
+      },
+      {
+        "count": 61,
+        "name": "spraypoint-expe",
+        "state": "R",
+        "wait": "0"
+      },
+      {
+        "count": 37,
+        "name": "spraypoint-flat",
+        "state": "S",
+        "wait": "anon_pipe_write"
+      },
+      {
+        "count": 21,
+        "name": "spraypoint-expe",
+        "state": "S",
+        "wait": "anon_pipe_read"
+      },
+      {
+        "count": 15,
+        "name": "spraypoint-expe",
+        "state": "S",
+        "wait": "anon_pipe_write"
+      },
+      {
+        "count": 1,
+        "name": "spraypoint-flat",
+        "state": "S",
+        "wait": "0"
+      },
+      {
+        "count": 1,
+        "name": "spraypoint-expe",
+        "state": "Z",
+        "wait": "0"
+      }
+    ],
+    "concurrent_children_max": 14,
+    "concurrent_children_mean": 5.629213483146067,
+    "elapsed_seconds": 45.04878161998931,
+    "exited_during_read": 0,
+    "non_coordinator_cpu_seconds": 116.738069,
+    "python_average_cores": 1.318126658805164,
+    "python_cpu_seconds": 59.38,
+    "samples": 178,
+    "throttled_usec_delta": 0,
+    "worker_observations": [
+      {
+        "count": 1211,
+        "state": "S",
+        "wait": "futex_do_wait"
+      },
+      {
+        "count": 419,
+        "state": "S",
+        "wait": "poll_schedule_timeout.constprop.0"
+      },
+      {
+        "count": 296,
+        "state": "R",
+        "wait": "0"
+      },
+      {
+        "count": 173,
+        "state": "S",
+        "wait": "locks_lock_inode_wait"
+      },
+      {
+        "count": 28,
+        "state": "S",
+        "wait": "0"
+      },
+      {
+        "count": 9,
+        "state": "R",
+        "wait": "futex_do_wait"
+      }
+    ]
+  }
+}

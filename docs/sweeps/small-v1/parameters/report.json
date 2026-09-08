@@ -1,0 +1,929 @@
+{
+  "analysis_sha256": "7115049b3a495f0b83a105bd195368e14d601f49257f25fb91507271e8621c48",
+  "coverage": [
+    {
+      "cases": 2020152,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          1,
+          3
+        ],
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          1,
+          1,
+          5
+        ],
+        [
+          1,
+          1,
+          6
+        ],
+        [
+          1,
+          1,
+          7
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          2,
+          1,
+          4
+        ],
+        [
+          2,
+          1,
+          5
+        ],
+        [
+          2,
+          1,
+          6
+        ],
+        [
+          2,
+          1,
+          7
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          3,
+          1,
+          3
+        ],
+        [
+          3,
+          1,
+          4
+        ],
+        [
+          3,
+          1,
+          5
+        ],
+        [
+          3,
+          1,
+          6
+        ],
+        [
+          3,
+          1,
+          7
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          1
+        ],
+        [
+          4,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          3
+        ],
+        [
+          4,
+          1,
+          4
+        ],
+        [
+          4,
+          1,
+          5
+        ],
+        [
+          4,
+          1,
+          6
+        ],
+        [
+          4,
+          1,
+          7
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ],
+        [
+          5,
+          1,
+          2
+        ],
+        [
+          5,
+          1,
+          3
+        ],
+        [
+          5,
+          1,
+          4
+        ],
+        [
+          5,
+          1,
+          5
+        ],
+        [
+          5,
+          1,
+          6
+        ],
+        [
+          5,
+          1,
+          7
+        ],
+        [
+          6,
+          1,
+          0
+        ],
+        [
+          6,
+          1,
+          1
+        ],
+        [
+          6,
+          1,
+          2
+        ],
+        [
+          6,
+          1,
+          3
+        ],
+        [
+          6,
+          1,
+          4
+        ],
+        [
+          6,
+          1,
+          5
+        ],
+        [
+          6,
+          1,
+          6
+        ],
+        [
+          6,
+          1,
+          7
+        ],
+        [
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          1
+        ],
+        [
+          7,
+          1,
+          2
+        ],
+        [
+          7,
+          1,
+          3
+        ],
+        [
+          7,
+          1,
+          4
+        ],
+        [
+          7,
+          1,
+          5
+        ],
+        [
+          7,
+          1,
+          6
+        ],
+        [
+          7,
+          1,
+          7
+        ]
+      ],
+      "failed": 0,
+      "graphs": 12112,
+      "phase": "construction",
+      "routing": "spraypoint"
+    },
+    {
+      "cases": 3120,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "failed": 0,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spf_ecmp"
+    },
+    {
+      "cases": 3120,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "failed": 0,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spf_single"
+    },
+    {
+      "cases": 79320,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          1,
+          3,
+          2
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          4,
+          1
+        ],
+        [
+          1,
+          4,
+          2
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ],
+        [
+          1,
+          5,
+          2
+        ],
+        [
+          1,
+          6,
+          0
+        ],
+        [
+          1,
+          6,
+          1
+        ],
+        [
+          1,
+          6,
+          2
+        ],
+        [
+          1,
+          7,
+          0
+        ],
+        [
+          1,
+          7,
+          1
+        ],
+        [
+          1,
+          7,
+          2
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          1
+        ],
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          3,
+          1
+        ],
+        [
+          2,
+          3,
+          2
+        ],
+        [
+          2,
+          4,
+          0
+        ],
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          4,
+          2
+        ],
+        [
+          2,
+          5,
+          0
+        ],
+        [
+          2,
+          5,
+          1
+        ],
+        [
+          2,
+          5,
+          2
+        ],
+        [
+          2,
+          6,
+          0
+        ],
+        [
+          2,
+          6,
+          1
+        ],
+        [
+          2,
+          6,
+          2
+        ],
+        [
+          2,
+          7,
+          0
+        ],
+        [
+          2,
+          7,
+          1
+        ],
+        [
+          2,
+          7,
+          2
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          3,
+          2,
+          0
+        ],
+        [
+          3,
+          2,
+          1
+        ],
+        [
+          3,
+          2,
+          2
+        ],
+        [
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          3,
+          1
+        ],
+        [
+          3,
+          3,
+          2
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          1
+        ],
+        [
+          4,
+          1,
+          2
+        ],
+        [
+          4,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          1
+        ],
+        [
+          4,
+          2,
+          2
+        ],
+        [
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          4,
+          1
+        ],
+        [
+          4,
+          4,
+          2
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ],
+        [
+          5,
+          1,
+          2
+        ],
+        [
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          2,
+          1
+        ],
+        [
+          5,
+          2,
+          2
+        ],
+        [
+          5,
+          5,
+          0
+        ],
+        [
+          5,
+          5,
+          1
+        ],
+        [
+          5,
+          5,
+          2
+        ],
+        [
+          6,
+          1,
+          0
+        ],
+        [
+          6,
+          1,
+          1
+        ],
+        [
+          6,
+          1,
+          2
+        ],
+        [
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          2,
+          1
+        ],
+        [
+          6,
+          2,
+          2
+        ],
+        [
+          6,
+          6,
+          0
+        ],
+        [
+          6,
+          6,
+          1
+        ],
+        [
+          6,
+          6,
+          2
+        ],
+        [
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          1
+        ],
+        [
+          7,
+          1,
+          2
+        ],
+        [
+          7,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          1
+        ],
+        [
+          7,
+          2,
+          2
+        ],
+        [
+          7,
+          7,
+          0
+        ],
+        [
+          7,
+          7,
+          1
+        ],
+        [
+          7,
+          7,
+          2
+        ]
+      ],
+      "failed": 0,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spraypoint"
+    },
+    {
+      "cases": 141768,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "failed": 1,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spf_ecmp"
+    },
+    {
+      "cases": 141768,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "failed": 1,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spf_single"
+    },
+    {
+      "cases": 425304,
+      "configurations": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          2,
+          1
+        ]
+      ],
+      "failed": 1,
+      "graphs": 130,
+      "phase": "measurement",
+      "routing": "spraypoint"
+    }
+  ],
+  "input_sha256": {
+    "census.json": "64ba8a8c8c63e8f841541b3cc052430b8901b36eea2b1af3e9641fb330d0fc6e",
+    "coverage.json": "e39b2244c9969678081ab2e738bd5b8681368b2bbef6f18d9ab9ec898b06d842",
+    "graphs.json": "6076bee64a554dc34750c4536ca1db1b710a85c11c3165ff2eebf942cf667f18",
+    "measurements.json": "55f2525ca9659a7ed39e84e77724711f44e3ccf70d2d2422876f826685423254"
+  },
+  "new_experiments": 0,
+  "policy": "bounded-small-v1",
+  "queries": {
+    "census": "SELECT g.n,g.max_degree,\n       multiIf(g.m=g.n-1,'tree',g.m=g.n,'unicyclic','multicyclic') AS graph_class,\n       g.regular,c.p,c.ell,uniqExact(c.graph_id) AS graphs,count() AS requested,\n       countIf(c.status='success') AS supported,\n       countIf(c.status='success' AND c.exhausted_frontiers>0) AS early_stop,\n       countIf(c.status='success' AND c.shortened_fanouts>0) AS shortened\nFROM cases c INNER JOIN graphs g USING(graph_id)\nWHERE c.phase='construction' AND c.routing='spraypoint' AND c.h=1\nGROUP BY g.n,g.max_degree,graph_class,g.regular,c.p,c.ell\nORDER BY g.n,g.max_degree,graph_class,g.regular,c.p,c.ell\nSETTINGS output_format_json_quote_64bit_integers=0\n",
+    "coverage": "SELECT phase,failure_count>0 AS failed,routing,count() AS cases,\n       uniqExact(graph_id) AS graphs,arraySort(groupUniqArray(tuple(p,h,ell))) AS configurations\nFROM cases GROUP BY phase,failed,routing ORDER BY phase,failed,routing\nSETTINGS output_format_json_quote_64bit_integers=0\n",
+    "graphs": "SELECT graph_id,n,m,min_degree,max_degree,regular,deep,families\nFROM graphs ORDER BY graph_id\nSETTINGS output_format_json_quote_64bit_integers=0\n",
+    "measurements": "SELECT c.graph_id,c.routing,c.seed,c.p,c.h,c.ell,c.traffic,c.flow_ids,c.status,\n       c.max_utilization,c.mean_delivered_hops,c.reachable_demand,c.delivered_demand,\n       c.achieved_levels,c.shortened_fanouts,c.exhausted_frontiers,\n       ps.reachable_pairs,ps.truncated_pairs,ps.disjoint_unavailable_pairs,\n       ps.mean_sampled_paths,ps.mean_permitted_paths,ps.mean_permitted_edge_disjoint,\n       ps.mean_permitted_stretch\nFROM cases c LEFT JOIN pair_summary ps USING(case_id)\nWHERE c.phase='measurement' AND c.failure_count=0\nORDER BY c.graph_id,c.routing,c.seed,c.p,c.h,c.ell,c.traffic,c.flow_ids\nSETTINGS join_use_nulls=1,output_format_json_quote_64bit_integers=0\n"
+  },
+  "result_sha256": {
+    "census-results.json": "ec44a81ef37ae93f751a3e8beca63e537519ac35988e14e309c028d851659a8b",
+    "contrasts-results.json": "54982ab320180a6697ed26a157f71b5ab57b0d128407f026cf50a41eb6de123b",
+    "surfaces-results.json": "c92954fcc0514c6c33ef381bd2a06a6ef5a3fcd153bdcbfadea67c911d24dd20"
+  },
+  "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 8e770674871cfce052e9523c8d5c4c50d4adc803",
+  "source_manifest": {
+    "coverage": {
+      "construction_success": 1723018,
+      "construction_unsupported": 297134,
+      "measurement_scheduled": 794400,
+      "measurement_success": 745926,
+      "measurement_unsupported": 48474,
+      "restoration_comparisons_include_zero_failure_cases": true,
+      "routing_correctness_failures": 0
+    },
+    "local_dataset": "target/small-v1",
+    "plan": {
+      "config": {
+        "canonical_labeler": "nauty_dense",
+        "flow_seed": 271828,
+        "graphs_per_stratum": 2,
+        "include_named": true,
+        "max_n": 8,
+        "min_n": 2,
+        "nauty_version": "2.9.3",
+        "revision": "onwlvzlylstnzrykmqpxplrvzpzkokpm 01b1802ec94ee199a3ce88db602f61bf46fb2a79",
+        "routing_seeds": [
+          0,
+          1,
+          42,
+          72555
+        ],
+        "source_digest": "437cccc53a6762264b9066e8f0339cc165afcf38c5117651c295b3bac6604e6b",
+        "traffic_seed": 909,
+        "version": 1
+      },
+      "construction_cases": 2020152,
+      "deep_graphs": 130,
+      "failure_graphs": 5907,
+      "graph_counts": {
+        "2": 1,
+        "3": 2,
+        "4": 6,
+        "5": 21,
+        "6": 112,
+        "7": 853,
+        "8": 11117
+      },
+      "graphs": 12112,
+      "measurement_cases": 794400
+    },
+    "sha256": {
+      "catalog.jsonl": "becfda9b445bb86ac4efcff865e42ac9995139c7af6e3ac76547e6e948f6b6f1",
+      "config.json": "f685015859c09dc9eb34d6c0698adb022e3344854baf47c64e6b25a31fbf679d",
+      "observations.jsonl": "782a13498f096c85e3e26db04dc0aa0469e716db9d1560acafa41de0a5fb156a",
+      "plan.json": "0c551f761247b9221317edc300e8e35cc6fc5d1421038afcd61da5d3e8582f12",
+      "summary.json": "22ac85dd0f04f48456b772fbb259a54be17e0e2894206f7474451c1b1e928e01"
+    },
+    "summary": {
+      "delivered_flows": 106896952,
+      "graphs": 12112,
+      "measured_cases": 745926,
+      "observations": 2814552,
+      "physically_unreachable_flows": 25076649,
+      "restored_cases": 726042,
+      "statuses": {
+        "success": 2468944,
+        "unsupported_construction": 345608
+      }
+    },
+    "verification": {
+      "clippy": "workspace all targets, all features; warnings denied",
+      "hakari": "verified",
+      "independent_reference": {
+        "codecs": "nauty copyg graph6/sparse6; dense/sparse/Traces canonical uniqueness",
+        "graphs": 142,
+        "max_n": 6,
+        "networkx": "3.6.1"
+      },
+      "nix": "new package/check derivations evaluated; no VM checks run",
+      "replay": "cross-process byte identity; 100 in-process repeats; checkpoint resume byte identity",
+      "rust_nextest": {
+        "features": "workspace all-features, vpp development shell",
+        "passed": 86,
+        "tests": 86
+      }
+    },
+    "version": 1
+  },
+  "validation": {
+    "common_12_cell_graph_seeds": 321,
+    "common_12_cell_graphs": 88,
+    "construction_fingerprints_invariant_to_h_traffic_flow_count": 4508,
+    "intact_measurements": 85560
+  },
+  "version": 1
+}

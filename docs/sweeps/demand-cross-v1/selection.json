@@ -1,0 +1,46 @@
+{
+  "controls": "uniform pair totals, excluded from fitting and held-out scoring",
+  "evaluation": "held-out pair assignments on the same graphs/FIBs and hash seeds, NOT graph/family holdout; report natural-log absolute error and win/tie/loss agreement; no model selection on test outcomes",
+  "fit": "separate h/baseline models; training-only standardization; graph-balanced mean squared loss + 1e-6 ridge on slopes; intercept unpenalized",
+  "flow_counts": [
+    4,
+    16
+  ],
+  "flow_seeds": [
+    271828,
+    271829
+  ],
+  "hypotheses": [
+    "pair placement can change load outcomes with identical global effective counts",
+    "effective count and expected concentration may reduce held-out realization error"
+  ],
+  "model_target": "ln(actual SprayPoint/baseline peak ratio / expected peak ratio)",
+  "models": {
+    "effective": "intercept + 1/sqrt(global effective flow count)",
+    "effective_concentration": "intercept + 1/sqrt(global effective flow count) + ln(K_spray) + ln(K_baseline)",
+    "expected": "zero correction",
+    "intercept": "train-mean correction"
+  },
+  "pair_skew": "q=max(1,floor(P/5)) pairs share 80%; remaining pairs share 20%; seeded ranked assignment",
+  "panel": "all eight weighted-transfer-v1 graphs, no support filtering",
+  "routing_seeds": [
+    42
+  ],
+  "size_seeds": [
+    12345
+  ],
+  "test_pair_seeds": [
+    9001,
+    9002,
+    9003
+  ],
+  "traffic_seeds": [
+    909
+  ],
+  "train_pair_seeds": [
+    2001,
+    2002,
+    2003
+  ],
+  "version": 1
+}

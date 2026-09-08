@@ -1,0 +1,49 @@
+{
+  "checks": [
+    "held-out topology connected/degree-6 and non-isomorphic to all prior panel graphs and each other before routing",
+    "source/binary match plan",
+    "all exact requests and raw observation archives match campaign",
+    "240 profile summaries differ only by omission of edge vectors",
+    "exception observations match original indexed rows",
+    "all requested schedules complete; all offered demand delivered",
+    "FIB digests fixed across count/hash/matrix and match expected model",
+    "analysis process replay byte-identical",
+    "multiplicative geometric identity verified in supported summaries"
+  ],
+  "focused_tests": {
+    "python_unit": 3,
+    "ruff_check": "passed",
+    "ruff_format": "passed",
+    "rust_tests": "not rerun; verified sources/binary unchanged",
+    "vm_tests": "not run"
+  },
+  "observations": 4800,
+  "process_replay": {
+    "byte_identical": true,
+    "graph_id": "567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e",
+    "observations": 800,
+    "observations_sha256": "8d8ede337cfee9f1c412109d30d8850eb3e72794d299cf53a9babc68ad3076e1",
+    "profiles": 40,
+    "profiles_sha256": "cfe4f274938dbe34ddcac3738ed929b3b0a3ce146f3c15a82347f593c27545f2"
+  },
+  "profiles": 240,
+  "sha256": {
+    "README.md": "d357ef54f54646a8fe23c6d980fd8149957619f2e6fd44501bf9ecd534ad56bb",
+    "observations/1f39cf3384e82f7af3f7713eb5d7f8c9025d60bd1f763e974849d3a840876ff6.jsonl": "b70d49a16a76736b72a20d64df2c00cf0bdbe656cd207a6dc2fa40b0dcae1ac8",
+    "observations/248e808d90e2ea8c4d957b2d8931c6182b43476f20df7ca28d6407085a452245.jsonl": "b249178729ee34b566063aaed4fef7906e8f1d745d76f65f703516e3ef6a3873",
+    "observations/567204616db007d23c800fcf56229269e2fec6671cd23be9f34c7508ad699b2e.jsonl": "8d8ede337cfee9f1c412109d30d8850eb3e72794d299cf53a9babc68ad3076e1",
+    "observations/867d7c46ec4f4f9421f354a0323cc3333088e9e13d72fbd010198d4329ffd559.jsonl": "5e4bf5ccd1217b5b63e7df332ada6beabdea66804c426d2a1c17d51595e85aeb",
+    "observations/9de60b610c676c3e584c7025e7776eb2790cd8cdfd6abd6d9020f1c3cc7ba595.jsonl": "bff71286d0808a261b7823dd05909cedc1dfeed6301557348d6b4aabda9a409e",
+    "observations/ae6a5e0f021c7824e808265f1e07618180a404b4b8ced2d819c2fb59f243c525.jsonl": "e46c45d495f0963da2f873e396d99ac5ed6d2df923c15cb7719b086b2432ea3a",
+    "panel-summary.json": "fd122bbf6562b299ce6cdba08e816022ab823057d316855687e86361e7821ec8",
+    "permutation-exception.json": "daf6f39f74599d062acfc1ba2f31cec7d8261cabdac93b9f1ee47a4541cb21d6",
+    "plan.json": "a97d6a8243b59b9acaf4467e45d374c7b8bd20b9ac0d63dbed768f42508745d0",
+    "profile-summary.jsonl": "0067e3d90fb72268b0d1f6b2d262a02dae689f72a33c2eadb6a151a81f864407",
+    "report.json": "b495aca6960434ad1c37d483d555ad745e21efce7d35dcfc2b72c306f256496f",
+    "requests.json": "7a35e3e3899e1f3cafa425c4117867797499049fa9aff9f37b2142c4274506ba",
+    "selection.json": "6443193aefd92094f691cf2e186a0f8cf0e80008c2110a44faed563ed83e0cfa"
+  },
+  "supported_observations": 4800,
+  "supported_profiles": 240,
+  "version": 1
+}

@@ -1,0 +1,3038 @@
+[
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9851027375180932,
+    "permitted_stretch_after_over_before": 1.0447505537205124,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9228311164973877,
+    "permitted_stretch_after_over_before": 1.0447505537205124,
+    "sampled_paths_after_over_before": 1.1377799671526143,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9826919527500924,
+    "permitted_stretch_after_over_before": 1.0410110524718703,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9516109652367232,
+    "permitted_stretch_after_over_before": 1.0410110524718703,
+    "sampled_paths_after_over_before": 1.1653132935279102,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0098514211886305,
+    "permitted_stretch_after_over_before": 1.0437153126124146,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9517604957213085,
+    "permitted_stretch_after_over_before": 1.0437153126124146,
+    "sampled_paths_after_over_before": 1.1363312078873484,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.021440118660401,
+    "load_after_over_before": 1.0320176970429495,
+    "permitted_stretch_after_over_before": 1.018382080060753,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0196838705892735,
+    "load_after_over_before": 1.0670509450729422,
+    "permitted_stretch_after_over_before": 1.018382080060753,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0284988064076899,
+    "load_after_over_before": 1.0428030303030302,
+    "permitted_stretch_after_over_before": 1.0322729326157198,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.031626383126056,
+    "load_after_over_before": 1.0706799815601793,
+    "permitted_stretch_after_over_before": 1.0322729326157198,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0218158124380174,
+    "load_after_over_before": 1.0454545454545454,
+    "permitted_stretch_after_over_before": 1.0186485349458316,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.020907208756656,
+    "load_after_over_before": 1.042995635953632,
+    "permitted_stretch_after_over_before": 1.0186485349458316,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9839714969635952,
+    "load_after_over_before": 0.9843083753218684,
+    "permitted_stretch_after_over_before": 0.9856941801767675,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9849478568617049,
+    "load_after_over_before": 0.9585026548380248,
+    "permitted_stretch_after_over_before": 0.9856941801767675,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.979530890910355,
+    "load_after_over_before": 0.9926515709376534,
+    "permitted_stretch_after_over_before": 0.9773230012294439,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9782599910689709,
+    "load_after_over_before": 0.9704071049574557,
+    "permitted_stretch_after_over_before": 0.9773230012294439,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9828696893865065,
+    "load_after_over_before": 0.990979381443299,
+    "permitted_stretch_after_over_before": 0.9854196037603065,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9845512026509673,
+    "load_after_over_before": 0.9809020482614187,
+    "permitted_stretch_after_over_before": 0.9854196037603065,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0000100436179982,
+    "load_after_over_before": 0.9761626874149155,
+    "permitted_stretch_after_over_before": 1.0539979878941068,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9999541995920577,
+    "load_after_over_before": 0.9018674079687392,
+    "permitted_stretch_after_over_before": 1.0539979878941068,
+    "sampled_paths_after_over_before": 1.1486509813418488,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9996212121212121,
+    "load_after_over_before": 0.9770863395863396,
+    "permitted_stretch_after_over_before": 1.0581297388455055,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.999758445988523,
+    "load_after_over_before": 0.8986191050426521,
+    "permitted_stretch_after_over_before": 1.0581297388455055,
+    "sampled_paths_after_over_before": 1.1912926541464257,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9993412384716733,
+    "load_after_over_before": 1.025182379349046,
+    "permitted_stretch_after_over_before": 1.0524531238950237,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9997996977691372,
+    "load_after_over_before": 0.9483928017396446,
+    "permitted_stretch_after_over_before": 1.0524531238950237,
+    "sampled_paths_after_over_before": 1.1610527397262533,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0061991480915444,
+    "load_after_over_before": 1.0069263707549134,
+    "permitted_stretch_after_over_before": 1.0040474139678666,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0055704448761194,
+    "load_after_over_before": 1.0045775784175544,
+    "permitted_stretch_after_over_before": 1.0040474139678666,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0095772548276556,
+    "load_after_over_before": 1.0060335497835498,
+    "permitted_stretch_after_over_before": 1.0073718408752428,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0087037670276013,
+    "load_after_over_before": 1.0037580260703731,
+    "permitted_stretch_after_over_before": 1.0073718408752428,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0058270974297043,
+    "load_after_over_before": 1.0160984848484849,
+    "permitted_stretch_after_over_before": 1.004145699192325,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      1,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0052498205419895,
+    "load_after_over_before": 1.0025735180920587,
+    "permitted_stretch_after_over_before": 1.004145699192325,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9813223464020553,
+    "load_after_over_before": 0.9780003902873221,
+    "permitted_stretch_after_over_before": 0.9844938341853786,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9827453797384028,
+    "load_after_over_before": 0.9598928686491605,
+    "permitted_stretch_after_over_before": 0.9844938341853786,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9755874325525543,
+    "load_after_over_before": 0.9905246663059163,
+    "permitted_stretch_after_over_before": 0.9739632597185411,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9739504200151217,
+    "load_after_over_before": 0.9701626899109805,
+    "permitted_stretch_after_over_before": 0.9739632597185411,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9803693311883855,
+    "load_after_over_before": 0.9781407828282828,
+    "permitted_stretch_after_over_before": 0.984446664816139,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9830027886083883,
+    "load_after_over_before": 0.9850705687129448,
+    "permitted_stretch_after_over_before": 0.984446664816139,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0001466275659825,
+    "load_after_over_before": 0.9751620748779839,
+    "permitted_stretch_after_over_before": 1.053968966782109,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0000659395084843,
+    "load_after_over_before": 0.9027918916613452,
+    "permitted_stretch_after_over_before": 1.053968966782109,
+    "sampled_paths_after_over_before": 1.142727816247189,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.965785082972583,
+    "permitted_stretch_after_over_before": 1.0612193696677439,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0000941450833274,
+    "load_after_over_before": 0.8965485996587534,
+    "permitted_stretch_after_over_before": 1.0612193696677439,
+    "sampled_paths_after_over_before": 1.1917595809307293,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0042613636363635,
+    "permitted_stretch_after_over_before": 1.05302942449232,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      1,
+      1,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0002307337332719,
+    "load_after_over_before": 0.9490208477856498,
+    "permitted_stretch_after_over_before": 1.05302942449232,
+    "sampled_paths_after_over_before": 1.15191150859961,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 195,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0,
+    "permitted_stretch_after_over_before": 1.0,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0214456577407431,
+    "load_after_over_before": 1.0207520126712046,
+    "permitted_stretch_after_over_before": 1.0239160815868533,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0196323440819839,
+    "load_after_over_before": 1.042765211578637,
+    "permitted_stretch_after_over_before": 1.0239160815868533,
+    "sampled_paths_after_over_before": 1.0088246515874564,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0280659059747894,
+    "load_after_over_before": 1.0311307519640853,
+    "permitted_stretch_after_over_before": 1.043027817116359,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.031340994998202,
+    "load_after_over_before": 1.0086230128113052,
+    "permitted_stretch_after_over_before": 1.043027817116359,
+    "sampled_paths_after_over_before": 1.0134982007992153,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0209245468408696,
+    "load_after_over_before": 1.0434904601571269,
+    "permitted_stretch_after_over_before": 1.023415981852821,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      0
+    ],
+    "common_success_cases": 349,
+    "common_success_graphs": 99,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0206569585064058,
+    "load_after_over_before": 1.0346801241119754,
+    "permitted_stretch_after_over_before": 1.023415981852821,
+    "sampled_paths_after_over_before": 1.0130083990221446,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 167,
+      "1_to_1": 349
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9839595404011223,
+    "load_after_over_before": 0.9911252621948499,
+    "permitted_stretch_after_over_before": 0.9819328937840794,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9849662299173096,
+    "load_after_over_before": 0.9705934675010964,
+    "permitted_stretch_after_over_before": 0.9819328937840794,
+    "sampled_paths_after_over_before": 0.9953048881756579,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9799070402555764,
+    "load_after_over_before": 1.0094542628047782,
+    "permitted_stretch_after_over_before": 0.9709022572997683,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9784876257346403,
+    "load_after_over_before": 0.99473623631914,
+    "permitted_stretch_after_over_before": 0.9709022572997683,
+    "sampled_paths_after_over_before": 0.9959992785462756,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.983508416414745,
+    "load_after_over_before": 0.9845360824742269,
+    "permitted_stretch_after_over_before": 0.9825727999737147,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 344,
+    "common_success_graphs": 97,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9847377547307266,
+    "load_after_over_before": 0.9794250117715512,
+    "permitted_stretch_after_over_before": 0.9825727999737147,
+    "sampled_paths_after_over_before": 0.9932410564636205,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 42,
+      "0_to_1": 125,
+      "1_to_0": 5,
+      "1_to_1": 344
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0063925956007234,
+    "load_after_over_before": 1.0056067643425597,
+    "permitted_stretch_after_over_before": 1.0042723229544646,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0056726276583945,
+    "load_after_over_before": 1.0024108329260073,
+    "permitted_stretch_after_over_before": 1.0042723229544646,
+    "sampled_paths_after_over_before": 1.0001218723428993,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0100379427883437,
+    "load_after_over_before": 0.9992897727272727,
+    "permitted_stretch_after_over_before": 1.008502784441184,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0090795295624366,
+    "load_after_over_before": 0.9978654761314282,
+    "permitted_stretch_after_over_before": 1.008502784441184,
+    "sampled_paths_after_over_before": 1.0014598810020199,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0066793701569772,
+    "load_after_over_before": 1.0113636363636365,
+    "permitted_stretch_after_over_before": 1.004499000143596,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      1,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      1,
+      2,
+      1
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0057816738982894,
+    "load_after_over_before": 1.0033239445111048,
+    "permitted_stretch_after_over_before": 1.004499000143596,
+    "sampled_paths_after_over_before": 0.9997833355370119,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 167,
+      "1_to_0": 28,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9811867850674677,
+    "load_after_over_before": 0.9895170433522705,
+    "permitted_stretch_after_over_before": 0.9807200450095657,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9826849840344246,
+    "load_after_over_before": 0.9736415368837896,
+    "permitted_stretch_after_over_before": 0.9807200450095657,
+    "sampled_paths_after_over_before": 0.9955104818026146,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9755874325525543,
+    "load_after_over_before": 1.006917388167388,
+    "permitted_stretch_after_over_before": 0.9670696869779959,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9738656317560427,
+    "load_after_over_before": 0.9965169864562194,
+    "permitted_stretch_after_over_before": 0.9670696869779959,
+    "sampled_paths_after_over_before": 0.9940231350092493,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 1,
+    "hops_after_over_before": 0.9803693311883855,
+    "load_after_over_before": 0.9876104797979799,
+    "permitted_stretch_after_over_before": 0.9813248796859102,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "p",
+    "before": [
+      1,
+      2,
+      2
+    ],
+    "common_success_cases": 321,
+    "common_success_graphs": 88,
+    "flow_ids": 16,
+    "hops_after_over_before": 0.9827985048396624,
+    "load_after_over_before": 0.9863989770655515,
+    "permitted_stretch_after_over_before": 0.9813248796859102,
+    "sampled_paths_after_over_before": 0.9955155154512242,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "0_to_1": 134,
+      "1_to_1": 321
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9851027375180932,
+    "permitted_stretch_after_over_before": 1.0447505537205124,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9228311164973877,
+    "permitted_stretch_after_over_before": 1.0447505537205124,
+    "sampled_paths_after_over_before": 1.1377799671526143,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9826919527500924,
+    "permitted_stretch_after_over_before": 1.0410110524718703,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9516109652367232,
+    "permitted_stretch_after_over_before": 1.0410110524718703,
+    "sampled_paths_after_over_before": 1.1653132935279102,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0098514211886305,
+    "permitted_stretch_after_over_before": 1.0437153126124146,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      0
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 516,
+    "common_success_graphs": 129,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9517604957213085,
+    "permitted_stretch_after_over_before": 1.0437153126124146,
+    "sampled_paths_after_over_before": 1.1363312078873484,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_1": 516
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0073864133642463,
+    "load_after_over_before": 1.0129925621763858,
+    "permitted_stretch_after_over_before": 1.005448411947,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0063522691399207,
+    "load_after_over_before": 1.0139602343744856,
+    "permitted_stretch_after_over_before": 1.005448411947,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0106348693892708,
+    "load_after_over_before": 1.0291666666666668,
+    "permitted_stretch_after_over_before": 1.0102649053239288,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0099922248603377,
+    "load_after_over_before": 1.0251439078662035,
+    "permitted_stretch_after_over_before": 1.0102649053239288,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0063380846724654,
+    "load_after_over_before": 1.0296666666666667,
+    "permitted_stretch_after_over_before": 1.0062288796965815,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0069977308256775,
+    "load_after_over_before": 1.0235097166345797,
+    "permitted_stretch_after_over_before": 1.0062288796965815,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9815667249417249,
+    "permitted_stretch_after_over_before": 1.0473699621824486,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9203780206917036,
+    "permitted_stretch_after_over_before": 1.0473699621824486,
+    "sampled_paths_after_over_before": 1.145816336464759,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.984247619047619,
+    "permitted_stretch_after_over_before": 1.0458598872540026,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9308198545106159,
+    "permitted_stretch_after_over_before": 1.0458598872540026,
+    "sampled_paths_after_over_before": 1.1808662925482079,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0151666666666666,
+    "permitted_stretch_after_over_before": 1.046568579906413,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9464051696980198,
+    "permitted_stretch_after_over_before": 1.046568579906413,
+    "sampled_paths_after_over_before": 1.1477362093359997,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0011217576989606,
+    "load_after_over_before": 0.9956133589799556,
+    "permitted_stretch_after_over_before": 1.0005419818678658,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0008915780980985,
+    "load_after_over_before": 1.000948506045637,
+    "permitted_stretch_after_over_before": 1.0005419818678658,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.001298236609348,
+    "load_after_over_before": 0.9996998799519807,
+    "permitted_stretch_after_over_before": 1.0010978322057518,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0014101264219333,
+    "load_after_over_before": 1.0002746593188403,
+    "permitted_stretch_after_over_before": 1.0010978322057518,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0008868650190164,
+    "load_after_over_before": 1.0031512605042017,
+    "permitted_stretch_after_over_before": 1.0005133767728116,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      1,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      1,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0007903525661537,
+    "load_after_over_before": 0.9991694787661706,
+    "permitted_stretch_after_over_before": 1.0005133767728116,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9845527488384631,
+    "permitted_stretch_after_over_before": 1.0478161115105038,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9180789443916734,
+    "permitted_stretch_after_over_before": 1.0478161115105038,
+    "sampled_paths_after_over_before": 1.1453442741357318,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9809023609443778,
+    "permitted_stretch_after_over_before": 1.0472290314968795,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9230990863327686,
+    "permitted_stretch_after_over_before": 1.0472290314968795,
+    "sampled_paths_after_over_before": 1.1833747586766963,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 1.0190826330532212,
+    "permitted_stretch_after_over_before": 1.0474226880721347,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "h",
+    "before": [
+      2,
+      1,
+      2
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0,
+    "load_after_over_before": 0.9509920698652602,
+    "permitted_stretch_after_over_before": 1.0474226880721347,
+    "sampled_paths_after_over_before": 1.1481960225017258,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 61,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0073864133642463,
+    "load_after_over_before": 1.003254761904762,
+    "permitted_stretch_after_over_before": 1.0073462249688392,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0063522691399207,
+    "load_after_over_before": 1.0076531728905795,
+    "permitted_stretch_after_over_before": 1.0073462249688392,
+    "sampled_paths_after_over_before": 1.0056491901660045,
+    "traffic": "all-pairs",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0106348693892708,
+    "load_after_over_before": 1.0233555555555556,
+    "permitted_stretch_after_over_before": 1.0143454142847392,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0099922248603377,
+    "load_after_over_before": 0.9937257246385557,
+    "permitted_stretch_after_over_before": 1.0143454142847392,
+    "sampled_paths_after_over_before": 1.0103798884587356,
+    "traffic": "hub",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0063380846724654,
+    "load_after_over_before": 1.0263333333333333,
+    "permitted_stretch_after_over_before": 1.0081718210029758,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      1
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      0
+    ],
+    "common_success_cases": 469,
+    "common_success_graphs": 125,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0069977308256775,
+    "load_after_over_before": 1.0146302508701373,
+    "permitted_stretch_after_over_before": 1.0081718210029758,
+    "sampled_paths_after_over_before": 1.0074184025196882,
+    "traffic": "permutation",
+    "transitions": {
+      "1_to_0": 47,
+      "1_to_1": 469
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0011217576989606,
+    "load_after_over_before": 1.0004893624116313,
+    "permitted_stretch_after_over_before": 1.0008164967980395,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0008915780980985,
+    "load_after_over_before": 1.0002304305285212,
+    "permitted_stretch_after_over_before": 1.0008164967980395,
+    "sampled_paths_after_over_before": 1.0011163462597332,
+    "traffic": "all-pairs",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.001298236609348,
+    "load_after_over_before": 0.9998249299719888,
+    "permitted_stretch_after_over_before": 1.0016193866747352,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0014101264219333,
+    "load_after_over_before": 0.9991548250314038,
+    "permitted_stretch_after_over_before": 1.0016193866747352,
+    "sampled_paths_after_over_before": 1.0023641216302765,
+    "traffic": "hub",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 1,
+    "hops_after_over_before": 1.0008868650190164,
+    "load_after_over_before": 1.0010504201680672,
+    "permitted_stretch_after_over_before": 1.0007930874866657,
+    "sampled_paths_after_over_before": 1.0,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  },
+  {
+    "after": [
+      2,
+      2,
+      2
+    ],
+    "axis": "ell",
+    "before": [
+      2,
+      2,
+      1
+    ],
+    "common_success_cases": 455,
+    "common_success_graphs": 119,
+    "flow_ids": 16,
+    "hops_after_over_before": 1.0007903525661537,
+    "load_after_over_before": 0.9997999199679872,
+    "permitted_stretch_after_over_before": 1.0007930874866657,
+    "sampled_paths_after_over_before": 1.0013141571620015,
+    "traffic": "permutation",
+    "transitions": {
+      "0_to_0": 47,
+      "1_to_0": 14,
+      "1_to_1": 455
+    }
+  }
+]

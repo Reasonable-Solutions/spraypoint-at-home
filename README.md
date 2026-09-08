@@ -40,6 +40,17 @@ without expanding traffic to a million flows.
 
 ## Validate
 
+The [small-network research harness](docs/small-networks.md) adds named and seeded
+graph families, nauty/Traces graph6/sparse6 tooling, exact graph scores, and a
+resumable non-isomorphic n=2–8 census. Its explicitly opt-in bounded construction
+policy does not change the simulator or physical backends' strict default.
+
+```sh
+nix run .#experiments -- generate --census 8 --sparse6
+nix run .#experiments -- plan target/small-v1 --max-n 8
+nix run .#experiments -- run --campaign target/small-v1
+```
+
 ```sh
 nix develop -c cargo test --workspace
 nix develop -c cargo test -p spraypoint-sim --test properties --release -- --nocapture
@@ -97,6 +108,10 @@ and [scenario semantics](docs/scenarios.md).
 
 ## Layout
 
+- `spraypoint-graph`: standalone graphs, generators, nauty adapters/codecs, exact
+  structural scores, witnesses and failure scoring.
+- `spraypoint-experiments`: bounded-policy research cases, permitted/sample path
+  metrics, SPF baselines, staged census, checkpoints and replay.
 - `spraypoint-core`: topology validation, SprayPoint/SPF calculation, portable FIB,
   independent graph verifier, deterministic hashing/serialization, reconciliation.
 - `spraypoint-sim`: virtual event runner, flow tracing, accounting, graph generator,

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "graphs": [
+    {"label":"regular-0","family":"regular","n":16,"degree":6,"seed":11000000,"failure_seed":11100000},
+    {"label":"regular-1","family":"regular","n":16,"degree":6,"seed":11000010,"failure_seed":11100010},
+    {"label":"regular-2","family":"regular","n":16,"degree":6,"seed":11000020,"failure_seed":11100020},
+    {"label":"regular-3","family":"regular","n":16,"degree":6,"seed":11000030,"failure_seed":11100030},
+    {"label":"bridge-0","family":"bridged-regular","n":32,"degree":4,"seed":11000100,"failure_seed":11100100},
+    {"label":"bridge-1","family":"bridged-regular","n":32,"degree":4,"seed":11000110,"failure_seed":11100110},
+    {"label":"bridge-2","family":"bridged-regular","n":32,"degree":4,"seed":11000120,"failure_seed":11100120},
+    {"label":"bridge-3","family":"bridged-regular","n":32,"degree":4,"seed":11000130,"failure_seed":11100130}
+  ],
+  "routing_seed":620001,
+  "traffic_seed":630001,
+  "pair_seed":640001,
+  "size_seed":650001,
+  "hash_start":12100000,
+  "independent_start":12200000,
+  "independent_master":12300001,
+  "draws_per_mode":128
+}

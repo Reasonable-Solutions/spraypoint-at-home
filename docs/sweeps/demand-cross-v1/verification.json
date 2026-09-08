@@ -1,0 +1,74 @@
+{
+  "byte_identical_shard_replays": {
+    "legacy": 864,
+    "new": 448
+  },
+  "checks": [
+    "runtime source and binary equal plan",
+    "all exact archived requests/panel/selection match inputs",
+    "eight raw observation shards byte-identical",
+    "complete schedules, fixed forwarding, conserved demand, exact effective-count factors",
+    "split report and prediction shards reconstruct complete outputs",
+    "analysis and prediction replays byte-identical",
+    "every prediction uses only test pair seeds and matches its raw inputs and frozen model",
+    "trained normal equations checked directly on training-only records",
+    "witness rows match original indices"
+  ],
+  "local_predictions_sha256": "d70e528a9bce876d31c2f30089de12f2f461a83f6246340230a4890f84f1ef10",
+  "local_report_sha256": "e0f478b4b042940858916287ecfbdbaa8e0c29801f1744b7295372f0733cb925",
+  "observations": 3584,
+  "reference": {
+    "cases": 8,
+    "enumerated_paths": 6074,
+    "maximum_absolute_error": 2.842170943040401e-14,
+    "method": "exact Fraction full-path enumeration and full Case replay"
+  },
+  "sha256": {
+    "README.md": "f14b058abcdfb22313e4acddb346d0492086c3c5ff9380940795f2190c8cc47b",
+    "observations/29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3.jsonl": "27fb650591fcc69fb3597d67c4fd9b6f72dfb23ac790fb4cab9d53fd978547fe",
+    "observations/355c6b242e9648c5dfa177a83492ff22fee1d6460f674f48aeb36d82a9058cce.jsonl": "55bb9f689b32101dcd2894980bc9a12a1da02fd59e2dc164a3f16d4098c96de5",
+    "observations/85573b92dc2b1ab8a236966b45b6b80a74c5719dbe95f42b29a2afeeaebdbc66.jsonl": "daa7d912cdf7daf5440be2556aed420a467530518325ce886aa2a95330cd4dc1",
+    "observations/8bcf89478090c3ee9bd43bba1ef26a010a41acff35e487e4ebf3ea09e6d97c7e.jsonl": "86a1fbcd813c9cd7bda24823b4bb60e8d27f00e2072c866949cc040d8b5095bf",
+    "observations/90aa6e6c40edc351a0094d2d0ad99feb05633346d4f5adbaace90fad3f120ed3.jsonl": "3cb78d076a585035ecd6862b688b80438405e27f2f8a165fc61ce350bb7662f6",
+    "observations/94bb3f200442f915eb06ccd9d81c62a64d960722f9d486ac2204c50abede6c0a.jsonl": "4f3592f24ee9626060ca15e885397aefa23430429ac52c430c8f3c85e38030fb",
+    "observations/ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae.jsonl": "44ccf7cc932a277887cd16f34e61d95365bceb9da9d85f0bfb5efcfb422872ad",
+    "observations/fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7.jsonl": "8dec9c5f8802f0f598d5aa37241897a26db3e8ac3b2feac187e2d83734781913",
+    "pair-high-case.json": "d91d81225c7f2bd3ee594af3fc35603105a9102b9371edf23e743f839a664edc",
+    "pair-low-case.json": "1f1a03f4bd62f9833664abc7dcebdc977661881a14f1ff97a1e2a6a501e34ed8",
+    "pair-placement-witness.json": "08e6b3957ea73f2007a9a87e4467e71219b260d6580cdded6a265530e1dfa76a",
+    "panel.json": "cbadc63d16491f8f07327b2d1c142204d786f145e50acaac919f1ad25d7423fa",
+    "plan.json": "5a78ea8be85c62cc21c58a8ca60f6af939a875c7a177fbbcc1384711e589201c",
+    "predictions/h1-spf_ecmp.jsonl": "a0602f1d834be3cdf0a8c7bd03280fbda43e7070cd152073556039e4cfa3bf20",
+    "predictions/h1-spf_single.jsonl": "9abd41f380e08085b3dd0befbd344e30dad915da363cf8d552bf118971e576a7",
+    "predictions/h2-spf_ecmp.jsonl": "2ae2f6d03cd4a219366fce3463cabb3e58fc70e408e085f221b915091b92b0dc",
+    "predictions/h2-spf_single.jsonl": "fbb78c145b147de3a0c30700ed8401dc926258c7d1b39b3873ffa7a03fc786c3",
+    "report.json": "c78fe783974a050e4cb2bf338bbe19ef60caa93836c5bf2da53766281747a89a",
+    "requests.json": "94a3987f73d093695a5a2a2c7c2cb66c90d714fabf365cf184b5fcbefb3ee3df",
+    "selection.json": "795de3b7fd026f83f49a8360218b4211e7f3c7ecbeb033000a41cc71e0ed73e1",
+    "surfaces/29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3.jsonl": "c73b22906b3754be89bf473489272b4f60f6ada994d619de32ed85f50c0dd4e0",
+    "surfaces/355c6b242e9648c5dfa177a83492ff22fee1d6460f674f48aeb36d82a9058cce.jsonl": "750ef8c2243c47d0475fdb530b46ee1deb079c2457bd95b084d9f7030f4ce94b",
+    "surfaces/85573b92dc2b1ab8a236966b45b6b80a74c5719dbe95f42b29a2afeeaebdbc66.jsonl": "93dd3bcd32b53c8481de76d1f66cddc4bbf0993bf180de6a323f6240723d96bf",
+    "surfaces/8bcf89478090c3ee9bd43bba1ef26a010a41acff35e487e4ebf3ea09e6d97c7e.jsonl": "6e1fa12d9e49efa9e2e891c2c62aff584cafb64b7ba686f41ad41286e2b4124f",
+    "surfaces/90aa6e6c40edc351a0094d2d0ad99feb05633346d4f5adbaace90fad3f120ed3.jsonl": "5781226145e8a17d5309fcbd14f765d41aea04a9fe0d4f2f9330a9bbab88328f",
+    "surfaces/94bb3f200442f915eb06ccd9d81c62a64d960722f9d486ac2204c50abede6c0a.jsonl": "929e6baa087144cb9b700f018b3bd95979c52b7430475e5364ef041280408c60",
+    "surfaces/ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae.jsonl": "3dff19d47abf1ab051a7bd84e86c47ffe1924e08c39d97be95e6035488963d74",
+    "surfaces/fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7.jsonl": "dff2f772eeff90ef4ed0a465ca73be806b8d7958ea5e10017d4c746b24360f4a"
+  },
+  "supported_observations": 2912,
+  "tests": {
+    "clippy_warnings_denied": "passed",
+    "format_lint": "passed",
+    "property_cases": 32,
+    "python_unit": 3,
+    "rust_weighted": 5
+  },
+  "training_normal_equation_max_absolute_residual": 5.402037324409026e-17,
+  "unsupported_observations": 672,
+  "version": 1,
+  "vm_tests_run": false,
+  "witness_full_replay": {
+    "flows": 256,
+    "identical_calculations": true,
+    "identical_flow_results": true
+  }
+}

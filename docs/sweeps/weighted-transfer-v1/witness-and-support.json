@@ -1,0 +1,816 @@
+{
+  "construction_outcomes": [
+    {
+      "calculations": [
+        {
+          "error": null,
+          "forwarding_digest": "da0e0923aa508f5ad3690ad73f73cdff2dd1ff3705eaaa71d32fd677f926a845",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "fec9507a2e22fbb43f71d6b51b09ec994626ae64b0e55d03a68093e44d9485bd",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "c6d64cad2da7a810a820976ddbd51e72552062692fc2f14e43f03ea1319940c8",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "20c366e46f2fd5b8449c2d5cdf5237a3cf62b6ae36db688d7083ae88c95eb920",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "19e2d63da05f773c73fd5b48bb661284fe34f3064261a6ebf4039789f522604e",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "c6d64cad2da7a810a820976ddbd51e72552062692fc2f14e43f03ea1319940c8",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+      "spec": {
+        "degree": 4,
+        "family": "grid",
+        "generator_n": 4,
+        "n": 16,
+        "seed": 0
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "60742631cf7dbb3fd63680b823a02095c769fd90391a3d83c316157fe24b2d1c",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "b0f5e538eb02e25e471686ccd87e81f74e8ce2ea9a3ef00da9c09f188090ad27",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "60742631cf7dbb3fd63680b823a02095c769fd90391a3d83c316157fe24b2d1c",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "b0f5e538eb02e25e471686ccd87e81f74e8ce2ea9a3ef00da9c09f188090ad27",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "355c6b242e9648c5dfa177a83492ff22fee1d6460f674f48aeb36d82a9058cce",
+      "spec": {
+        "degree": 4,
+        "family": "clos",
+        "generator_n": 12,
+        "n": 16,
+        "seed": 0
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": {
+            "destination": 3,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 3,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "bb73fe299f8c0d7cc8f92cc2b9649c07bef699d71be09388596de3fc9289797e",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "f01bc4ca8cd84b20004cc195aedd0948b9583962c31da9b632debde09a606114",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 5,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": {
+            "destination": 5,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "bb73fe299f8c0d7cc8f92cc2b9649c07bef699d71be09388596de3fc9289797e",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "f01bc4ca8cd84b20004cc195aedd0948b9583962c31da9b632debde09a606114",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "90aa6e6c40edc351a0094d2d0ad99feb05633346d4f5adbaace90fad3f120ed3",
+      "spec": {
+        "degree": 4,
+        "family": "bridged-regular",
+        "generator_n": 16,
+        "n": 16,
+        "seed": 104729
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": null,
+          "forwarding_digest": "a7558b0e25facb6e0a633f3f999bbe6acf86b60e475af02600aeb31dd56fc8af",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "3f886ae70fca2c3c40b3803eb3a41d005b856387bb741eec84f62500052e2f0f",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "592028f3a892f69f6639e63b951652d594b6a4175139594b05fe016ce2acc03d",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "f10475d67dda13981445f8cebbfca3b119f3e05eb5c29b6b0eff2cc3c7a9f0f6",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "6fadcfc15257477f981d86de75205d5601132bf4e5f8d592b3c8c54afe3648ff",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "33bd26a81e2efc67c8bcb4e61d7c5f765b5c19e930611541445543579f5561bb",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "592028f3a892f69f6639e63b951652d594b6a4175139594b05fe016ce2acc03d",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "f10475d67dda13981445f8cebbfca3b119f3e05eb5c29b6b0eff2cc3c7a9f0f6",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "ef1db65cb4c1d79acc6bd6081dbe10e35df19a7cb783a1579b0eccf967e68cae",
+      "spec": {
+        "degree": 4,
+        "family": "connected-random",
+        "generator_n": 16,
+        "n": 16,
+        "seed": 104729
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": null,
+          "forwarding_digest": "a72dc77d082fb7c215977776248582330ff0deb8c721c88c045d7516c407aced",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "14b954b4fa920b0142493c8eea02adb4578c95b207ebf2a65d99214186d1355d",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "02b77c7b3e6ff6975aaa49f235b9b7d2d825a8082e5ec7556d79b82a2935e814",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "cf2e6509cc3a8229f8d4c76e44fc2b66f4079bcc539a68f90d60218f83b35d68",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "ffad6acb02ca953727228a8a1a54c3d4d751b3e0d0e594fe370ec0c0d4087e98",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "6ddd185ddccfa6015021d9ae2cd6d63bc2f83d8bb3bb7d3531bab23e62b52321",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "02b77c7b3e6ff6975aaa49f235b9b7d2d825a8082e5ec7556d79b82a2935e814",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "cf2e6509cc3a8229f8d4c76e44fc2b66f4079bcc539a68f90d60218f83b35d68",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "85573b92dc2b1ab8a236966b45b6b80a74c5719dbe95f42b29a2afeeaebdbc66",
+      "spec": {
+        "degree": 8,
+        "family": "grid",
+        "generator_n": 4,
+        "n": 32,
+        "seed": 0
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "2d14afa2abda110ae7ef5bae7dda7f4648958ac4f5acad125ec45b6251da1b0f",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "338b2336369d140ccf0527d73749f9c428913870dd43b853f4b61670e95b6c6e",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": {
+            "destination": 0,
+            "kind": "unsupported",
+            "reason": "outer ring has no inner-ring target",
+            "router": null
+          },
+          "forwarding_digest": null,
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "2d14afa2abda110ae7ef5bae7dda7f4648958ac4f5acad125ec45b6251da1b0f",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "338b2336369d140ccf0527d73749f9c428913870dd43b853f4b61670e95b6c6e",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "94bb3f200442f915eb06ccd9d81c62a64d960722f9d486ac2204c50abede6c0a",
+      "spec": {
+        "degree": 4,
+        "family": "clos",
+        "generator_n": 28,
+        "n": 32,
+        "seed": 0
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": null,
+          "forwarding_digest": "5d753be5fcd01de5361aad06d1f920990716a95b69a38501917d5248c6d68e3e",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "bbf0c3cef09cf797f15484a9bd322de0ba2f88c72e16bf953c55a07c0d875e2b",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "e5517c2e22c32b30ab9beee43e9a70526c3d53e99d0fd9e96a201cc97087394e",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "0dd6d02645550e4d3ddb982bfcc49c694f19a29baa0d40cb59e80ca2252e3acc",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "55d28dbcc8683df4b08e6d7d178f4e928a976f720e32b8e55aef9219b0de67bb",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "56a11717b830a4daaece6f894e0414b5e923bff6852c96b62efc0530e269228b",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "e5517c2e22c32b30ab9beee43e9a70526c3d53e99d0fd9e96a201cc97087394e",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "0dd6d02645550e4d3ddb982bfcc49c694f19a29baa0d40cb59e80ca2252e3acc",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "29c2f8785d17d4f348c83b921cb44ddb6d9da4a86c167b23b5274b53d37df9b3",
+      "spec": {
+        "degree": 4,
+        "family": "bridged-regular",
+        "generator_n": 32,
+        "n": 32,
+        "seed": 104729
+      }
+    },
+    {
+      "calculations": [
+        {
+          "error": null,
+          "forwarding_digest": "0ddc507edec00338c4511a3b7bd0beea20cbcc74654ca02c9cb878535ba5bec6",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "c5ee960cc873918f676b944ba017a5d644965638978dedf817156b5b20599b0c",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "fac65be7a011962e70955873db5d008bf301cd79bbd90606e9cf500331a89f24",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "a7701f71263e9e3fee8ce4ab443d54a9eb9ac9ee2cc53a9a71df5ee808622106",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 42
+        },
+        {
+          "error": null,
+          "forwarding_digest": "8b9b2215bf02b8186fc9c53a7abe6452dbe3c23f3b54b75b73c8d1c20111fe07",
+          "h": 1,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "431988312b4da6c9842d356bc52f10f72c70e052f1073c33a779bf7f9733a52f",
+          "h": 2,
+          "routing": "spraypoint",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "fac65be7a011962e70955873db5d008bf301cd79bbd90606e9cf500331a89f24",
+          "h": 1,
+          "routing": "spf_ecmp",
+          "routing_seed": 72555
+        },
+        {
+          "error": null,
+          "forwarding_digest": "a7701f71263e9e3fee8ce4ab443d54a9eb9ac9ee2cc53a9a71df5ee808622106",
+          "h": 1,
+          "routing": "spf_single",
+          "routing_seed": 72555
+        }
+      ],
+      "graph_id": "8bcf89478090c3ee9bd43bba1ef26a010a41acff35e487e4ebf3ea09e6d97c7e",
+      "spec": {
+        "degree": 4,
+        "family": "connected-random",
+        "generator_n": 32,
+        "n": 32,
+        "seed": 104729
+      }
+    }
+  ],
+  "example": {
+    "elephant_peak_ratio": 1.1928251121076232,
+    "equal_peak_ratio": 0.6521739130434783,
+    "graph_id": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+    "rows": [
+      {
+        "index": 640,
+        "observation": {
+          "actual": {
+            "delivered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "demand_weighted_mean_hops": 3.961666666666668,
+            "mean_sampled_paths": 6.1875,
+            "offered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "peak_utilization": {
+              "denominator": 37500,
+              "numerator": 133
+            },
+            "total_link_demand": 63.386666666666684
+          },
+          "case_digest": "c1a7ed07c859ec49c993e9496172e597e3dbedca8dc8bfc90bfd10756897f388",
+          "effective_flows_per_pair": 1.556016597510374,
+          "error": null,
+          "expected": {
+            "model": "independent-weighted-nexthop-v1",
+            "peak_expected_utilization": 0.0020208333333333332,
+            "peak_to_mean": 1.63943661971831,
+            "total_link_demand": 59.166666666666664
+          },
+          "flow_digest": "3bb9afb5dd5fddd407c61867eac0b52988c60f188f794822b7829398555f9bc0",
+          "forwarding_digest": "19e2d63da05f773c73fd5b48bb661284fe34f3064261a6ebf4039789f522604e",
+          "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+          "pair_demand_digest": "d0e4a3e19f8af516f181f19f387e1b8e5a6d6ce010309b652a6b1f15d91714a7",
+          "treatment": {
+            "base": {
+              "flow_ids": 16,
+              "flow_seed": 271829,
+              "h": 2,
+              "routing": "spraypoint",
+              "routing_seed": 72555,
+              "traffic": "permutation",
+              "traffic_seed": 910
+            },
+            "size_seed": 12345,
+            "sizes": "elephant80"
+          }
+        }
+      },
+      {
+        "index": 639,
+        "observation": {
+          "actual": {
+            "delivered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "demand_weighted_mean_hops": 3.8203125,
+            "mean_sampled_paths": 6.1875,
+            "offered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "peak_utilization": {
+              "denominator": 1600,
+              "numerator": 3
+            },
+            "total_link_demand": 61.125
+          },
+          "case_digest": "790234738cbf5c5930e50a4e33e383f27cbc339484fbaaab8804c51cf697793e",
+          "effective_flows_per_pair": 16.0,
+          "error": null,
+          "expected": {
+            "model": "independent-weighted-nexthop-v1",
+            "peak_expected_utilization": 0.0020208333333333332,
+            "peak_to_mean": 1.63943661971831,
+            "total_link_demand": 59.166666666666664
+          },
+          "flow_digest": "1dea4f510841fd63bb9373b0b034efd9498e768a04dcff93e5c80fd8284f228a",
+          "forwarding_digest": "19e2d63da05f773c73fd5b48bb661284fe34f3064261a6ebf4039789f522604e",
+          "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+          "pair_demand_digest": "d0e4a3e19f8af516f181f19f387e1b8e5a6d6ce010309b652a6b1f15d91714a7",
+          "treatment": {
+            "base": {
+              "flow_ids": 16,
+              "flow_seed": 271829,
+              "h": 2,
+              "routing": "spraypoint",
+              "routing_seed": 72555,
+              "traffic": "permutation",
+              "traffic_seed": 910
+            },
+            "size_seed": 12345,
+            "sizes": "equal"
+          }
+        }
+      },
+      {
+        "index": 748,
+        "observation": {
+          "actual": {
+            "delivered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "demand_weighted_mean_hops": 2.5,
+            "mean_sampled_paths": 2.5,
+            "offered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "peak_utilization": {
+              "denominator": 75000,
+              "numerator": 223
+            },
+            "total_link_demand": 40.0
+          },
+          "case_digest": "36c174415d4b95e95e741c8ba44568c635103b9495dac8ef3c51f969a116623e",
+          "effective_flows_per_pair": 1.556016597510374,
+          "error": null,
+          "expected": {
+            "model": "independent-weighted-nexthop-v1",
+            "peak_expected_utilization": 0.002375,
+            "peak_to_mean": 2.8499999999999996,
+            "total_link_demand": 40.0
+          },
+          "flow_digest": "3bb9afb5dd5fddd407c61867eac0b52988c60f188f794822b7829398555f9bc0",
+          "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+          "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+          "pair_demand_digest": "d0e4a3e19f8af516f181f19f387e1b8e5a6d6ce010309b652a6b1f15d91714a7",
+          "treatment": {
+            "base": {
+              "flow_ids": 16,
+              "flow_seed": 271829,
+              "h": 1,
+              "routing": "spf_ecmp",
+              "routing_seed": 72555,
+              "traffic": "permutation",
+              "traffic_seed": 910
+            },
+            "size_seed": 12345,
+            "sizes": "elephant80"
+          }
+        }
+      },
+      {
+        "index": 747,
+        "observation": {
+          "actual": {
+            "delivered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "demand_weighted_mean_hops": 2.5,
+            "mean_sampled_paths": 2.5,
+            "offered_demand": {
+              "denominator": 1,
+              "numerator": 16
+            },
+            "peak_utilization": {
+              "denominator": 8000,
+              "numerator": 23
+            },
+            "total_link_demand": 40.0
+          },
+          "case_digest": "c7e80c4d093c887090fa24e1daabde77e08cd218ad102cbf0ea5e1a8c378998c",
+          "effective_flows_per_pair": 16.0,
+          "error": null,
+          "expected": {
+            "model": "independent-weighted-nexthop-v1",
+            "peak_expected_utilization": 0.002375,
+            "peak_to_mean": 2.8499999999999996,
+            "total_link_demand": 40.0
+          },
+          "flow_digest": "1dea4f510841fd63bb9373b0b034efd9498e768a04dcff93e5c80fd8284f228a",
+          "forwarding_digest": "92b4f6e27f555356643e2f85b6b3555ed57850ed2ec3a02ca5ac6c8992f47cd4",
+          "graph_digest": "fe5a5cbf223109b7bc04682d5ecd7d4a8cc47cf8caf6b7d319fea042900aebe7",
+          "pair_demand_digest": "d0e4a3e19f8af516f181f19f387e1b8e5a6d6ce010309b652a6b1f15d91714a7",
+          "treatment": {
+            "base": {
+              "flow_ids": 16,
+              "flow_seed": 271829,
+              "h": 1,
+              "routing": "spf_ecmp",
+              "routing_seed": 72555,
+              "traffic": "permutation",
+              "traffic_seed": 910
+            },
+            "size_seed": 12345,
+            "sizes": "equal"
+          }
+        }
+      }
+    ],
+    "spec": {
+      "degree": 4,
+      "family": "grid",
+      "generator_n": 4,
+      "n": 16,
+      "seed": 0
+    }
+  },
+  "peak_ratio_multiplier": 1.8289985052316888,
+  "selection_rule": "largest paired relative-ratio increase among 16-ID h2/ECMP grid permutation cases flipping from win to loss; outcome-selected diagnostic, not representative"
+}
