@@ -878,7 +878,80 @@ def read_fabric_counters(manifest):
 
 def build_strategy_map(initial):
     """Build named routing strategies supported on the fixture's design."""
-    strategy_map = {"spf_ecmp": {"kind": "spf_ecmp"}}
+    strategy_map = {
+        "spf_ecmp": {"kind": "spf_ecmp"},
+        "wcmp": {"kind": "wcmp"},
+    }
+    fanout_h = int(initial.get("strategy", {}).get("params", {}).get("h", 2))
+    # Pluggable PointingDAG strategies (100% admissible on every connected topology).
+    for dag_key, dag_obj in (
+        ("spray_spf", {"mode": "shortest_path_dag"}),
+        ("spray_slack1", {"mode": "slack1_dag"}),
+        ("spray_bal", {"mode": "balanced_spf_dag", "max_fanout": fanout_h}),
+        ("spray_mara", {"mode": "mara_dag", "shortest_first": False}),
+        ("spray_maraspe", {"mode": "mara_dag", "shortest_first": True}),
+        ("spray_harm", {"mode": "harmonic_dag"}),
+        ("spray_srlg", {"mode": "srlg_diverse_dag", "domain_count": 2}),
+    ):
+        strategy_map[dag_key] = {
+            "kind": "spray_dag",
+            "dag": dag_obj,
+            "weights": {"mode": "uniform"},
+        }
+        for decay in (2, 4, 8, 16):
+            strategy_map[f"{dag_key}_nd{decay}"] = {
+                "kind": "spray_dag",
+                "dag": dag_obj,
+                "weights": {
+                    "mode": "normalized_hop_decay",
+                    "max_weight": 252,
+                    "decay": decay,
+                },
+            }
+            strategy_map[f"{dag_key}_cap_d{decay}"] = {
+                "kind": "spray_dag",
+                "dag": dag_obj,
+                "weights": {
+                    "mode": "capacity_hop_decay",
+                    "max_weight": 252,
+                    "decay": decay,
+                },
+            }
+        strategy_map[f"{dag_key}_ad"] = {
+            "kind": "spray_dag",
+            "dag": dag_obj,
+            "weights": {
+                "mode": "adaptive_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 8,
+                "max_decay": 16,
+            },
+        }
+        strategy_map[f"{dag_key}_adp"] = {
+            "kind": "spray_dag",
+            "dag": dag_obj,
+            "weights": {
+                "mode": "adaptive_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 8,
+                "max_decay": 16,
+                "prune_subquantum": True,
+            },
+        }
+        strategy_map[f"{dag_key}_cap_adp"] = {
+            "kind": "spray_dag",
+            "dag": dag_obj,
+            "weights": {
+                "mode": "adaptive_capacity_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 8,
+                "max_decay": 16,
+                "prune_subquantum": True,
+            },
+        }
     if initial["strategy"].get("kind") == "spraypoint":
         sp_params = initial["strategy"]["params"]
         strategy_map["spraypoint"] = initial["strategy"]
@@ -967,8 +1040,9 @@ def build_strategy_map(initial):
 def is_adaptive_strategy(strategy_obj):
     return bool(
         strategy_obj
-        and strategy_obj.get("kind") == "spraypoint_weighted"
-        and strategy_obj.get("weights", {}).get("mode") == "adaptive_hop_decay"
+        and strategy_obj.get("kind") in ("spraypoint_weighted", "spray_dag")
+        and strategy_obj.get("weights", {}).get("mode")
+        in ("adaptive_hop_decay", "adaptive_capacity_hop_decay")
     )
 
 
@@ -1027,11 +1101,13 @@ def apply_strategy(manifest, initial, strategy, stage):
         for dumped in pool.map(_apply_one, manifest["routers"]):
             observed["routers"].update(dumped)
     assert observed == expected, "observed FIB differs from expected"
-    if (
-        strategy.get("kind") == "spraypoint_weighted"
-        and strategy.get("weights", {}).get("mode") != "uniform"
-        and len(manifest["routers"]) >= 3
-    ):
+    r0_id = str(manifest["routers"][0]["router"])
+    r0_has_wcmp = any(
+        nh.get("weight", 1) > 1
+        for g in expected["routers"].get(r0_id, {}).get("groups", {}).values()
+        for nh in g
+    )
+    if r0_has_wcmp and len(manifest["routers"]) >= 3:
         nh_json = json.loads(
             ip(manifest["routers"][0]["namespace"], "-j", "nexthop", "show").stdout
         )
@@ -1039,6 +1115,28 @@ def apply_strategy(manifest, initial, strategy, stage):
             m.get("weight", 1) > 1 for nh in nh_json for m in nh.get("group", [])
         ), f"kernel NHA_GROUP lacked non-unit weights: {nh_json[:4]}"
     return inp, observed
+
+
+def apply_static_link_failures(manifest, initial, down_links):
+    """Bring specified `[router_a, router_b]` fabric links down before benchmarking."""
+    if not down_links:
+        return []
+    targets = {tuple(sorted((int(a), int(b)))) for a, b in down_links}
+    matched_ids = set()
+    matched_pairs = set()
+    for lnk in manifest["links"]:
+        pair = tuple(sorted((int(lnk["a"]["router"]), int(lnk["b"]["router"]))))
+        if pair in targets:
+            matched_ids.add(lnk["id"])
+            matched_pairs.add(pair)
+            for end in (lnk["a"], lnk["b"]):
+                ip(f"r{end['router']}", "link", "set", "dev", end["interface"], "down")
+    missing = targets - matched_pairs
+    assert not missing, f"downLinks pairs not found in manifest: {sorted(missing)}"
+    for lnk in initial["topology"]["links"]:
+        if lnk["id"] in matched_ids:
+            lnk["up"] = False
+    return sorted(matched_ids)
 
 
 def _spray_alt_share(fib, src_router_id, dst_host_id):
@@ -2896,6 +2994,13 @@ def main():
     )
     host_maps = configure_fabric_shaping_and_bpf(manifest, initial, cfg)
     warm_arp(manifest)
+    if cfg.get("downLinks"):
+        down_ids = apply_static_link_failures(manifest, initial, cfg["downLinks"])
+        print(
+            f"stage: static downLinks applied: {cfg['downLinks']} (link ids {down_ids})",
+            file=sys.stderr,
+            flush=True,
+        )
     if cfg.get("roce"):
         configure_host_roce(manifest)
 

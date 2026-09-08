@@ -12,6 +12,7 @@ rkyv = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 spraypoint-core = { path = "../spraypoint-core" }
+spraypoint-graph = { path = "../spraypoint-graph" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

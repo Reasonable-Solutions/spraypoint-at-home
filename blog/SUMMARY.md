@@ -14,3 +14,6 @@
 - [Breaking the Static WCMP Pareto Wall (Normalized & Adaptive Decay)](10-adaptive-wcmp.md)
 - [RoCEv2 on Flat Expanders (Linux 7.3, rdma_rxe, Multi-QP & Escape)](11-rocev2-on-expanders.md)
 - [Same Cables, Zero Spines (Leaf-Spine vs. SprayPoint in Software RoCEv2)](12-same-budget-zero-spines.md)
+- [Loop-Free Multipath à la Carte (Factoring Datacenter Fabrics)](13-loop-free-multipath-a-la-carte.md)
+- [Swapping the DAG Underneath (`ShortestPathDag`, `Slack1Dag`, and Waypoint Rings)](14-swapping-the-dag-underneath.md)
+- [The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP](15-dag-zoo-and-wcmp-valleys.md)

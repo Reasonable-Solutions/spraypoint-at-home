@@ -30,6 +30,7 @@
   durationMs ? null,
   failureAtMs ? null,
   failureReconverge ? null,
+  downLinks ? null,
   tcpCcs ? null,
   customName ? null,
 }:
@@ -93,6 +94,7 @@ let
       // lib.optionalAttrs (durationMs != null) { inherit durationMs; }
       // lib.optionalAttrs (failureAtMs != null) { inherit failureAtMs; }
       // lib.optionalAttrs (failureReconverge != null) { inherit failureReconverge; }
+      // lib.optionalAttrs (downLinks != null) { inherit downLinks; }
       // lib.optionalAttrs (tcpCcs != null) { inherit tcpCcs; }
     )
   );

@@ -851,6 +851,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "spraypoint-experiments"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "proptest",
+ "serde",
+ "serde_json",
+ "spraypoint-core",
+ "spraypoint-graph",
+ "spraypoint-sim",
+ "workspace-hack",
+]
+
+[[package]]
+name = "spraypoint-graph"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "proptest",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "spraypoint-linux"
 version = "0.1.0"
 dependencies = [
@@ -873,6 +898,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spraypoint-core",
+ "spraypoint-graph",
  "workspace-hack",
 ]
 

@@ -244,10 +244,9 @@ impl Scenario {
                 _ => {}
             }
         }
-        if let Some((params, weights)) = s.strategy.spraypoint_params() {
+        if let Some((dag, weights)) = s.strategy.spray_config() {
             weights.validate().map_err(|e| e.to_string())?;
-            params
-                .level_count(s.topology.routers.len())
+            dag.validate(s.topology.routers.len())
                 .map_err(|e| e.to_string())?;
         }
         Ok(s)
@@ -286,14 +285,26 @@ impl<'a> FlowTracer<'a> {
     }
 
     pub fn trace(&mut self, seed: u64, flow: &Flow, physically_reachable: bool) -> FlowResult {
+        self.trace_with_selector(flow, physically_reachable, |router, context, total| {
+            flow_ticket(seed, flow, router, context, total)
+        })
+    }
+
+    /// Alternate weighted tickets, retaining all normal forwarding checks.
+    pub fn trace_with_selector(
+        &mut self,
+        flow: &Flow,
+        physically_reachable: bool,
+        select: impl FnMut(Id, Context, u64) -> u64,
+    ) -> FlowResult {
         trace_flow_using(
             self.graph,
             self.hosts,
             self.state,
-            seed,
             flow,
             physically_reachable,
             |router, context, address| self.lookup(router, context, address),
+            select,
         )
     }
 }
@@ -312,21 +323,35 @@ pub fn trace_flow(
         g,
         hosts,
         state,
-        seed,
         flow,
         physically_reachable,
         |router, context, address| state.routers[&router].lookup(context, address),
+        |router, context, total| flow_ticket(seed, flow, router, context, total),
     )
+}
+
+fn flow_ticket(seed: u64, flow: &Flow, router: Id, context: Context, total: u64) -> u64 {
+    hash(
+        seed,
+        &[
+            0x464c4f57,
+            flow.src as u64,
+            flow.dst as u64,
+            flow.flow_id,
+            router as u64,
+            context as u64,
+        ],
+    ) % total
 }
 
 fn trace_flow_using<'a>(
     g: &Graph,
     hosts: &BTreeMap<Id, Host>,
     state: &'a ForwardingState,
-    seed: u64,
     flow: &Flow,
     physically_reachable: bool,
     mut lookup: impl FnMut(Id, Context, u32) -> Option<&'a Entry>,
+    mut select: impl FnMut(Id, Context, u64) -> u64,
 ) -> FlowResult {
     let src = &hosts[&flow.src];
     let dst = &hosts[&flow.dst];
@@ -384,17 +409,10 @@ fn trace_flow_using<'a>(
                 let Some(total) = total.filter(|t| *t > 0) else {
                     break fail("invalid_group_weights");
                 };
-                let mut pick = hash(
-                    seed,
-                    &[
-                        0x464c4f57,
-                        flow.src as u64,
-                        flow.dst as u64,
-                        flow.flow_id,
-                        router as u64,
-                        context as u64,
-                    ],
-                ) % total;
+                let mut pick = select(router, context, total);
+                if pick >= total {
+                    break fail("invalid_selection_ticket");
+                }
                 let Some(hop) = hops.iter().find(|h| {
                     if pick < h.weight as u64 {
                         true
@@ -590,7 +608,15 @@ impl ObservationCache {
             let reachable = g.host_up(s)
                 && g.host_up(d)
                 && components.get(&s.router) == components.get(&d.router);
-            let result = trace_flow_using(g, host_map, state, seed, flow, reachable, &mut lookup);
+            let result = trace_flow_using(
+                g,
+                host_map,
+                state,
+                flow,
+                reachable,
+                &mut lookup,
+                |router, context, total| flow_ticket(seed, flow, router, context, total),
+            );
             add(&mut metrics.offered_demand, flow.demand)?;
             match result.outcome {
                 Outcome::Delivered => {
@@ -828,8 +854,8 @@ pub struct Comparison {
     pub spf_ecmp: SimulationResult,
 }
 pub fn compare(scenario: &Scenario) -> Result<Comparison, String> {
-    if scenario.strategy.spraypoint_params().is_none() {
-        return Err("comparison input must specify SprayPoint parameters".into());
+    if scenario.strategy.spray_config().is_none() {
+        return Err("comparison input must specify a SprayPoint or SprayDag strategy".into());
     }
     let spraypoint = run(scenario)?;
     let mut baseline = scenario.clone();

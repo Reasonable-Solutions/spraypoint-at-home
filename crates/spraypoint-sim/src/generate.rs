@@ -178,55 +178,11 @@ pub fn fat_tree_scenario(k: Id, seed: u64, ids: u32) -> Result<Scenario, String>
 /// Connected regular fixtures produced by seeded degree-preserving edge swaps.
 /// This generator does not claim a uniform distribution over regular graphs.
 pub fn regular_graph(n: Id, d: Id, seed: u64) -> Result<(Topology, Vec<Host>), String> {
-    if !(2..=10000).contains(&n) || d < 2 || d >= n || !(n as u64 * d as u64).is_multiple_of(2) {
-        return Err("require 2<=routers<=10000, 2<=degree<routers, and even routers*degree".into());
-    }
-    let edge = |a: Id, b: Id| (a.min(b), a.max(b));
-    let mut base = BTreeSet::new();
-    for a in 0..n {
-        for k in 1..=d / 2 {
-            base.insert(edge(a, (a + k) % n));
-        }
-        if d % 2 == 1 {
-            base.insert(edge(a, (a + n / 2) % n));
-        }
-    }
-    for attempt in 0..16 {
-        let mut edges: Vec<_> = base.iter().copied().collect();
-        let mut set = base.clone();
-        let mut rng = hash(seed, &[0x47454e, attempt]);
-        for _ in 0..edges.len() * 8 {
-            rng = mix(rng);
-            let i = (rng % edges.len() as u64) as usize;
-            rng = mix(rng);
-            let j = (rng % edges.len() as u64) as usize;
-            if i == j {
-                continue;
-            }
-            let (a, b) = edges[i];
-            let (mut c, mut e) = edges[j];
-            rng = mix(rng);
-            if rng & 1 == 1 {
-                std::mem::swap(&mut c, &mut e)
-            }
-            let x = edge(a, c);
-            let y = edge(b, e);
-            if a == c || b == e || x == y || set.contains(&x) || set.contains(&y) {
-                continue;
-            }
-            set.remove(&edges[i]);
-            set.remove(&edges[j]);
-            set.insert(x);
-            set.insert(y);
-            edges[i] = x;
-            edges[j] = y;
-        }
-        let pair = topology_from_edges(n, &set.into_iter().collect::<Vec<_>>());
-        if pair.0.graph().distances([0]).len() == n as usize {
-            return Ok(pair);
-        }
-    }
-    Err("connected regular graph generation exhausted deterministic attempts".into())
+    let graph = spraypoint_graph::regular(n, d, seed)?;
+    Ok(topology_from_edges(
+        n,
+        &graph.edges.iter().map(|e| (e.a, e.b)).collect::<Vec<_>>(),
+    ))
 }
 
 pub fn all_pairs(hosts: &[Host], ids_per_pair: u32) -> Vec<Flow> {
@@ -292,6 +248,24 @@ pub fn traffic_matrix(
                 for i in 0..ordered.len() {
                     pairs.insert((ordered[i], ordered[(i + 1) % ordered.len()]));
                 }
+            }
+        }
+        "permutation-derangement-v1" => {
+            if ordered.len() > 1 {
+                let mut found = None;
+                for attempt in 0..1024 {
+                    let mut destinations = ordered.clone();
+                    destinations.sort_by_key(|id| {
+                        (hash(seed, &[0x444552414e474531, attempt, *id as u64]), *id)
+                    });
+                    if ordered.iter().zip(&destinations).all(|(a, b)| a != b) {
+                        found = Some(destinations);
+                        break;
+                    }
+                }
+                let destinations =
+                    found.ok_or("derangement-v1 deterministic attempt budget exhausted")?;
+                pairs.extend(ordered.iter().copied().zip(destinations));
             }
         }
         "hub" => {

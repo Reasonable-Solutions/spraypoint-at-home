@@ -401,10 +401,37 @@ class FlowletHarnessTests(unittest.TestCase):
             }
         }
         smap = build_strategy_map(sp_initial)
+        dag_strats = {
+            f"{base}{suffix}"
+            for base in (
+                "spray_spf",
+                "spray_slack1",
+                "spray_bal",
+                "spray_mara",
+                "spray_maraspe",
+                "spray_harm",
+                "spray_srlg",
+            )
+            for suffix in (
+                "",
+                "_nd2",
+                "_nd4",
+                "_nd8",
+                "_nd16",
+                "_cap_d2",
+                "_cap_d4",
+                "_cap_d8",
+                "_cap_d16",
+                "_ad",
+                "_adp",
+                "_cap_adp",
+            )
+        }
         self.assertEqual(
             set(smap),
             {
                 "spf_ecmp",
+                "wcmp",
                 "spraypoint",
                 "spraypoint_d4",
                 "spraypoint_u252_d4",
@@ -422,10 +449,32 @@ class FlowletHarnessTests(unittest.TestCase):
                 "spraypoint_ad12",
                 "spraypoint_w8",
                 "spraypoint_w4",
-            },
+            }
+            | dag_strats,
         )
         self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad"]))
         self.assertTrue(is_adaptive_strategy(smap["spraypoint_adp"]))
+        self.assertTrue(is_adaptive_strategy(smap["spray_spf_ad"]))
+        self.assertTrue(is_adaptive_strategy(smap["spray_spf_adp"]))
+        self.assertTrue(is_adaptive_strategy(smap["spray_slack1_ad"]))
+        self.assertTrue(is_adaptive_strategy(smap["spray_slack1_adp"]))
+        self.assertTrue(is_adaptive_strategy(smap["spray_spf_cap_adp"]))
+        self.assertFalse(is_adaptive_strategy(smap["spray_spf_cap_d2"]))
+        self.assertFalse(is_adaptive_strategy(smap["wcmp"]))
+        self.assertEqual(smap["wcmp"], {"kind": "wcmp"})
+        self.assertEqual(
+            smap["spray_spf_cap_d2"]["weights"],
+            {"mode": "capacity_hop_decay", "max_weight": 252, "decay": 2},
+        )
+        self.assertFalse(is_adaptive_strategy(smap["spray_spf"]))
+        self.assertFalse(is_adaptive_strategy(smap["spray_slack1_nd8"]))
+        self.assertEqual(smap["spray_spf_adp"]["kind"], "spray_dag")
+        self.assertEqual(smap["spray_spf_adp"]["dag"], {"mode": "shortest_path_dag"})
+        self.assertEqual(smap["spray_slack1_adp"]["dag"], {"mode": "slack1_dag"})
+        self.assertEqual(
+            smap["spray_bal_adp"]["dag"],
+            {"mode": "balanced_spf_dag", "max_fanout": 2},
+        )
         self.assertTrue(smap["spraypoint_adp"]["weights"]["prune_subquantum"])
         self.assertTrue(smap["spraypoint_nd16p"]["weights"]["prune_subquantum"])
         self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad12"]))
@@ -447,7 +496,7 @@ class FlowletHarnessTests(unittest.TestCase):
         )
         clos_initial = {"strategy": {"kind": "spf_ecmp"}}
         self.assertEqual(
-            build_strategy_map(clos_initial), {"spf_ecmp": {"kind": "spf_ecmp"}}
+            set(build_strategy_map(clos_initial)), {"spf_ecmp", "wcmp"} | dag_strats
         )
 
     def test_aggregate_tcp_transport_phase_shift_breakdown(self):

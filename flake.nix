@@ -108,6 +108,14 @@
           };
           inherit spraypoint-sim;
           spraypointd = spraypoint-sim;
+          spraypoint-experiments = pkgs.writeShellApplication {
+            name = "spraypoint-experiments";
+            runtimeInputs = [
+              pkgs.nauty
+              pkgs.jujutsu
+            ];
+            text = ''exec ${spraypoint-sim}/bin/spraypoint-experiments "$@"'';
+          };
           default = spraypoint-sim;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -2136,6 +2144,502 @@
             profile = "campaign-roce-physring";
             customName = "c13-pring-16-d8";
           };
+          # Campaign 14 pluggable PointingDAG showdown on sokk-02:
+          # WaypointRings (spraypoint_adp) vs. ShortestPathDag (spray_spf_adp) vs.
+          # Slack1Dag (spray_slack1_adp) vs. spf_ecmp across TCP/MPTCP and RoCEv2.
+          campaign-14-dag-tcp-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-phase-shift";
+            customName = "c14-dag-tcp-16-d6";
+          };
+          campaign-14-dag-tcp-fct-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-fct";
+            customName = "c14-dag-tcp-fct-16";
+          };
+          campaign-14-dag-tcp-32-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c14-dag-tcp-32-d6";
+          };
+          campaign-14-dag-tcp-32-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c14-dag-tcp-32-d8";
+          };
+          campaign-14-dag-roce-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c14-dag-roce-16-d6";
+          };
+          campaign-14-dag-roce-16-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c14-dag-roce-16-d8";
+          };
+          campaign-14-dag-roce-32-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            reps = 2;
+            customName = "c14-dag-roce-32-d6";
+          };
+          campaign-14-dag-clos-16-4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 16;
+            degree = 4;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spray_spf_adp"
+              "spray_slack1_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c14-dag-clos-16-4";
+          };
+          # Campaign 15: Extended PointingDAG Zoo real-kernel showdown
+          # (BalancedSpfDag, MARA-MC, HarmonicDag, SrlgDiverseDag vs WaypointRings & Slack1Dag).
+          campaign-15-zoo-roce-32-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_slack1_adp"
+              "spray_bal_adp"
+              "spray_mara_adp"
+              "spray_harm_adp"
+              "spray_srlg_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            reps = 2;
+            customName = "c15-zoo-roce-32-d6";
+          };
+          campaign-15-zoo-tcp-32-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_slack1_adp"
+              "spray_bal_adp"
+              "spray_mara_adp"
+              "spray_harm_adp"
+              "spray_srlg_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c15-zoo-tcp-32-d8";
+          };
+          campaign-15-zoo-roce-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_slack1_adp"
+              "spray_bal_adp"
+              "spray_mara_adp"
+              "spray_harm_adp"
+              "spray_srlg_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c15-zoo-roce-16-d6";
+          };
+          campaign-15-zoo-fail-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spray_slack1_adp"
+              "spray_bal_adp"
+              "spray_mara_adp"
+              "spray_harm_adp"
+              "spray_srlg_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-failure";
+            customName = "c15-zoo-fail-16-d6";
+          };
+          # Campaign 16: Damaged Clos & Fat-Tree vs Google WCMP (Zhou et al., EuroSys 2014)
+          # Real-kernel RoCEv2 Ring/MoE/elephants comparing SPF-ECMP, tier-based WCMP,
+          # hop-only SprayPoint, and tier-free CapacityHopDecay (WCMP + loop-free valleys).
+          campaign-16-wcmp-clos-16-4-disjoint = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 16;
+            degree = 4;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                0
+                17
+              ]
+              [
+                1
+                16
+              ]
+              [
+                2
+                19
+              ]
+              [
+                3
+                18
+              ]
+              [
+                4
+                17
+              ]
+              [
+                5
+                16
+              ]
+              [
+                6
+                19
+              ]
+              [
+                7
+                18
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spf_ecmp"
+              "spray_spf_adp"
+              "spray_spf_cap_d2"
+              "spray_spf_cap_d4"
+              "spray_spf_cap_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c16-wcmp-clos-16-4";
+          };
+          campaign-16-wcmp-fattree-k4-dmg = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "fat-tree";
+            routers = 4;
+            degree = 0;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                6
+                0
+              ]
+              [
+                11
+                2
+              ]
+              [
+                14
+                1
+              ]
+              [
+                19
+                3
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spf_ecmp"
+              "spray_spf_adp"
+              "spray_spf_cap_d2"
+              "spray_spf_cap_d4"
+              "spray_spf_cap_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c16-wcmp-ft-k4";
+          };
+          campaign-16-wcmp-fattree-k6-dmg = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "fat-tree";
+            routers = 6;
+            degree = 0;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 20;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                12
+                0
+              ]
+              [
+                12
+                1
+              ]
+              [
+                19
+                3
+              ]
+              [
+                26
+                6
+              ]
+              [
+                30
+                2
+              ]
+              [
+                37
+                4
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spf_ecmp"
+              "spray_spf_adp"
+              "spray_spf_cap_d2"
+              "spray_spf_cap_adp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-isocost";
+            customName = "c16-wcmp-ft-k6";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
@@ -2163,11 +2667,172 @@
         };
         apps.blog = flake-utils.lib.mkApp { drv = self.packages.${system}.blog-serve; };
         apps.default = flake-utils.lib.mkApp { drv = spraypoint-sim; };
+        apps.experiments = flake-utils.lib.mkApp { drv = self.packages.${system}.spraypoint-experiments; };
         formatter = pkgs.nixfmt-tree;
         checks = {
           inherit spraypoint-sim;
+          regime =
+            pkgs.runCommand "spraypoint-regime"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                    ps.blake3
+                    ps.pyarrow
+                  ]))
+                ];
+              }
+              ''
+                export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_regime.py
+                touch "$out"
+              '';
+          failure-transfer =
+            pkgs.runCommand "spraypoint-failure-transfer"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                    ps.blake3
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p 'test_failure_*.py'
+                touch "$out"
+              '';
+          training-uncertainty =
+            pkgs.runCommand "spraypoint-training-uncertainty"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_training_uncertainty.py
+                touch "$out"
+              '';
+          maximum-calibration =
+            pkgs.runCommand "spraypoint-maximum-calibration"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_maximum_calibration.py
+                touch "$out"
+              '';
+          joint-maximum =
+            pkgs.runCommand "spraypoint-joint-maximum" { nativeBuildInputs = [ pkgs.python3 ]; }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_joint_maximum.py
+                touch "$out"
+              '';
+          allocation-oracle =
+            pkgs.runCommand "spraypoint-allocation-oracle"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_bound.py
+                touch "$out"
+              '';
+          allocation-weights =
+            pkgs.runCommand "spraypoint-allocation-weights"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_weights.py
+                touch "$out"
+              '';
+          allocation-variance =
+            pkgs.runCommand "spraypoint-allocation-variance"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_variance.py
+                touch "$out"
+              '';
+          allocation-selective =
+            pkgs.runCommand "spraypoint-allocation-selective"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_selective.py
+                touch "$out"
+              '';
+          allocation-iterated =
+            pkgs.runCommand "spraypoint-allocation-iterated"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_iterated.py
+                touch "$out"
+              '';
+          graph-reference =
+            pkgs.runCommand "spraypoint-graph-reference"
+              {
+                nativeBuildInputs = [
+                  pkgs.nauty
+                  (pkgs.python3.withPackages (ps: [ ps.networkx ]))
+                ];
+              }
+              ''
+                python ${./scripts/check-graph-reference.py} --binary ${spraypoint-sim}/bin/spraypoint-experiments > "$out"
+              '';
           tests = craneLib.cargoNextest (
-            withArtifacts // nativeVpp // { cargoExtraArgs = "--all-features"; }
+            withArtifacts
+            // nativeVpp
+            // {
+              cargoExtraArgs = "--all-features";
+              nativeBuildInputs = [ pkgs.nauty ];
+            }
           );
           clippy = craneLib.cargoClippy (
             withArtifacts
@@ -2240,6 +2905,8 @@
             smoke = true;
             strategies = [
               "spraypoint_ad"
+              "spray_spf_ad"
+              "spray_slack1_ad"
               "spraypoint_nd4"
               "spraypoint_d4"
               "spraypoint_w8"

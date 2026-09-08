@@ -1,6 +1,6 @@
 # Part 12: Same Cables, Zero Spines — Leaf-Spine vs. SprayPoint in Linux Software RoCEv2
 
-*Part 12 of [SprayPoint at Home](./). Previous: [Part 11: RoCEv2 on Flat Expanders](11-rocev2-on-expanders.md).*
+*Part 12 of [SprayPoint at Home](./). Previous: [Part 11: RoCEv2 on Flat Expanders](11-rocev2-on-expanders.md). Next: [Part 13: Loop-Free Multipath à la Carte](13-loop-free-multipath-a-la-carte.md).*
 
 When you show [Part 11](11-rocev2-on-expanders.md) to a working datacenter network engineer, you almost always get two blunt questions—usually in this exact order:
 

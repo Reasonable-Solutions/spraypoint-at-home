@@ -242,7 +242,7 @@ pub mod daemon {
 
     struct AdaptiveRuntime {
         cfg: Option<AdaptiveConfig>,
-        bounds: Option<(Params, u8, u8, u8, u8, bool)>,
+        bounds: Option<(u8, u8, u8, u8, bool, bool)>,
         fabric_ports: Vec<Id>,
         host_ports: Vec<Id>,
         fib_cache: BTreeMap<u8, ForwardingState>,
@@ -286,17 +286,17 @@ pub mod daemon {
             self.fib_cache.clear();
             self.prev_sample = None;
             self.ewma_host_rx = 0.0;
-            if let Strategy::SpraypointWeighted {
-                params,
-                weights:
-                    SprayWeights::AdaptiveHopDecay {
-                        max_weight,
-                        min_decay,
-                        base_decay,
-                        max_decay,
-                        prune_subquantum,
-                    },
-            } = input.strategy
+            if let Some((
+                max_weight,
+                min_decay,
+                base_decay,
+                max_decay,
+                prune_subquantum,
+                capacity_weighted,
+            )) = input
+                .strategy
+                .spray_config()
+                .and_then(|(_, w)| w.adaptive_bounds())
             {
                 let g = input.topology.graph();
                 self.fabric_ports = g
@@ -318,12 +318,12 @@ pub mod daemon {
                 self.ewma_fabric = vec![(0.0, 0.0); self.fabric_ports.len()];
                 self.fib_cache.insert(base_decay, base_desired.clone());
                 self.bounds = Some((
-                    params,
                     max_weight,
                     min_decay,
                     base_decay,
                     max_decay,
                     prune_subquantum,
+                    capacity_weighted,
                 ));
                 self.status = AdaptiveStatus {
                     active: self.cfg.is_some(),
@@ -342,7 +342,7 @@ pub mod daemon {
             }
         }
         fn reset(&mut self, desired: &mut ForwardingState, backend: &mut Backend) -> Result<()> {
-            if let Some((_, _, _, base_decay, _, _)) = self.bounds {
+            if let Some((_, _, base_decay, _, _, _)) = self.bounds {
                 if let Some(base_state) = self.fib_cache.get(&base_decay).cloned() {
                     if *desired != base_state {
                         backend.reconcile(&base_state)?;
@@ -372,7 +372,14 @@ pub mod daemon {
         ) -> Result<()> {
             let (
                 Some(cfg),
-                Some((params, max_weight, min_decay, base_decay, max_decay, prune_subquantum)),
+                Some((
+                    max_weight,
+                    min_decay,
+                    base_decay,
+                    max_decay,
+                    prune_subquantum,
+                    capacity_weighted,
+                )),
             ) = (self.cfg.clone(), self.bounds)
             else {
                 return Ok(());
@@ -440,14 +447,20 @@ pub mod daemon {
                     self.fib_cache.entry(next_decay)
                 {
                     let mut alt = accepted.clone();
-                    alt.strategy = Strategy::SpraypointWeighted {
-                        params,
-                        weights: SprayWeights::NormalizedHopDecay {
+                    let next_weights = if capacity_weighted {
+                        SprayWeights::CapacityHopDecay {
                             max_weight,
                             decay: next_decay,
                             prune_subquantum,
-                        },
+                        }
+                    } else {
+                        SprayWeights::NormalizedHopDecay {
+                            max_weight,
+                            decay: next_decay,
+                            prune_subquantum,
+                        }
                     };
+                    alt.strategy = alt.strategy.with_spray_weights(next_weights);
                     let state =
                         local_state(&mut alt.calculate().map_err(|e| e.to_string())?, router);
                     backend.preflight(&state)?;

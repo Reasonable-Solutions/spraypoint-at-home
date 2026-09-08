@@ -1,0 +1,17 @@
+[package]
+name = "spraypoint-experiments"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+blake3.workspace = true
+spraypoint-core = { path = "../spraypoint-core" }
+spraypoint-graph = { path = "../spraypoint-graph" }
+spraypoint-sim = { path = "../spraypoint-sim" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
