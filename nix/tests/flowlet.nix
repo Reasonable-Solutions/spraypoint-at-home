@@ -84,6 +84,10 @@ pkgs.testers.runNixOSTest {
     { ... }:
     {
       imports = [ module ];
+      boot.kernelModules = [
+        "tcp_bbr"
+        "sch_fq"
+      ];
       virtualisation = {
         inherit memorySize cores diskSize;
       };

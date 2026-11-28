@@ -782,6 +782,35 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
     }
 
 
+def set_host_tcp_cc(manifest, cc):
+    """Configure per-host TCP congestion control and matching host pacing qdisc."""
+    root_qdisc = "fq" if cc == "bbr" else "noqueue"
+    for r in manifest["routers"]:
+        hns = r["host_namespace"]
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "sysctl",
+            "-qw",
+            f"net.ipv4.tcp_congestion_control={cc}",
+        )
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "tc",
+            "qdisc",
+            "replace",
+            "dev",
+            "eth0",
+            "root",
+            root_qdisc,
+        )
+
+
 def run_cell(
     manifest,
     cfg,
@@ -794,6 +823,7 @@ def run_cell(
     treatment,
     generation,
     duration_ms,
+    tcp_cc="cubic",
 ):
     sub = stage / label
     sub.mkdir()
@@ -818,7 +848,7 @@ def run_cell(
     router_by_id = {r["router"]: r for r in routers}
 
     is_udp = workload == "udp-burst"
-    port = UDP_PORT if is_udp else TCP_PORT
+    port = (UDP_PORT if is_udp else TCP_PORT) + (generation % 1000)
     srv_cmd = "udp-server" if is_udp else "tcp-server"
     cli_cmd = "udp-client" if is_udp else "tcp-client"
 
@@ -1006,6 +1036,7 @@ def run_cell(
         "strategy": strategy_name,
         "pattern": pattern,
         "workload": workload,
+        "tcp_cc": tcp_cc,
         "treatment": treatment["name"],
         "gap_ns": treatment["gap_ns"],
         "max_bytes": treatment["max_bytes"],
@@ -1171,7 +1202,9 @@ def format_summary(cfg, verification, rows):
             )
         else:
             loss_col = f"{t['tcp_total_retrans']} retx"
-            reord_col = f"reord={t['tcp_max_reordering']}"
+            reord_col = (
+                f"reord={t['tcp_max_reordering']} ({t['tcp_mean_rtt_us'] / 1000:.1f}ms)"
+            )
         sw_col = f"{r['bpf']['gap_switches']} / {r['bpf']['byte_switches']}"
         lines.append(
             f"| {r['label']} | {r['strategy']} | {r['pattern']} | {r['workload']} | {r['treatment']} | "
@@ -1242,22 +1275,21 @@ def main():
     if profile == "smoke":
         reps = 1
         duration_ms = 1500
+        tcp_ccs = ["cubic"]
         schedule = [
             ("skewed-permutation", "udp-burst", ["static-1", "gap-2ms", "per-packet"]),
             ("skewed-permutation", "tcp-bulk", ["static-1", "bytes-64k", "static-16"]),
             ("all-pairs", "udp-burst", ["static-1", "gap-2ms"]),
         ]
     elif profile == "tcp-saturation":
-        reps = 2
+        reps = 1
         duration_ms = 4000
+        tcp_ccs = ["cubic", "bbr"]
         sat_treatments = [
             "static-1",
             "gap-5ms",
             "bytes-only-64k",
             "bytes-only-256k",
-            "bytes-only-512k",
-            "bytes-only-1m",
-            "bytes-256k",
             "per-packet",
             "static-16",
         ]
@@ -1268,6 +1300,7 @@ def main():
     elif profile == "full":
         reps = 2
         duration_ms = 3000
+        tcp_ccs = ["cubic"]
         schedule = [
             (
                 "skewed-permutation",
@@ -1333,31 +1366,40 @@ def main():
         raise ValueError(f"unknown profile: {profile}")
 
     rows = list(overhead_rows)
-    for rep in range(reps):
-        order = strategies if rep % 2 == 0 else list(reversed(strategies))
-        for strat_name, strat_obj in order:
-            strat_dir = ROOT / f"rep{rep}-{strat_name}"
-            strat_dir.mkdir()
-            apply_strategy(manifest, initial, strat_obj, strat_dir)
-            for pattern, workload, tnames in schedule:
-                for tname in tnames:
-                    generation += 1
-                    label = f"r{rep}-{strat_name}-{pattern}-{workload}-{tname}"
-                    rows.append(
-                        run_cell(
-                            manifest,
-                            cfg,
-                            host_maps,
-                            strat_dir,
-                            label,
-                            strat_name,
-                            pattern,
-                            workload,
-                            all_treatments[tname],
-                            generation,
-                            duration_ms=duration_ms,
+    for cc in tcp_ccs:
+        if len(tcp_ccs) > 1:
+            set_host_tcp_cc(manifest, cc)
+        for rep in range(reps):
+            order = strategies if rep % 2 == 0 else list(reversed(strategies))
+            for strat_name, strat_obj in order:
+                strat_dir = ROOT / (
+                    f"{cc}-rep{rep}-{strat_name}"
+                    if len(tcp_ccs) > 1
+                    else f"rep{rep}-{strat_name}"
+                )
+                strat_dir.mkdir()
+                apply_strategy(manifest, initial, strat_obj, strat_dir)
+                for pattern, workload, tnames in schedule:
+                    for tname in tnames:
+                        generation += 1
+                        prefix = f"{cc}-r{rep}" if len(tcp_ccs) > 1 else f"r{rep}"
+                        label = f"{prefix}-{strat_name}-{pattern}-{workload}-{tname}"
+                        rows.append(
+                            run_cell(
+                                manifest,
+                                cfg,
+                                host_maps,
+                                strat_dir,
+                                label,
+                                strat_name,
+                                pattern,
+                                workload,
+                                all_treatments[tname],
+                                generation,
+                                duration_ms=duration_ms,
+                                tcp_cc=cc,
+                            )
                         )
-                    )
 
     save(
         ROOT / "results.json",
