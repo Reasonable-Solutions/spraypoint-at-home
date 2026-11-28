@@ -1,0 +1,1375 @@
+"""Real-kernel Linux namespace flowlet experiment harness.
+
+Routers run unmodified Linux FIBs installed by spraypointd. Host eth0 interfaces
+attach the tc eBPF IP-in-UDP flowlet entropy shim (always returning TC_ACT_OK).
+"""
+
+import copy
+import json
+from pathlib import Path
+import signal
+import struct
+import subprocess
+import sys
+import time
+
+from fabric import command, ctl, ip, load, save, setup, validate_path, wait_for
+
+ROOT = Path("/tmp/spraypoint-results")
+OUTER_DPORT = 4799
+UDP_PORT = 46000
+TCP_PORT = 47000
+SPFL_MAGIC = b"SPFL"
+SPFL_HEADER = struct.Struct("!4sIIIQQ")  # magic, flow_id, burst_id, last, seq, tx_ns
+BPF_CONFIG_FMT = struct.Struct("<QQIIIHH")
+BPF_STATS_FMT = struct.Struct("<7Q")
+BPF_STATS_FIELDS = (
+    "tx_packets",
+    "tx_bytes",
+    "gap_switches",
+    "byte_switches",
+    "per_pkt_switches",
+    "rx_packets",
+    "errors",
+)
+
+MODE_PASSTHROUGH = 0
+MODE_STATIC = 1
+MODE_FLOWLET = 2
+MODE_PER_PACKET = 3
+
+
+def hex_bytes(raw):
+    return [f"{b:02x}" for b in raw]
+
+
+def pack_bpf_config(
+    mode, gap_ns=0, max_bytes=0, seed=1, generation=1, outer_dport=OUTER_DPORT
+):
+    return BPF_CONFIG_FMT.pack(
+        gap_ns, max_bytes, mode, seed, generation, outer_dport, 0
+    )
+
+
+def parse_bpftool_percpu_stats(doc):
+    """Parse bpftool -j map lookup output for a PERCPU_ARRAY of flowlet_stats."""
+    totals = {field: 0 for field in BPF_STATS_FIELDS}
+    if isinstance(doc, dict) and "formatted" in doc and "values" in doc["formatted"]:
+        entries = doc["formatted"]["values"]
+    elif isinstance(doc, dict) and "values" in doc:
+        entries = doc["values"]
+    else:
+        raise ValueError(f"unexpected bpftool percpu output: {doc}")
+    for entry in entries:
+        val = entry["value"]
+        if isinstance(val, dict):
+            for field in BPF_STATS_FIELDS:
+                totals[field] += int(val.get(field, 0))
+        elif isinstance(val, list):
+            raw = bytes(int(x, 16) if isinstance(x, str) else int(x) for x in val)
+            assert len(raw) == BPF_STATS_FMT.size, f"bad stats size {len(raw)}"
+            for field, num in zip(BPF_STATS_FIELDS, BPF_STATS_FMT.unpack(raw)):
+                totals[field] += num
+        else:
+            raise ValueError(f"unexpected percpu value: {val}")
+    return totals
+
+
+def extract_bpf_prog_id(tc_filters):
+    for item in tc_filters:
+        opts = item.get("options") or {}
+        for key in ("prog", "bpf"):
+            sub = opts.get(key) or {}
+            if "id" in sub:
+                return int(sub["id"])
+        if "id" in opts:
+            return int(opts["id"])
+    raise RuntimeError(f"no BPF program id found in tc filter output: {tc_filters}")
+
+
+def parse_flowlet_pcap(
+    path, router, indices, found, outer_dport=OUTER_DPORT, partial=False
+):
+    """Extract outer-UDP-encapped SPFL packets for path and flowlet verification."""
+    with open(path, "rb") as f:
+        global_header = f.read(24)
+        if partial and len(global_header) != 24:
+            return
+        assert len(global_header) == 24, "missing capture header"
+        endian = {b"\xd4\xc3\xb2\xa1": "<", b"\xa1\xb2\xc3\xd4": ">"}[global_header[:4]]
+        assert struct.unpack(endian + "I", global_header[20:24])[0] == 276, (
+            "expected Linux SLL2 capture"
+        )
+        while header := f.read(16):
+            if partial and len(header) != 16:
+                return
+            assert len(header) == 16
+            length = struct.unpack(endian + "IIII", header)[2]
+            packet = f.read(length)
+            if partial and len(packet) != length:
+                return
+            assert len(packet) == length
+            if (
+                packet[:2] != b"\x08\x00"
+                or len(packet) < 20 + 20 + 8 + 20 + 8 + SPFL_HEADER.size
+            ):
+                continue
+            iface = struct.unpack("!I", packet[4:8])[0]
+            if (router, iface) not in indices:
+                continue
+            outer_ip = packet[20:]
+            outer_ihl = (outer_ip[0] & 15) * 4
+            if outer_ip[9] != 17 or outer_ihl != 20:
+                continue
+            outer_sport, dport = struct.unpack("!HH", outer_ip[20:24])
+            if dport != outer_dport:
+                continue
+            inner_ip = outer_ip[28:]
+            if len(inner_ip) < 20 + 8 + SPFL_HEADER.size:
+                continue
+            inner_ihl = (inner_ip[0] & 15) * 4
+            if inner_ip[9] != 17 or len(inner_ip) < inner_ihl + 8 + SPFL_HEADER.size:
+                continue
+            payload = inner_ip[inner_ihl + 8 : inner_ihl + 8 + SPFL_HEADER.size]
+            magic, flow_id, burst_id, _last, seq, _tx_ns = SPFL_HEADER.unpack(payload)
+            if magic != SPFL_MAGIC:
+                continue
+            found.setdefault((flow_id, seq), []).append(
+                (outer_ip[8], router, indices[(router, iface)], outer_sport, burst_id)
+            )
+
+
+def link_counter_deltas(before, after, elapsed_s, link_rate_bps):
+    """Compute per-directed-link utilization, hop-work, and balance from counter snapshots."""
+    rows = []
+    for key in sorted(after):
+        b = before[key]
+        a = after[key]
+        tx_bytes = a["tx_bytes"] - b["tx_bytes"]
+        tx_packets = a["tx_packets"] - b["tx_packets"]
+        qdisc_drops = a["qdisc_drops"] - b["qdisc_drops"]
+        assert tx_bytes >= 0 and tx_packets >= 0 and qdisc_drops >= 0, (key, b, a)
+        tx_bps = (tx_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
+        util = tx_bps / link_rate_bps if link_rate_bps > 0 else 0.0
+        rows.append(
+            {
+                "link": key[0],
+                "src": key[1],
+                "dst": key[2],
+                "tx_bytes": tx_bytes,
+                "tx_packets": tx_packets,
+                "qdisc_drops": qdisc_drops,
+                "tx_bps": tx_bps,
+                "utilization": util,
+            }
+        )
+    utils = [r["utilization"] for r in rows]
+    active = [u for u in utils if u > 0]
+    jain = (
+        (sum(active) ** 2) / (len(active) * sum(u * u for u in active))
+        if active
+        else 0.0
+    )
+    return {
+        "peak_utilization": max(utils, default=0.0),
+        "mean_utilization": sum(utils) / len(utils) if utils else 0.0,
+        "total_fabric_tx_bytes": sum(r["tx_bytes"] for r in rows),
+        "total_fabric_tx_packets": sum(r["tx_packets"] for r in rows),
+        "total_qdisc_drops": sum(r["qdisc_drops"] for r in rows),
+        "link_jain_fairness": jain,
+        "links": rows,
+    }
+
+
+def jain_fairness(values):
+    return (
+        (sum(values) ** 2) / (len(values) * sum(v * v for v in values))
+        if values and any(v > 0 for v in values)
+        else 0.0
+    )
+
+
+def disable_offloads(ns, dev):
+    ip(ns, "link", "set", "dev", dev, "gso_max_segs", "1")
+    command(
+        "ip",
+        "netns",
+        "exec",
+        ns,
+        "ethtool",
+        "-K",
+        dev,
+        "tso",
+        "off",
+        "gso",
+        "off",
+        "gro",
+        "off",
+        "tx",
+        "off",
+        "rx",
+        "off",
+    )
+
+
+def warm_arp(manifest):
+    """Populate fabric /31 and host-gateway ARP caches before measurements."""
+    for link in manifest["links"]:
+        a, b = link["a"], link["b"]
+        command(
+            "ip",
+            "netns",
+            "exec",
+            f"r{a['router']}",
+            "ping",
+            "-c",
+            "1",
+            "-W",
+            "1",
+            b["address"],
+        )
+    for r in manifest["routers"]:
+        command(
+            "ip",
+            "netns",
+            "exec",
+            r["host_namespace"],
+            "ping",
+            "-c",
+            "1",
+            "-W",
+            "1",
+            r["router_address"],
+        )
+
+
+def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
+    """Configure MTU, offloads, calibrated tc shaping, and host eBPF hooks."""
+    rate = cfg["linkRateMbps"]
+    delay = cfg["linkDelayMs"]
+    limit_bytes = cfg["queueLimitBytes"]
+    bpf_obj = cfg["bpfObject"]
+
+    for link in manifest["links"]:
+        for end in [link["a"], link["b"]]:
+            ns = f"r{end['router']}"
+            dev = end["interface"]
+            ip(ns, "link", "set", "dev", dev, "mtu", "1560")
+            disable_offloads(ns, dev)
+            command(
+                "ip",
+                "netns",
+                "exec",
+                ns,
+                "tc",
+                "qdisc",
+                "replace",
+                "dev",
+                dev,
+                "root",
+                "handle",
+                "1:",
+                "tbf",
+                "rate",
+                f"{rate}mbit",
+                "burst",
+                "128kbit",
+                "limit",
+                str(limit_bytes),
+            )
+            # When tbf has a child qdisc, netem's packet limit is the active queue bound.
+            netem_limit = max(16, limit_bytes // 1500)
+            command(
+                "ip",
+                "netns",
+                "exec",
+                ns,
+                "tc",
+                "qdisc",
+                "replace",
+                "dev",
+                dev,
+                "parent",
+                "1:1",
+                "handle",
+                "10:",
+                "netem",
+                "delay",
+                f"{delay}ms",
+                "limit",
+                str(netem_limit),
+            )
+
+    host_maps = {}
+    for r in manifest["routers"]:
+        # Distinct per-router ECMP seed avoids hop-1/hop-2 hash polarization on h>=2.
+        rseed = (initial["seed"] + r["router"] * 2654435761) % 4294967295 + 1
+        command(
+            "ip",
+            "netns",
+            "exec",
+            r["namespace"],
+            "sysctl",
+            "-qw",
+            f"net.ipv4.fib_multipath_hash_seed={rseed}",
+        )
+        ip(r["namespace"], "link", "set", "dev", r["host_interface"], "mtu", "1560")
+        disable_offloads(r["namespace"], r["host_interface"])
+        hns = r["host_namespace"]
+        # Give veth interfaces headroom for the 28-byte outer IP-in-UDP header while
+        # locking inner host route MTU/MSS identically across passthrough and encap modes.
+        ip(hns, "link", "set", "dev", "eth0", "mtu", "1560")
+        ip(
+            hns,
+            "route",
+            "replace",
+            "default",
+            "via",
+            r["router_address"],
+            "mtu",
+            "lock",
+            "1460",
+            "advmss",
+            "1420",
+        )
+        disable_offloads(hns, "eth0")
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "tc",
+            "qdisc",
+            "replace",
+            "dev",
+            "eth0",
+            "clsact",
+        )
+        for direction, sec in [("egress", "tc/egress"), ("ingress", "tc/ingress")]:
+            command(
+                "ip",
+                "netns",
+                "exec",
+                hns,
+                "tc",
+                "filter",
+                "replace",
+                "dev",
+                "eth0",
+                direction,
+                "bpf",
+                "da",
+                "obj",
+                bpf_obj,
+                "sec",
+                sec,
+            )
+        maps = {}
+        for direction in ["egress", "ingress"]:
+            filters = json.loads(
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    hns,
+                    "tc",
+                    "-j",
+                    "filter",
+                    "show",
+                    "dev",
+                    "eth0",
+                    direction,
+                ).stdout
+            )
+            prog_id = extract_bpf_prog_id(filters)
+            prog = json.loads(
+                command("bpftool", "-j", "prog", "show", "id", str(prog_id)).stdout
+            )
+            dir_maps = {}
+            for mid in prog.get("map_ids", []):
+                info = json.loads(
+                    command("bpftool", "-j", "map", "show", "id", str(mid)).stdout
+                )
+                if info.get("name"):
+                    dir_maps[info["name"]] = int(mid)
+            maps[direction] = dir_maps
+        assert "config_map" in maps["egress"] and "stats_map" in maps["egress"], maps
+        assert "stats_map" in maps["ingress"], maps
+        host_maps[r["router"]] = maps
+    return host_maps
+
+
+def set_bpf_mode(host_maps, mode, gap_ns=0, max_bytes=0, seed=1, generation=1):
+    val = hex_bytes(pack_bpf_config(mode, gap_ns, max_bytes, seed, generation))
+    for maps in host_maps.values():
+        for direction in ["egress", "ingress"]:
+            cid = maps[direction].get("config_map")
+            if cid is None:
+                continue
+            command(
+                "bpftool",
+                "map",
+                "update",
+                "id",
+                str(cid),
+                "key",
+                "hex",
+                "00",
+                "00",
+                "00",
+                "00",
+                "value",
+                "hex",
+                *val,
+            )
+
+
+def read_bpf_stats(host_maps):
+    totals = {field: 0 for field in BPF_STATS_FIELDS}
+    for maps in host_maps.values():
+        for direction in ["egress", "ingress"]:
+            sid = maps[direction]["stats_map"]
+            doc = json.loads(
+                command(
+                    "bpftool",
+                    "-j",
+                    "map",
+                    "lookup",
+                    "id",
+                    str(sid),
+                    "key",
+                    "hex",
+                    "00",
+                    "00",
+                    "00",
+                    "00",
+                ).stdout
+            )
+            part = parse_bpftool_percpu_stats(doc)
+            for field in BPF_STATS_FIELDS:
+                totals[field] += part[field]
+    return totals
+
+
+def diff_bpf_stats(before, after):
+    return {field: after[field] - before[field] for field in BPF_STATS_FIELDS}
+
+
+def read_fabric_counters(manifest):
+    link_index = {}
+    for link in manifest["links"]:
+        a, b = link["a"], link["b"]
+        link_index[(a["router"], a["interface"])] = (
+            link["id"],
+            a["router"],
+            b["router"],
+        )
+        link_index[(b["router"], b["interface"])] = (
+            link["id"],
+            b["router"],
+            a["router"],
+        )
+    out = {}
+    for r in manifest["routers"]:
+        rid, ns = r["router"], r["namespace"]
+        links_json = json.loads(ip(ns, "-s", "-j", "link", "show").stdout)
+        qdiscs_json = json.loads(
+            command("ip", "netns", "exec", ns, "tc", "-s", "-j", "qdisc", "show").stdout
+        )
+        drops_by_dev = {}
+        for q in qdiscs_json:
+            dev = q.get("dev")
+            if dev:
+                drops_by_dev[dev] = drops_by_dev.get(dev, 0) + int(q.get("drops", 0))
+        for item in links_json:
+            name = item["ifname"]
+            key = link_index.get((rid, name))
+            if key is None:
+                continue
+            tx = item["stats64"]["tx"]
+            out[key] = {
+                "tx_bytes": int(tx["bytes"]),
+                "tx_packets": int(tx["packets"]),
+                "qdisc_drops": drops_by_dev.get(name, 0),
+            }
+    return out
+
+
+def apply_strategy(manifest, initial, strategy, stage):
+    inp = copy.deepcopy(initial)
+    inp["strategy"] = strategy
+    input_path = stage / "input.json"
+    save(input_path, inp)
+    command("spraypoint-fixture", "expected", input_path, stage / "expected.json")
+    expected = load(stage / "expected.json")
+    observed = {"routers": {}}
+    for r in manifest["routers"]:
+        rid = r["router"]
+        ctl(rid, "apply", input_path)
+        observed["routers"].update(ctl(rid, "dump")["state"]["routers"])
+        assert ctl(rid, "reconcile")["writes"] == 0, "reconciliation not idempotent"
+    assert observed == expected, "observed FIB differs from expected"
+    return inp, observed
+
+
+def verify_flowlet_switching(manifest, inp, fib, host_maps, stage, generation):
+    """Capture outer UDP 4799 packets and prove path compliance + single-tuple switching."""
+    routers = manifest["routers"]
+    src = routers[0]
+    # Pick a destination at distance >= 2 if available, else router 1.
+    dst = routers[-1]
+    checks = [
+        ("static", MODE_STATIC, 0, 0, 1400, 1400 * 8, 5000, 1200, 1),
+        ("gap-2ms", MODE_FLOWLET, 2_000_000, 0, 1360, 1360 * 4, 6000, 1200, 2),
+        ("bytes-16k", MODE_FLOWLET, 0, 16384, 1360, 16384 * 8, 0, 1200, 2),
+    ]
+    summary = {}
+    for idx, (
+        name,
+        mode,
+        gap_ns,
+        max_bytes,
+        payload_bytes,
+        burst_bytes,
+        gap_us,
+        duration_ms,
+        min_first_hops,
+    ) in enumerate(checks):
+        gen = generation + idx
+        sub = stage / name
+        sub.mkdir()
+        set_bpf_mode(
+            host_maps, mode, gap_ns=gap_ns, max_bytes=max_bytes, seed=77, generation=gen
+        )
+        bpf_before = read_bpf_stats(host_maps)
+
+        indices = {}
+        captures = []
+        for r in routers:
+            ns, rid = r["namespace"], r["router"]
+            reverse = {
+                b["name"]: int(i) for i, b in r["bindings"]["interfaces"].items()
+            }
+            for link in json.loads(ip(ns, "-j", "link", "show").stdout):
+                if link["ifname"] in reverse:
+                    indices[(rid, link["ifindex"])] = reverse[link["ifname"]]
+            log = open(sub / f"cap-r{rid}.log", "w")
+            proc = subprocess.Popen(
+                [
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tcpdump",
+                    "--immediate-mode",
+                    "-n",
+                    "-U",
+                    "-s",
+                    "160",
+                    "-B",
+                    "16384",
+                    "-Q",
+                    "out",
+                    "-i",
+                    "any",
+                    "-y",
+                    "LINUX_SLL2",
+                    "-w",
+                    str(sub / f"r{rid}.pcap"),
+                    f"udp dst port {OUTER_DPORT}",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=log,
+            )
+            captures.append((proc, log, rid))
+
+        stop_file = sub / "stop"
+        server_out = sub / "server.json"
+        srv = subprocess.Popen(
+            [
+                "ip",
+                "netns",
+                "exec",
+                dst["host_namespace"],
+                "spraypoint-flowlet-bench",
+                "udp-server",
+                f"{dst['host_address']}:{UDP_PORT}",
+                str(stop_file),
+                str(server_out),
+            ]
+        )
+        try:
+            for _, _, rid in captures:
+                wait_for(
+                    lambda rid=rid: (
+                        "listening on" in (sub / f"cap-r{rid}.log").read_text()
+                    )
+                )
+            wait_for(
+                lambda: (
+                    f":{UDP_PORT}"
+                    in command(
+                        "ip", "netns", "exec", dst["host_namespace"], "ss", "-lun"
+                    ).stdout
+                )
+            )
+            job_path = sub / "job.json"
+            client_out = sub / "client.json"
+            save(
+                job_path,
+                {
+                    "bind_ip": src["host_address"],
+                    "start_barrier": None,
+                    "duration_ms": duration_ms,
+                    "flows": [
+                        {
+                            "flow_id": 0,
+                            "dst": f"{dst['host_address']}:{UDP_PORT}",
+                            "dst_host": dst["host"],
+                            "payload_bytes": payload_bytes,
+                            "burst_bytes": burst_bytes,
+                            "gap_us": gap_us,
+                            "burst_rate_bps": 40_000_000,
+                        }
+                    ],
+                },
+            )
+            command(
+                "ip",
+                "netns",
+                "exec",
+                src["host_namespace"],
+                "spraypoint-flowlet-bench",
+                "udp-client",
+                str(job_path),
+                str(client_out),
+            )
+            stop_file.touch()
+            assert srv.wait(timeout=30) == 0
+            time.sleep(0.25)
+        finally:
+            if srv.poll() is None:
+                srv.kill()
+                srv.wait()
+            for proc, log, _ in captures:
+                proc.send_signal(signal.SIGINT)
+                proc.wait(timeout=10)
+                log.close()
+
+        bpf_delta = diff_bpf_stats(bpf_before, read_bpf_stats(host_maps))
+        assert bpf_delta["errors"] == 0, f"BPF errors in {name}: {bpf_delta}"
+
+        found = {}
+        for proc, _, rid in captures:
+            assert proc.returncode == 0
+            text = (sub / f"cap-r{rid}.log").read_text()
+            assert "0 packets dropped by kernel" in text, (
+                f"capture drop in {name}: {text}"
+            )
+            parse_flowlet_pcap(sub / f"r{rid}.pcap", rid, indices, found)
+
+        srv_report = load(server_out)
+        assert srv_report["received_packets"] >= 20, (
+            f"too few packets in {name}: {srv_report}"
+        )
+
+        first_hops = set()
+        outer_sports = set()
+        validated = 0
+        for (_fid, _seq), hops in found.items():
+            # Verify every hop of this packet uses one consistent outer_sport and valid FIB hops.
+            sports = {h[3] for h in hops}
+            assert len(sports) == 1, f"outer_sport changed mid-flight: {hops}"
+            outer_sports.update(sports)
+            records = [(h[0], h[1], h[2]) for h in hops]
+            path, _revisit = validate_path(records, src["host"], dst["host"], fib, inp)
+            first_hops.add(path[0]["neighbor"])
+            validated += 1
+        assert validated == srv_report["received_packets"], (
+            f"validated {validated} != received {srv_report['received_packets']}"
+        )
+        if name == "static":
+            assert len(outer_sports) == 1 and len(first_hops) == 1, (
+                f"static mode must stay pinned: sports={outer_sports}, hops={first_hops}"
+            )
+        else:
+            assert len(outer_sports) >= 2, (
+                f"{name} did not rotate outer_sport: {outer_sports}"
+            )
+            assert len(first_hops) >= min_first_hops, (
+                f"{name} did not exercise multiple first hops: {first_hops}"
+            )
+            if name == "gap-2ms":
+                assert bpf_delta["gap_switches"] > 0, bpf_delta
+            if name == "bytes-16k":
+                assert bpf_delta["byte_switches"] > 0, bpf_delta
+
+        for _, _, rid in captures:
+            (sub / f"r{rid}.pcap").unlink()
+
+        summary[name] = {
+            "validated_packets": validated,
+            "outer_sports_seen": len(outer_sports),
+            "distinct_first_hops": sorted(first_hops),
+            "bpf_stats": bpf_delta,
+            "ooo_rate": srv_report["out_of_order_rate"],
+        }
+    return summary, generation + len(checks)
+
+
+def traffic_pairs(routers, pattern, links=None):
+    n = len(routers)
+    if pattern == "elephant-pairs":
+        # Pick up to 4 vertex-disjoint directly connected neighbor pairs so every
+        # pair has exactly 1 shortest path (single-link ceiling) under SPF/ECMP.
+        by_id = {r["router"]: r for r in routers}
+        used = set()
+        selected = []
+        for link in links or []:
+            a = link["a"]["router"]
+            b = link["b"]["router"]
+            if a not in used and b not in used:
+                used.add(a)
+                used.add(b)
+                selected.append((by_id[a], by_id[b], True))
+                if len(selected) == min(4, n // 2):
+                    break
+        assert selected, "elephant-pairs requires at least one fabric link"
+        return selected
+    if pattern == "skewed-permutation":
+        # Full cyclic permutation, with 4 spaced heavy pairs.
+        heavy = {0, n // 4, n // 2, (3 * n) // 4}
+        return [(routers[i], routers[(i + 2) % n], i in heavy) for i in range(n)]
+    if pattern == "uniform-permutation":
+        return [(routers[i], routers[(i + 2) % n], True) for i in range(n)]
+    if pattern == "all-pairs":
+        return [
+            (routers[i], routers[j], False)
+            for i in range(n)
+            for j in range(n)
+            if i != j
+        ]
+    raise ValueError(f"unknown pattern: {pattern}")
+
+
+def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
+    """Aggregate TCP metrics using wall-clock goodput so async short flows never inflate totals."""
+    sent_bytes = sum(f["sent_bytes"] for r in cli_reports for f in r["flows"])
+    rx_bytes = sum(r["received_bytes"] for r in srv_reports)
+    wall_sent_bps = (sent_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
+    wall_rx_bps = (rx_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
+    sum_flow_rx_bps = sum(r["goodput_bps"] for r in srv_reports)
+    infos = [
+        f["tcp_info"]
+        for r in cli_reports
+        for f in r["flows"]
+        if f.get("tcp_info") is not None
+    ]
+    flow_rates = [f["goodput_bps"] for r in srv_reports for f in r["flows"]]
+    return {
+        "sent_bytes": sent_bytes,
+        "sent_bps": wall_sent_bps,
+        "received_bytes": rx_bytes,
+        "received_bps": wall_rx_bps,
+        "sum_flow_goodput_bps": sum_flow_rx_bps,
+        "tcp_total_retrans": sum(i["total_retrans"] for i in infos),
+        "tcp_max_reordering": max((i["reordering"] for i in infos), default=0),
+        "tcp_mean_rtt_us": (
+            sum(i["rtt_us"] for i in infos) / len(infos) if infos else 0.0
+        ),
+        "tcp_lost": sum(i["lost"] for i in infos),
+        "flow_jain_fairness": jain_fairness(flow_rates),
+    }
+
+
+def run_cell(
+    manifest,
+    cfg,
+    host_maps,
+    stage,
+    label,
+    strategy_name,
+    pattern,
+    workload,
+    treatment,
+    generation,
+    duration_ms,
+):
+    sub = stage / label
+    sub.mkdir()
+    print(f"starting cell {label}", file=sys.stderr, flush=True)
+    set_bpf_mode(
+        host_maps,
+        mode=treatment["mode"],
+        gap_ns=treatment["gap_ns"],
+        max_bytes=treatment["max_bytes"],
+        seed=treatment.get("seed", 101),
+        generation=generation,
+    )
+
+    routers = manifest["routers"]
+    pairs = traffic_pairs(routers, pattern, manifest["links"])
+    flows_per_pair = treatment["flows_per_pair"]
+    barrier = sub / "start.barrier"
+    stop_file = sub / "stop.barrier"
+
+    dst_routers = sorted({dst["router"] for _, dst, _ in pairs})
+    src_routers = sorted({src["router"] for src, _, _ in pairs})
+    router_by_id = {r["router"]: r for r in routers}
+
+    is_udp = workload == "udp-burst"
+    port = UDP_PORT if is_udp else TCP_PORT
+    srv_cmd = "udp-server" if is_udp else "tcp-server"
+    cli_cmd = "udp-client" if is_udp else "tcp-client"
+
+    servers = []
+    for rid in dst_routers:
+        r = router_by_id[rid]
+        out = sub / f"srv-r{rid}.json"
+        log = open(sub / f"srv-r{rid}.log", "w")
+        proc = subprocess.Popen(
+            [
+                "ip",
+                "netns",
+                "exec",
+                r["host_namespace"],
+                "spraypoint-flowlet-bench",
+                srv_cmd,
+                f"{r['host_address']}:{port}",
+                str(stop_file),
+                str(out),
+            ],
+            stdout=log,
+            stderr=log,
+        )
+        servers.append((rid, proc, log, out))
+
+    for rid in dst_routers:
+        r = router_by_id[rid]
+        ss_flag = "-lun" if is_udp else "-ltn"
+        wait_for(
+            lambda hns=r["host_namespace"], f=ss_flag: (
+                f":{port}" in command("ip", "netns", "exec", hns, "ss", f).stdout
+            )
+        )
+
+    clients = []
+    next_flow_id = 1
+    for rid in src_routers:
+        src = router_by_id[rid]
+        my_pairs = [(dst, heavy) for s, dst, heavy in pairs if s["router"] == rid]
+        flow_specs = []
+        for dst, heavy in my_pairs:
+            for _ in range(flows_per_pair):
+                if is_udp:
+                    if pattern == "skewed-permutation":
+                        burst_bytes = (131072 if heavy else 16384) // flows_per_pair
+                        gap_us = 3000 if heavy else 12000
+                        rate_bps = (
+                            800_000_000 if heavy else 40_000_000
+                        ) // flows_per_pair
+                    elif pattern == "uniform-permutation":
+                        burst_bytes = 65536 // flows_per_pair
+                        gap_us = 3500
+                        rate_bps = 400_000_000 // flows_per_pair
+                    else:
+                        # All-pairs: scale per-pair rate so aggregate matches ~16 * 100 Mbps
+                        burst_bytes = max(1360 * 4, 16384 // flows_per_pair)
+                        gap_us = 6000
+                        rate_bps = max(5_000_000, 60_000_000 // flows_per_pair)
+                    flow_specs.append(
+                        {
+                            "flow_id": next_flow_id,
+                            "dst": f"{dst['host_address']}:{port}",
+                            "dst_host": dst["host"],
+                            "payload_bytes": 1360,
+                            "burst_bytes": max(1360, burst_bytes),
+                            "gap_us": gap_us,
+                            "burst_rate_bps": rate_bps,
+                        }
+                    )
+                else:
+                    if workload == "tcp-chunked":
+                        chunk_bytes = (
+                            262144 if heavy or pattern != "all-pairs" else 65536
+                        ) // flows_per_pair
+                        think_us = 5000
+                    else:
+                        chunk_bytes = 262144
+                        think_us = 0
+                    flow_specs.append(
+                        {
+                            "flow_id": next_flow_id,
+                            "dst": f"{dst['host_address']}:{port}",
+                            "dst_host": dst["host"],
+                            "chunk_bytes": max(16384, chunk_bytes),
+                            "think_us": think_us,
+                        }
+                    )
+                next_flow_id += 1
+        job_path = sub / f"job-r{rid}.json"
+        out_path = sub / f"cli-r{rid}.json"
+        save(
+            job_path,
+            {
+                "bind_ip": src["host_address"],
+                "start_barrier": str(barrier),
+                "duration_ms": duration_ms,
+                "flows": flow_specs,
+            },
+        )
+        log = open(sub / f"cli-r{rid}.log", "w")
+        proc = subprocess.Popen(
+            [
+                "ip",
+                "netns",
+                "exec",
+                src["host_namespace"],
+                "spraypoint-flowlet-bench",
+                cli_cmd,
+                str(job_path),
+                str(out_path),
+            ],
+            stdout=log,
+            stderr=log,
+        )
+        clients.append((rid, proc, log, out_path))
+
+    time.sleep(0.15)
+    bpf_before = read_bpf_stats(host_maps)
+    links_before = read_fabric_counters(manifest)
+    t0 = time.monotonic()
+    barrier.touch()
+
+    try:
+        for rid, proc, log, _ in clients:
+            code = proc.wait(timeout=max(60, duration_ms // 1000 + 30))
+            log.close()
+            assert code == 0, (
+                f"client r{rid} failed in {label}: {(sub / f'cli-r{rid}.log').read_text()}"
+            )
+        stop_file.touch()
+        for rid, proc, log, _ in servers:
+            code = proc.wait(timeout=30)
+            log.close()
+            assert code == 0, (
+                f"server r{rid} failed in {label}: {(sub / f'srv-r{rid}.log').read_text()}"
+            )
+    finally:
+        for _, proc, log, _ in clients + servers:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            if not log.closed:
+                log.close()
+
+    elapsed_s = time.monotonic() - t0
+    links_after = read_fabric_counters(manifest)
+    bpf_delta = diff_bpf_stats(bpf_before, read_bpf_stats(host_maps))
+    assert bpf_delta["errors"] == 0, f"BPF errors in {label}: {bpf_delta}"
+
+    link_metrics = link_counter_deltas(
+        links_before, links_after, elapsed_s, cfg["linkRateMbps"] * 1e6
+    )
+
+    cli_reports = [load(out) for _, _, _, out in clients]
+    srv_reports = [load(out) for _, _, _, out in servers]
+
+    if is_udp:
+        sent_pkts = sum(f["sent_packets"] for r in cli_reports for f in r["flows"])
+        sent_bytes = sum(f["sent_bytes"] for r in cli_reports for f in r["flows"])
+        sent_bps = sum(f["sent_bps"] for r in cli_reports for f in r["flows"])
+        rx_pkts = sum(r["received_packets"] for r in srv_reports)
+        rx_bytes = sum(r["received_bytes"] for r in srv_reports)
+        rx_bps = sum(r["goodput_bps"] for r in srv_reports)
+        ooo_pkts = sum(r["out_of_order_packets"] for r in srv_reports)
+        max_ooo = max((r["max_reorder_extent"] for r in srv_reports), default=0)
+        flow_rates = [f["goodput_bps"] for r in srv_reports for f in r["flows"]]
+        transport = {
+            "sent_packets": sent_pkts,
+            "sent_bytes": sent_bytes,
+            "sent_bps": sent_bps,
+            "received_packets": rx_pkts,
+            "received_bytes": rx_bytes,
+            "received_bps": rx_bps,
+            "loss_rate": (sent_pkts - rx_pkts) / sent_pkts if sent_pkts else 0.0,
+            "out_of_order_packets": ooo_pkts,
+            "out_of_order_rate": ooo_pkts / rx_pkts if rx_pkts else 0.0,
+            "max_reorder_extent": max_ooo,
+            "flow_jain_fairness": jain_fairness(flow_rates),
+        }
+    else:
+        transport = aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s)
+
+    result = {
+        "label": label,
+        "strategy": strategy_name,
+        "pattern": pattern,
+        "workload": workload,
+        "treatment": treatment["name"],
+        "gap_ns": treatment["gap_ns"],
+        "max_bytes": treatment["max_bytes"],
+        "flows_per_pair": flows_per_pair,
+        "elapsed_s": elapsed_s,
+        "bpf": bpf_delta,
+        "links": {k: v for k, v in link_metrics.items() if k != "links"},
+        "transport": transport,
+    }
+    save(sub / "result.json", result)
+    print(
+        f"cell {label}: rx={transport['received_bps'] / 1e6:.1f} Mbps "
+        f"peak_util={link_metrics['peak_utilization']:.3f} "
+        f"gap_sw={bpf_delta['gap_switches']} byte_sw={bpf_delta['byte_switches']}",
+        file=sys.stderr,
+        flush=True,
+    )
+    return result
+
+
+def treatments():
+    return {
+        "passthrough-1": {
+            "name": "passthrough-1",
+            "mode": MODE_PASSTHROUGH,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "static-1": {
+            "name": "static-1",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "gap-0.5ms": {
+            "name": "gap-0.5ms",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 500_000,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "gap-2ms": {
+            "name": "gap-2ms",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 2_000_000,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "gap-5ms": {
+            "name": "gap-5ms",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 5_000_000,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "gap-15ms": {
+            "name": "gap-15ms",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 15_000_000,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "bytes-only-64k": {
+            "name": "bytes-only-64k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 0,
+            "max_bytes": 65536,
+            "flows_per_pair": 1,
+        },
+        "bytes-only-256k": {
+            "name": "bytes-only-256k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 0,
+            "max_bytes": 262144,
+            "flows_per_pair": 1,
+        },
+        "bytes-only-512k": {
+            "name": "bytes-only-512k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 0,
+            "max_bytes": 524288,
+            "flows_per_pair": 1,
+        },
+        "bytes-only-1m": {
+            "name": "bytes-only-1m",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 0,
+            "max_bytes": 1048576,
+            "flows_per_pair": 1,
+        },
+        "bytes-64k": {
+            "name": "bytes-64k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 5_000_000,
+            "max_bytes": 65536,
+            "flows_per_pair": 1,
+        },
+        "bytes-256k": {
+            "name": "bytes-256k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 5_000_000,
+            "max_bytes": 262144,
+            "flows_per_pair": 1,
+        },
+        "bytes-1m": {
+            "name": "bytes-1m",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 5_000_000,
+            "max_bytes": 1048576,
+            "flows_per_pair": 1,
+        },
+        "per-packet": {
+            "name": "per-packet",
+            "mode": MODE_PER_PACKET,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+        },
+        "static-16": {
+            "name": "static-16",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 16,
+        },
+    }
+
+
+def format_summary(cfg, verification, rows):
+    profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
+    lines = [
+        "# Flowlet VM Experiment Summary",
+        "",
+        f"Link shaping: **{cfg['linkRateMbps']} Mbit/s**, **{cfg['linkDelayMs']} ms** per-hop delay, "
+        f"**{cfg['queueLimitBytes']} B** TBF buffer (`profile={profile}`).",
+        "",
+        "## Single-Tuple Switching Verification",
+        "",
+        "| Mode | Validated pkts | Outer sports | Distinct first hops | Gap switches | Byte switches | OOO rate |",
+        "| --- | ---: | ---: | --- | ---: | ---: | ---: |",
+    ]
+    for name, v in verification.items():
+        lines.append(
+            f"| {name} | {v['validated_packets']} | {v['outer_sports_seen']} | "
+            f"{v['distinct_first_hops']} | {v['bpf_stats']['gap_switches']} | "
+            f"{v['bpf_stats']['byte_switches']} | {v['ooo_rate']:.4f} |"
+        )
+    lines += [
+        "",
+        "## Measurements",
+        "",
+        "| Label | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Peak Util | Hop Work (MB) | Loss / Retrans | OOO / Reord | Gap / Byte sw |",
+        "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        t = r["transport"]
+        if r["workload"] == "udp-burst":
+            loss_col = f"{t['loss_rate'] * 100:.2f}%"
+            reord_col = (
+                f"{t['out_of_order_rate'] * 100:.2f}% (max {t['max_reorder_extent']})"
+            )
+        else:
+            loss_col = f"{t['tcp_total_retrans']} retx"
+            reord_col = f"reord={t['tcp_max_reordering']}"
+        sw_col = f"{r['bpf']['gap_switches']} / {r['bpf']['byte_switches']}"
+        lines.append(
+            f"| {r['label']} | {r['strategy']} | {r['pattern']} | {r['workload']} | {r['treatment']} | "
+            f"{t['received_bps'] / 1e6:.2f} | {r['links']['peak_utilization']:.3f} | "
+            f"{r['links']['total_fabric_tx_bytes'] / 1e6:.2f} | {loss_col} | {reord_col} | {sw_col} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    fixture = Path(sys.argv[1])
+    cfg = load(sys.argv[2])
+    ROOT.mkdir(exist_ok=True)
+    initial, manifest = load(fixture / "input.json"), load(fixture / "manifest.json")
+    save(ROOT / "manifest.json", manifest)
+    save(ROOT / "config.json", cfg)
+
+    setup(manifest, initial)
+    host_maps = configure_fabric_shaping_and_bpf(manifest, initial, cfg)
+    warm_arp(manifest)
+
+    all_treatments = treatments()
+    strategies = [
+        ("spraypoint", initial["strategy"]),
+        ("spf_ecmp", {"kind": "spf_ecmp"}),
+    ]
+
+    print("stage: verify_flowlet_switching", file=sys.stderr, flush=True)
+    verify_stage = ROOT / "00-verify"
+    verify_stage.mkdir()
+    inp_sp, fib_sp = apply_strategy(
+        manifest, initial, initial["strategy"], verify_stage
+    )
+    verification, generation = verify_flowlet_switching(
+        manifest, inp_sp, fib_sp, host_maps, verify_stage, generation=1
+    )
+    save(ROOT / "verification.json", verification)
+    print("stage: overhead check", file=sys.stderr, flush=True)
+
+    # One-shot encap overhead sanity check on SprayPoint uniform-permutation.
+    overhead_stage = ROOT / "01-overhead"
+    overhead_stage.mkdir()
+    overhead_rows = []
+    for tname in ["passthrough-1", "static-1"]:
+        generation += 1
+        row = run_cell(
+            manifest,
+            cfg,
+            host_maps,
+            overhead_stage,
+            f"overhead-{tname}",
+            "spraypoint",
+            "uniform-permutation",
+            "tcp-bulk",
+            all_treatments[tname],
+            generation,
+            duration_ms=1500 if cfg["smoke"] else 2500,
+        )
+        overhead_rows.append(row)
+    passthrough_bps = overhead_rows[0]["transport"]["received_bps"]
+    static_bps = overhead_rows[1]["transport"]["received_bps"]
+    assert passthrough_bps > 0 and static_bps >= 0.5 * passthrough_bps, (
+        f"encapsulated TCP degraded unexpectedly: passthrough={passthrough_bps / 1e6:.2f} Mbps "
+        f"static={static_bps / 1e6:.2f} Mbps ({overhead_rows[1]})"
+    )
+
+    profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
+    if profile == "smoke":
+        reps = 1
+        duration_ms = 1500
+        schedule = [
+            ("skewed-permutation", "udp-burst", ["static-1", "gap-2ms", "per-packet"]),
+            ("skewed-permutation", "tcp-bulk", ["static-1", "bytes-64k", "static-16"]),
+            ("all-pairs", "udp-burst", ["static-1", "gap-2ms"]),
+        ]
+    elif profile == "tcp-saturation":
+        reps = 2
+        duration_ms = 4000
+        sat_treatments = [
+            "static-1",
+            "gap-5ms",
+            "bytes-only-64k",
+            "bytes-only-256k",
+            "bytes-only-512k",
+            "bytes-only-1m",
+            "bytes-256k",
+            "per-packet",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", sat_treatments),
+            ("skewed-permutation", "tcp-bulk", sat_treatments),
+        ]
+    elif profile == "full":
+        reps = 2
+        duration_ms = 3000
+        schedule = [
+            (
+                "skewed-permutation",
+                "udp-burst",
+                [
+                    "static-1",
+                    "gap-0.5ms",
+                    "gap-2ms",
+                    "gap-5ms",
+                    "gap-15ms",
+                    "per-packet",
+                    "static-16",
+                ],
+            ),
+            (
+                "skewed-permutation",
+                "tcp-chunked",
+                [
+                    "static-1",
+                    "gap-2ms",
+                    "gap-5ms",
+                    "bytes-256k",
+                    "per-packet",
+                    "static-16",
+                ],
+            ),
+            (
+                "skewed-permutation",
+                "tcp-bulk",
+                [
+                    "static-1",
+                    "gap-2ms",
+                    "gap-5ms",
+                    "bytes-64k",
+                    "bytes-256k",
+                    "bytes-1m",
+                    "per-packet",
+                    "static-16",
+                ],
+            ),
+            (
+                "uniform-permutation",
+                "udp-burst",
+                ["static-1", "gap-2ms", "gap-5ms", "per-packet", "static-16"],
+            ),
+            (
+                "uniform-permutation",
+                "tcp-bulk",
+                ["static-1", "gap-5ms", "bytes-256k", "per-packet", "static-16"],
+            ),
+            (
+                "all-pairs",
+                "udp-burst",
+                ["static-1", "gap-2ms", "gap-5ms", "per-packet", "static-16"],
+            ),
+            (
+                "all-pairs",
+                "tcp-bulk",
+                ["static-1", "gap-5ms", "bytes-256k", "per-packet", "static-16"],
+            ),
+        ]
+    else:
+        raise ValueError(f"unknown profile: {profile}")
+
+    rows = list(overhead_rows)
+    for rep in range(reps):
+        order = strategies if rep % 2 == 0 else list(reversed(strategies))
+        for strat_name, strat_obj in order:
+            strat_dir = ROOT / f"rep{rep}-{strat_name}"
+            strat_dir.mkdir()
+            apply_strategy(manifest, initial, strat_obj, strat_dir)
+            for pattern, workload, tnames in schedule:
+                for tname in tnames:
+                    generation += 1
+                    label = f"r{rep}-{strat_name}-{pattern}-{workload}-{tname}"
+                    rows.append(
+                        run_cell(
+                            manifest,
+                            cfg,
+                            host_maps,
+                            strat_dir,
+                            label,
+                            strat_name,
+                            pattern,
+                            workload,
+                            all_treatments[tname],
+                            generation,
+                            duration_ms=duration_ms,
+                        )
+                    )
+
+    save(
+        ROOT / "results.json",
+        {
+            "config": cfg,
+            "verification": verification,
+            "measurements": rows,
+        },
+    )
+    (ROOT / "summary.md").write_text(format_summary(cfg, verification, rows))
+    print(f"PASS: {len(rows)} flowlet measurement cells completed", flush=True)
+
+
+if __name__ == "__main__":
+    main()

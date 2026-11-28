@@ -35,7 +35,8 @@ VLIB_NODE_FN (spraypoint_isis_node) (vlib_main_t *vm, vlib_node_runtime_t *node,
           /* llc-input has already consumed the LLC header. Validate the
            * original SAP/control bytes and a complete standard common header.
            * Only the four P2P/Level-2 PDUs used by this lab are transported. */
-          if (rewind >= 17 && rewind <= 64 &&
+          if (!(b->flags & VLIB_BUFFER_NEXT_PRESENT) &&
+              rewind >= 17 && rewind <= 64 &&
               p[-3] == 0xfe && p[-2] == 0xfe && p[-1] == 3 &&
               spraypoint_isis_valid (p, b->current_length))
             {

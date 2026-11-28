@@ -21,11 +21,17 @@ enum Source {
         path: String,
     },
 }
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Spec {
     source: Source,
     flows_per_pair: u32,
+    #[serde(default = "default_true")]
+    check_failures: bool,
 }
 #[derive(Serialize)]
 struct RouterLayout {
@@ -260,7 +266,7 @@ fn layout(s: &Scenario, flows_per_pair: u32) -> Result<Manifest> {
         require_source_revisit: false,
     })
 }
-fn preflight(s: &Scenario) -> Result<()> {
+fn preflight(s: &Scenario, check_failures: bool) -> Result<()> {
     let base = input(s);
     for strategy in [s.strategy.clone(), Strategy::SpfEcmp] {
         let mut current = base.clone();
@@ -280,6 +286,9 @@ fn preflight(s: &Scenario) -> Result<()> {
             Ok(())
         };
         check(&current, "baseline")?;
+        if !check_failures {
+            continue;
+        }
         for idx in 0..current.topology.links.len() {
             current.topology.links[idx].up = false;
             check(
@@ -308,7 +317,7 @@ fn run() -> Result<()> {
             let mut manifest = layout(&s, spec.flows_per_pair)?;
             manifest.require_source_revisit = matches!(&spec.source,
                 Source::Generated { topology, .. } if topology == "cube");
-            preflight(&s)?;
+            preflight(&s, spec.check_failures)?;
             let out = Path::new(&args[3]); std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
             write_json(out.join("scenario.json"), &s)?;
             write_json(out.join("input.json"), &input(&s))?;
@@ -446,7 +455,7 @@ mod tests {
     #[test]
     fn exhaustive_cube_and_rejected_parameters() {
         let s = cube_scenario(72555, 2);
-        preflight(&s).unwrap();
+        preflight(&s, true).unwrap();
         let mut bad = s;
         bad.strategy = Strategy::Spraypoint {
             params: Params {
@@ -456,14 +465,14 @@ mod tests {
                 design_degree: 3,
             },
         };
-        assert!(preflight(&bad).is_err());
+        assert!(preflight(&bad, true).is_err());
     }
     #[test]
     fn documented_larger_profile_supports_every_single_failure() {
         let spec =
             serde_json::from_str(include_str!("../../../nix/tests/profiles/regular-16.json"))
                 .unwrap();
-        preflight(&scenario(&spec).unwrap()).unwrap();
+        preflight(&scenario(&spec).unwrap(), true).unwrap();
     }
     #[test]
     fn vpp_pair_and_degree_six_profiles_preflight() {
@@ -478,7 +487,7 @@ mod tests {
             if routers == 2 {
                 assert_eq!(s.strategy, Strategy::SpfEcmp);
             }
-            preflight(&s).unwrap();
+            preflight(&s, true).unwrap();
         }
     }
 }

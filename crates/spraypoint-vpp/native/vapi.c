@@ -33,6 +33,7 @@ static sp_row *row(client *c) {
 }
 static int reply(client *c, vapi_error_e rv, bool last) {
   if (rv != VAPI_OK) c->error = rv;
+  if (c->error && !last) c->poisoned = 1;
   if (last || c->error) c->done = 1;
   return c->error != 0;
 }
@@ -66,6 +67,12 @@ static vapi_error_e routes(vapi_ctx_t ctx, void *u, vapi_error_e rv, bool last,
     r->id = p->route.table_id; r->address = ip(p->route.prefix.address.un.ip4);
     r->length = p->route.prefix.len; r->n_paths = p->route.n_paths;
     r->source = p->route.src;
+    if (r->n_paths > 255) {
+      c->error = -10005;
+      if (!last) c->poisoned = 1;
+      c->done = 1;
+      return VAPI_OK;
+    }
     for (unsigned i = 0; i < r->n_paths; ++i) {
       vapi_type_fib_path *h = &p->route.paths[i];
       r->paths[i] = (sp_path){h->sw_if_index, h->table_id, ip(h->nh.address.ip4),
@@ -96,8 +103,12 @@ static vapi_error_e sources(vapi_ctx_t ctx, void *u, vapi_error_e rv, bool last,
 }
 static vapi_error_e get_table(vapi_ctx_t ctx, void *u, vapi_error_e rv, bool last,
                              vapi_payload_sw_interface_get_table_reply *p) {
-  client *c = u; reply(c, rv, last);
-  if (p) { c->error = p->retval; sp_row *r = row(c); if (r) r->id = p->vrf_id; }
+  client *c = u;
+  if (!reply(c, rv, last) && p) {
+    if (p->retval) { c->error = p->retval; return VAPI_OK; }
+    sp_row *r = row(c); if (!r) return VAPI_EUSER;
+    r->id = p->vrf_id;
+  }
   return VAPI_OK;
 }
 static vapi_error_e get_hash(vapi_ctx_t ctx, void *u, vapi_error_e rv, bool last,

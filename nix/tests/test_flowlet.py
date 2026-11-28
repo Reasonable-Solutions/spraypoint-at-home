@@ -1,0 +1,237 @@
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from flowlet import (
+    BPF_CONFIG_FMT,
+    BPF_STATS_FMT,
+    MODE_FLOWLET,
+    OUTER_DPORT,
+    SPFL_HEADER,
+    SPFL_MAGIC,
+    aggregate_tcp_transport,
+    extract_bpf_prog_id,
+    link_counter_deltas,
+    pack_bpf_config,
+    parse_bpftool_percpu_stats,
+    parse_flowlet_pcap,
+    traffic_pairs,
+)
+
+
+def make_sll2_pcap(path, records):
+    """Build a minimal LINUX_SLL2 pcap containing outer IP-in-UDP encapped SPFL frames."""
+    with open(path, "wb") as f:
+        # Global header: little-endian, v2.4, snaplen 65535, LINKTYPE_LINUX_SLL2 (276)
+        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 276))
+        for ifindex, ttl, outer_sport, flow_id, burst_id, seq in records:
+            payload = SPFL_HEADER.pack(SPFL_MAGIC, flow_id, burst_id, 0, seq, 1234)
+            inner_udp = struct.pack("!HHHH", 12345, 46000, 8 + len(payload), 0)
+            inner_ip = struct.pack(
+                "!BBHHHBBH4s4s",
+                0x45,
+                0,
+                20 + len(inner_udp) + len(payload),
+                0,
+                0,
+                64,
+                17,
+                0,
+                b"\x0a\x00\x00\x01",
+                b"\x0a\x00\x01\x01",
+            )
+            outer_udp = struct.pack(
+                "!HHHH",
+                outer_sport,
+                OUTER_DPORT,
+                8 + len(inner_ip) + len(inner_udp) + len(payload),
+                0,
+            )
+            outer_ip = struct.pack(
+                "!BBHHHBBH4s4s",
+                0x45,
+                0,
+                20 + len(outer_udp) + len(inner_ip) + len(inner_udp) + len(payload),
+                0,
+                0,
+                ttl,
+                17,
+                0,
+                b"\x0a\x00\x00\x01",
+                b"\x0a\x00\x01\x01",
+            )
+            sll2 = struct.pack("!HHIHBB8s", 0x0800, 0, ifindex, 1, 4, 6, b"\x00" * 8)
+            frame = sll2 + outer_ip + outer_udp + inner_ip + inner_udp + payload
+            f.write(struct.pack("<IIII", 0, 0, len(frame), len(frame)))
+            f.write(frame)
+
+
+class FlowletHarnessTests(unittest.TestCase):
+    def test_bpf_config_abi_packing(self):
+        raw = pack_bpf_config(
+            MODE_FLOWLET, gap_ns=2_000_000, max_bytes=65536, seed=7, generation=3
+        )
+        self.assertEqual(len(raw), 32)
+        self.assertEqual(
+            BPF_CONFIG_FMT.unpack(raw),
+            (2_000_000, 65536, MODE_FLOWLET, 7, 3, OUTER_DPORT, 0),
+        )
+
+    def test_parse_bpftool_percpu_formatted_and_raw(self):
+        formatted = {
+            "formatted": {
+                "values": [
+                    {
+                        "cpu": 0,
+                        "value": {
+                            "tx_packets": 10,
+                            "tx_bytes": 1000,
+                            "gap_switches": 2,
+                            "byte_switches": 1,
+                            "per_pkt_switches": 0,
+                            "rx_packets": 5,
+                            "errors": 0,
+                        },
+                    },
+                    {
+                        "cpu": 1,
+                        "value": {
+                            "tx_packets": 20,
+                            "tx_bytes": 2000,
+                            "gap_switches": 3,
+                            "byte_switches": 4,
+                            "per_pkt_switches": 0,
+                            "rx_packets": 15,
+                            "errors": 0,
+                        },
+                    },
+                ]
+            }
+        }
+        got = parse_bpftool_percpu_stats(formatted)
+        self.assertEqual(got["tx_packets"], 30)
+        self.assertEqual(got["gap_switches"], 5)
+        self.assertEqual(got["byte_switches"], 5)
+        self.assertEqual(got["rx_packets"], 20)
+
+        raw_bytes = [f"0x{b:02x}" for b in BPF_STATS_FMT.pack(7, 700, 1, 2, 3, 4, 0)]
+        got_raw = parse_bpftool_percpu_stats(
+            {"values": [{"cpu": 0, "value": raw_bytes}]}
+        )
+        self.assertEqual(got_raw["tx_packets"], 7)
+        self.assertEqual(got_raw["per_pkt_switches"], 3)
+        self.assertEqual(got_raw["errors"], 0)
+
+    def test_extract_bpf_prog_id(self):
+        self.assertEqual(
+            extract_bpf_prog_id(
+                [
+                    {"kind": "bpf"},
+                    {"options": {"prog": {"id": 189, "name": "flowlet_egress"}}},
+                ]
+            ),
+            189,
+        )
+        self.assertEqual(extract_bpf_prog_id([{"options": {"bpf": {"id": 42}}}]), 42)
+        self.assertEqual(extract_bpf_prog_id([{"options": {"id": 99}}]), 99)
+
+    def test_parse_flowlet_pcap_tracks_outer_sport_and_seq(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "cap.pcap"
+            make_sll2_pcap(
+                p,
+                [
+                    (10, 63, 40001, 0, 0, 0),
+                    (11, 63, 40002, 0, 1, 1),
+                ],
+            )
+            found = {}
+            parse_flowlet_pcap(
+                p, router=0, indices={(0, 10): 100, (0, 11): 101}, found=found
+            )
+            self.assertEqual(found[(0, 0)], [(63, 0, 100, 40001, 0)])
+            self.assertEqual(found[(0, 1)], [(63, 0, 101, 40002, 1)])
+
+    def test_link_counter_deltas_conservation(self):
+        before = {
+            (0, 0, 1): {"tx_bytes": 100, "tx_packets": 1, "qdisc_drops": 0},
+            (0, 1, 0): {"tx_bytes": 200, "tx_packets": 2, "qdisc_drops": 1},
+        }
+        after = {
+            (0, 0, 1): {"tx_bytes": 12_500_100, "tx_packets": 10001, "qdisc_drops": 5},
+            (0, 1, 0): {"tx_bytes": 200, "tx_packets": 2, "qdisc_drops": 1},
+        }
+        m = link_counter_deltas(
+            before, after, elapsed_s=1.0, link_rate_bps=100_000_000.0
+        )
+        self.assertAlmostEqual(m["peak_utilization"], 1.0, places=4)
+        self.assertEqual(m["total_fabric_tx_bytes"], 12_500_000)
+        self.assertEqual(m["total_qdisc_drops"], 5)
+
+    def test_aggregate_tcp_transport_uses_wall_clock_goodput(self):
+        # Two short asynchronous flows that each burst at 100 Mbps for 0.1 s
+        # during a 2.0 s cell must yield 10 Mbps wall-clock, not 200 Mbps.
+        cli = [
+            {
+                "flows": [
+                    {
+                        "sent_bytes": 1_250_000,
+                        "sent_bps": 100_000_000.0,
+                        "tcp_info": {
+                            "total_retrans": 2,
+                            "reordering": 5,
+                            "rtt_us": 4000,
+                            "lost": 0,
+                        },
+                    },
+                    {
+                        "sent_bytes": 1_250_000,
+                        "sent_bps": 100_000_000.0,
+                        "tcp_info": {
+                            "total_retrans": 3,
+                            "reordering": 12,
+                            "rtt_us": 6000,
+                            "lost": 1,
+                        },
+                    },
+                ]
+            }
+        ]
+        srv = [
+            {
+                "received_bytes": 2_500_000,
+                "goodput_bps": 200_000_000.0,
+                "flows": [
+                    {"goodput_bps": 100_000_000.0},
+                    {"goodput_bps": 100_000_000.0},
+                ],
+            }
+        ]
+        got = aggregate_tcp_transport(cli, srv, elapsed_s=2.0)
+        self.assertAlmostEqual(got["received_bps"], 10_000_000.0, places=2)
+        self.assertAlmostEqual(got["sent_bps"], 10_000_000.0, places=2)
+        self.assertAlmostEqual(got["sum_flow_goodput_bps"], 200_000_000.0, places=2)
+        self.assertEqual(got["tcp_total_retrans"], 5)
+        self.assertEqual(got["tcp_max_reordering"], 12)
+        self.assertAlmostEqual(got["tcp_mean_rtt_us"], 5000.0)
+        self.assertEqual(got["tcp_lost"], 1)
+
+    def test_elephant_pairs_selects_vertex_disjoint_direct_neighbors(self):
+        routers = [{"router": i} for i in range(8)]
+        links = [
+            {"a": {"router": 0}, "b": {"router": 1}},
+            {"a": {"router": 0}, "b": {"router": 2}},
+            {"a": {"router": 2}, "b": {"router": 3}},
+            {"a": {"router": 4}, "b": {"router": 5}},
+            {"a": {"router": 6}, "b": {"router": 7}},
+        ]
+        pairs = traffic_pairs(routers, "elephant-pairs", links)
+        self.assertEqual(len(pairs), 4)
+        endpoints = [r["router"] for s, d, _ in pairs for r in (s, d)]
+        self.assertEqual(len(set(endpoints)), 8)
+        self.assertTrue(all(heavy for _, _, heavy in pairs))
+
+
+if __name__ == "__main__":
+    unittest.main()

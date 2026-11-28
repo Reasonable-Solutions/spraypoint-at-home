@@ -465,3 +465,35 @@ fn unavailable_or_malformed_hash_readback_never_claims_convergence() {
         assert_eq!(fake.0.borrow().writes, before);
     }
 }
+
+#[test]
+fn put_entry_and_delete_group_enforce_group_references_without_full_read() {
+    let (fake, bindings, input, want) = setup();
+    let mut backend = VppBackend::new(fake.clone(), bindings, input).unwrap();
+    let host = want.routers[&0]
+        .spray
+        .iter()
+        .find_map(|(&h, e)| matches!(e.action, Action::Group { .. }).then_some((h, e.clone())))
+        .unwrap();
+    let Action::Group { id: group_id } = host.1.action else {
+        unreachable!()
+    };
+    backend
+        .apply(&ForwardingOperation::EnsureRouter { router: 0 })
+        .unwrap();
+    assert!(backend
+        .apply(&ForwardingOperation::PutEntry {
+            router: 0,
+            context: Context::Spray,
+            host: host.0,
+            entry: host.1.clone(),
+        })
+        .is_err());
+    backend.reconcile(&want).unwrap();
+    assert!(backend
+        .apply(&ForwardingOperation::DeleteGroup {
+            router: 0,
+            id: group_id,
+        })
+        .is_err());
+}

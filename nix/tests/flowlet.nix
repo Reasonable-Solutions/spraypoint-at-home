@@ -1,0 +1,130 @@
+{
+  pkgs,
+  package,
+  module,
+  flowletBpf,
+  scenario ? null,
+  topology ? "regular",
+  routers ? 16,
+  degree ? 6,
+  seed ? 1,
+  p ? 2,
+  h ? 2,
+  levels ? 1,
+  flowsPerPair ? 64,
+  linkRateMbps ? 100,
+  linkDelayMs ? 1,
+  queueLimitBytes ? 200000,
+  memorySize ? 4096,
+  cores ? 4,
+  diskSize ? 8192,
+  timeout ? 3600,
+  smoke ? false,
+  profile ? (if smoke then "smoke" else "full"),
+}:
+let
+  lib = pkgs.lib;
+  supplied = if scenario == null then null else builtins.fromJSON (builtins.readFile scenario);
+  ids =
+    if supplied == null then lib.range 0 (routers - 1) else map (r: r.id) supplied.topology.routers;
+  spec = pkgs.writeText "spraypoint-flowlet-spec.json" (
+    builtins.toJSON {
+      source =
+        if scenario == null then
+          {
+            kind = "generated";
+            inherit
+              topology
+              routers
+              degree
+              seed
+              p
+              h
+              levels
+              ;
+          }
+        else
+          {
+            kind = "scenario";
+            path = toString scenario;
+          };
+      flows_per_pair = flowsPerPair;
+      check_failures = false;
+    }
+  );
+  fixture = pkgs.runCommand "spraypoint-flowlet-fixture-${toString (builtins.length ids)}" { } ''
+    ${package}/bin/spraypoint-fixture build ${spec} "$out"
+  '';
+  config = pkgs.writeText "spraypoint-flowlet-config.json" (
+    builtins.toJSON {
+      inherit
+        linkRateMbps
+        linkDelayMs
+        queueLimitBytes
+        smoke
+        profile
+        ;
+      bpfObject = "${flowletBpf}/flowlet.bpf.o";
+    }
+  );
+  name =
+    if profile == "smoke" then
+      "spraypoint-flowlet-smoke"
+    else if profile == "full" then
+      "spraypoint-flowlet-${topology}-${toString (builtins.length ids)}"
+    else
+      "spraypoint-flowlet-${topology}-${toString (builtins.length ids)}-${profile}";
+in
+pkgs.testers.runNixOSTest {
+  inherit name;
+  globalTimeout = timeout;
+  requiredFeatures.kvm = true;
+  qemu.forceAccel = true;
+  nodes.machine =
+    { ... }:
+    {
+      imports = [ module ];
+      virtualisation = {
+        inherit memorySize cores diskSize;
+      };
+      services.spraypoint = {
+        inherit package;
+        instances = builtins.listToAttrs (
+          map (
+            id:
+            lib.nameValuePair "r${toString id}" {
+              configFile = "/etc/spraypoint-r${toString id}.json";
+              networkNamespacePath = "/run/netns/r${toString id}";
+              autoStart = false;
+            }
+          ) ids
+        );
+      };
+      environment.systemPackages = [
+        package
+        pkgs.iproute2
+        pkgs.bpftools
+        pkgs.ethtool
+        pkgs.iperf3
+        pkgs.tcpdump
+        pkgs.python3
+      ];
+      environment.etc."spraypoint-fixture".source = fixture;
+      environment.etc."spraypoint-flowlet-config.json".source = config;
+      environment.etc."spraypoint-vm".source = ./.;
+    };
+  testScript = ''
+    from datetime import timedelta
+    start_all()
+    machine.wait_for_unit("multi-user.target")
+    machine.succeed("mkdir -p /tmp/spraypoint-results")
+    try:
+        machine.succeed(
+            "python /etc/spraypoint-vm/flowlet.py /etc/spraypoint-fixture /etc/spraypoint-flowlet-config.json",
+            timeout=timedelta(seconds=${toString (timeout - 60)}),
+        )
+    finally:
+        machine.execute("journalctl --no-pager > /tmp/spraypoint-results/journal.log")
+        machine.copy_from_machine("/tmp/spraypoint-results", "results")
+  '';
+}

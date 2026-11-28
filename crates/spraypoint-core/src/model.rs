@@ -299,7 +299,8 @@ impl Topology {
                 return Err(invalid("expected positive-capacity simple fabric graph with unique pointing interfaces"));
             }
         }
-        for (idx, h) in hosts.iter().enumerate() {
+        let mut prefixes = Vec::with_capacity(hosts.len());
+        for h in hosts {
             let i = interfaces
                 .get(&h.interface)
                 .ok_or_else(|| invalid("absent host interface"))?;
@@ -314,12 +315,105 @@ impl Topology {
             {
                 return Err(invalid("invalid IPv4 prefix/address"));
             }
-            for other in &hosts[..idx] {
-                if p.contains(other.prefix.network) || other.prefix.contains(p.network) {
-                    return Err(invalid("overlapping host prefixes"));
-                }
-            }
+            prefixes.push(p);
+        }
+        // Canonical CIDR prefixes overlap iff one contains the other; sorted by
+        // (network, length), any containing prefix immediately precedes its subprefix.
+        prefixes.sort_unstable();
+        if prefixes.windows(2).any(|w| w[0].contains(w[1].network)) {
+            return Err(invalid("overlapping host prefixes"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::*;
+
+    fn topology_with_prefixes(prefixes: &[Prefix]) -> (Topology, Vec<Host>) {
+        let routers = vec![Router { id: 0, up: true }];
+        let mut interfaces = vec![];
+        let mut hosts = vec![];
+        for (i, &prefix) in prefixes.iter().enumerate() {
+            let id = i as Id;
+            interfaces.push(Interface {
+                id,
+                router: 0,
+                context: Context::Spray,
+                up: true,
+            });
+            hosts.push(Host {
+                id,
+                router: 0,
+                interface: id,
+                prefix,
+                address: prefix.network,
+            });
+        }
+        (
+            Topology {
+                routers,
+                interfaces,
+                links: vec![],
+            },
+            hosts,
+        )
+    }
+
+    #[test]
+    fn host_prefix_disjointness_checks_all_overlap_shapes() {
+        let disjoint = [
+            Prefix {
+                network: 0x0a00_0200,
+                length: 24,
+            },
+            Prefix {
+                network: 0x0a00_0000,
+                length: 24,
+            },
+            Prefix {
+                network: 0x0a00_0100,
+                length: 24,
+            },
+        ];
+        let (t, h) = topology_with_prefixes(&disjoint);
+        assert!(t.validate(&h).is_ok());
+
+        for overlapping in [
+            vec![
+                Prefix {
+                    network: 0x0a00_0200,
+                    length: 24,
+                },
+                Prefix {
+                    network: 0x0a00_0000,
+                    length: 16,
+                },
+            ],
+            vec![
+                Prefix {
+                    network: 0x0a00_0100,
+                    length: 24,
+                },
+                Prefix {
+                    network: 0x0a00_0100,
+                    length: 24,
+                },
+            ],
+            vec![
+                Prefix {
+                    network: 0x0a00_0100,
+                    length: 24,
+                },
+                Prefix {
+                    network: 0,
+                    length: 0,
+                },
+            ],
+        ] {
+            let (t, h) = topology_with_prefixes(&overlapping);
+            assert!(t.validate(&h).is_err(), "{overlapping:?}");
+        }
     }
 }

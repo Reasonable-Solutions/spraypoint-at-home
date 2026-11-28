@@ -188,7 +188,7 @@ pub mod daemon {
     };
     const MAX_REQUEST: usize = 64 * 1024 * 1024;
 
-    pub(crate) fn persist<T: Serialize>(path: &str, input: &T) -> Result<()> {
+    fn write_atomic<T: Serialize>(path: &str, input: &T, durable: bool) -> Result<()> {
         let path = Path::new(path);
         let parent = path.parent().ok_or("state file needs parent directory")?;
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -202,13 +202,23 @@ pub mod daemon {
         f.set_permissions(std::fs::Permissions::from_mode(0o600))
             .map_err(|e| e.to_string())?;
         write_canonical(input, &mut f).map_err(|e| e.to_string())?;
-        f.flush()
-            .and_then(|_| f.sync_all())
-            .map_err(|e| e.to_string())?;
+        f.flush().map_err(|e| e.to_string())?;
+        if durable {
+            f.sync_all().map_err(|e| e.to_string())?;
+        }
         std::fs::rename(temp, path).map_err(|e| e.to_string())?;
-        std::fs::File::open(parent)
-            .and_then(|d| d.sync_all())
-            .map_err(|e| e.to_string())
+        if durable {
+            std::fs::File::open(parent)
+                .and_then(|d| d.sync_all())
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+    pub(crate) fn persist<T: Serialize>(path: &str, input: &T) -> Result<()> {
+        write_atomic(path, input, true)
+    }
+    pub(crate) fn write_diagnostic<T: Serialize>(path: &str, input: &T) -> Result<()> {
+        write_atomic(path, input, false)
     }
     pub(crate) fn receive(stream: &UnixStream) -> Result<Request> {
         receive_with_timeout(stream, Duration::from_secs(60))

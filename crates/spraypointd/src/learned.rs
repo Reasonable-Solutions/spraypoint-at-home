@@ -341,6 +341,8 @@ pub fn run(config: Config) -> Result<()> {
     let mut last_error = None;
     let mut accepted_digest = None;
     let mut accepted_interfaces = None;
+    let mut last_raw_digest: Option<String> = None;
+    let mut last_status_digest: Option<String> = None;
     let started = Instant::now();
     let elapsed = || started.elapsed().as_millis() as u64;
     loop {
@@ -357,9 +359,19 @@ pub fn run(config: Config) -> Result<()> {
                     }
                     let provider = provider.as_mut().unwrap();
                     let snapshot = provider.snapshot();
-                    // Preserve diagnostics even when the decoder rejects the graph.
+                    // Preserve diagnostics even when the decoder rejects the graph,
+                    // without letting a diagnostic I/O error withdraw routes.
                     if let Some(raw) = &provider.last_raw {
-                        daemon::persist(&format!("{}.holo.json", config.state_file), raw)?;
+                        let raw_digest = digest("holo-state-v1", raw).ok();
+                        if raw_digest != last_raw_digest {
+                            match daemon::write_diagnostic(
+                                &format!("{}.holo.json", config.state_file),
+                                raw,
+                            ) {
+                                Ok(()) => last_raw_digest = raw_digest,
+                                Err(e) => eprintln!("diagnostic holo snapshot write: {e}"),
+                            }
+                        }
                         if let Ok(observed) = holo_topology::observations(raw, &source.local) {
                             if status.isis.as_ref().is_none_or(|old| {
                                 old.adjacencies_digest != observed.adjacencies_digest
@@ -441,7 +453,19 @@ pub fn run(config: Config) -> Result<()> {
                 status.dataplane_generation = status.routing_generation;
             }
             status.sample_ms = elapsed();
-            daemon::persist(&format!("{}.status.json", config.state_file), &status)?;
+            let mut key = status.clone();
+            key.sample_ms = 0;
+            key.reconciliation_us = 0;
+            let status_digest = digest("spraypoint-status-v1", &key).ok();
+            if status_digest != last_status_digest {
+                match daemon::write_diagnostic(
+                    &format!("{}.status.json", config.state_file),
+                    &status,
+                ) {
+                    Ok(()) => last_status_digest = status_digest,
+                    Err(e) => eprintln!("diagnostic status write: {e}"),
+                }
+            }
         }
         match listener.accept() {
             Ok((stream, _)) => {

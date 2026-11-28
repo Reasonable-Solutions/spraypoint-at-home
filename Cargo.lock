@@ -903,6 +903,7 @@ name = "spraypointd"
 version = "0.1.0"
 dependencies = [
  "holo-topology",
+ "libc",
  "serde",
  "serde_json",
  "spraypoint-core",

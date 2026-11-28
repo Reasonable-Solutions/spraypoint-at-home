@@ -29,9 +29,18 @@
           filter =
             path: type:
             let
-              top = builtins.head (pkgs.lib.splitString "/" (pkgs.lib.removePrefix "${toString ./.}/" path));
+              rel = pkgs.lib.removePrefix "${toString ./.}/" path;
+              top = builtins.head (pkgs.lib.splitString "/" rel);
+              docFixture =
+                builtins.elem rel [
+                  "docs"
+                  "docs/sweeps"
+                  "docs/sweeps/small-v1"
+                ]
+                || pkgs.lib.hasPrefix "docs/sweeps/small-v1/witnesses" rel
+                || pkgs.lib.hasPrefix "docs/sweeps/small-v1/obstruction" rel;
             in
-            # Path-based factory calls must not ingest local build artifacts.
+            # Path-based factory calls must not ingest local build artifacts or unrelated research archives.
             !(builtins.elem top [
               "target"
               ".git"
@@ -39,7 +48,11 @@
               ".ruff_cache"
               ".agents"
               ".codex"
+              "analysis"
+              "experiments"
             ])
+            && !(pkgs.lib.hasPrefix "result" top)
+            && (top != "docs" || docFixture)
             && (
               (craneLib.filterCargoSources path type)
               || builtins.any (suffix: pkgs.lib.hasSuffix suffix path) [
@@ -77,6 +90,17 @@
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit vpp;
+          flowlet-bpf = import ./nix/flowlet/flowlet-bpf.nix { inherit pkgs; };
+          flowlet-regular-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+          };
+          flowlet-regular-16-tcp-sat = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            profile = "tcp-saturation";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
@@ -154,6 +178,18 @@
           );
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          flowlet-bpf = self.packages.${system}.flowlet-bpf;
+          vm-flowlet-smoke = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "cube";
+            routers = 8;
+            degree = 3;
+            seed = 72555;
+            p = 1;
+            h = 1;
+            levels = 1;
+            smoke = true;
+          };
           vm-backend-smoke = self.lib.mkSpraypointVmTest {
             inherit system;
             smoke = true;
@@ -241,90 +277,79 @@
         );
       }
     ))
-    // {
-      nixosModules.spraypoint = import ./nix/module.nix;
-      lib.mkSpraypointHoloVmTest =
-        args:
-        let
-          generatorKeys = [
-            "topology"
-            "routers"
-            "degree"
-            "seed"
-            "p"
-            "h"
-            "levels"
-          ];
-          conflicts =
-            (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
-        in
-        assert !conflicts;
-        import ./nix/tests/holo.nix (
-          {
-            pkgs = nixpkgs.legacyPackages.${args.system};
-            package = self.packages.${args.system}.spraypointd;
-            module = self.nixosModules.spraypoint;
-          }
-          // builtins.removeAttrs args [ "system" ]
-        );
-      lib.mkSpraypointVppVmTest =
-        args:
-        let
-          generatorKeys = [
-            "topology"
-            "routers"
-            "degree"
-            "seed"
-            "p"
-            "h"
-            "levels"
-          ];
-          conflicts =
-            (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
-        in
-        assert !conflicts;
-        import ./nix/tests/vpp-fabric.nix (
-          {
-            pkgs = nixpkgs.legacyPackages.${args.system};
-            package = self.packages.${args.system}.spraypointd-vpp;
-            vpp = self.packages.${args.system}.vpp;
-            module = self.nixosModules.spraypoint;
-          }
-          // builtins.removeAttrs args [ "system" ]
-        );
-      lib.mkSpraypointVmTest =
-        args:
-        assert builtins.elem (args.topologySource or "static") [
-          "static"
-          "holo"
+    // (
+      let
+        generatorKeys = [
+          "topology"
+          "routers"
+          "degree"
+          "seed"
+          "p"
+          "h"
+          "levels"
         ];
-        if (args.topologySource or "static") == "holo" then
-          self.lib.mkSpraypointHoloVmTest (builtins.removeAttrs args [ "topologySource" ])
-        else
-          let
-            generatorKeys = [
-              "topology"
-              "routers"
-              "degree"
-              "seed"
-              "p"
-              "h"
-              "levels"
-            ];
-            conflicts =
-              (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
-          in
-          assert !conflicts;
-          import ./nix/tests/fabric.nix (
+        hasScenarioConflict =
+          args:
+          (args.scenario or null) != null && builtins.any (key: builtins.hasAttr key args) generatorKeys;
+      in
+      {
+        nixosModules.spraypoint = import ./nix/module.nix;
+        lib.mkSpraypointHoloVmTest =
+          args:
+          assert !(hasScenarioConflict args);
+          import ./nix/tests/holo.nix (
             {
               pkgs = nixpkgs.legacyPackages.${args.system};
               package = self.packages.${args.system}.spraypointd;
               module = self.nixosModules.spraypoint;
             }
-            // builtins.removeAttrs args [
-              "system"
-              "topologySource"
-            ]
+            // builtins.removeAttrs args [ "system" ]
           );
-    };
+        lib.mkSpraypointVppVmTest =
+          args:
+          assert !(hasScenarioConflict args);
+          import ./nix/tests/vpp-fabric.nix (
+            {
+              pkgs = nixpkgs.legacyPackages.${args.system};
+              package = self.packages.${args.system}.spraypointd-vpp;
+              vpp = self.packages.${args.system}.vpp;
+              module = self.nixosModules.spraypoint;
+            }
+            // builtins.removeAttrs args [ "system" ]
+          );
+        lib.mkSpraypointFlowletVmTest =
+          args:
+          assert !(hasScenarioConflict args);
+          import ./nix/tests/flowlet.nix (
+            {
+              pkgs = nixpkgs.legacyPackages.${args.system};
+              package = self.packages.${args.system}.spraypointd;
+              module = self.nixosModules.spraypoint;
+              flowletBpf = self.packages.${args.system}.flowlet-bpf;
+            }
+            // builtins.removeAttrs args [ "system" ]
+          );
+        lib.mkSpraypointVmTest =
+          args:
+          assert builtins.elem (args.topologySource or "static") [
+            "static"
+            "holo"
+          ];
+          if (args.topologySource or "static") == "holo" then
+            self.lib.mkSpraypointHoloVmTest (builtins.removeAttrs args [ "topologySource" ])
+          else
+            assert !(hasScenarioConflict args);
+            import ./nix/tests/fabric.nix (
+              {
+                pkgs = nixpkgs.legacyPackages.${args.system};
+                package = self.packages.${args.system}.spraypointd;
+                module = self.nixosModules.spraypoint;
+              }
+              // builtins.removeAttrs args [
+                "system"
+                "topologySource"
+              ]
+            );
+      }
+    );
 }

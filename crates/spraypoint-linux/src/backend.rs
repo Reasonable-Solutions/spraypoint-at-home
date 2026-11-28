@@ -65,6 +65,60 @@ fn is_guard(b: &[u8]) -> bool {
             a.keys().all(|k| [6, 12, 15].contains(k)) && a.get(&6).is_none_or(|v| u32n(v) == Ok(0))
         })
 }
+fn parse_rule_with(bindings: &Bindings, b: &[u8]) -> Result<(Id, Context)> {
+    let a = attrs(&b[12..])?;
+    let name = a.get(&3).ok_or("managed rule lacks iif")?;
+    let (ordinal, (&id, _)) = bindings
+        .interfaces
+        .iter()
+        .enumerate()
+        .find(|(_, (_, binding))| {
+            name.strip_suffix(&[0]).unwrap_or(name) == binding.name.as_bytes()
+        })
+        .ok_or("managed rule references unbound interface")?;
+    if field(&a, 6)? != RULE_BASE + ordinal as u32
+        || b[7] != 1
+        || b[1..4] != [0; 3]
+        || a.keys().any(|k| ![3, 6, 13, 14, 15, 21].contains(k))
+        // Linux dumps disabled suppressors explicitly as -1.
+        || [13, 14]
+            .iter()
+            .any(|k| a.get(k).is_some_and(|v| u32n(v) != Ok(u32::MAX)))
+    {
+        return Err(format!("unsupported managed rule selector/action: {a:?}"));
+    }
+    Ok((id, context(route_table(b)?)?))
+}
+struct IngressDiff {
+    delete: Vec<Vec<u8>>,
+    create: Vec<(u32, String, Context)>,
+}
+fn plan_ingress_diff(
+    bindings: &Bindings,
+    existing: Vec<Vec<u8>>,
+    ingress: &BTreeMap<Id, Context>,
+) -> IngressDiff {
+    let mut kept = BTreeSet::new();
+    let mut delete = vec![];
+    for b in existing {
+        let keep = parse_rule_with(bindings, &b)
+            .ok()
+            .filter(|(id, c)| ingress.get(id) == Some(c))
+            .is_some_and(|(id, _)| kept.insert(id));
+        if !keep {
+            delete.push(b);
+        }
+    }
+    let mut create = vec![];
+    for (ordinal, (&id, binding)) in bindings.interfaces.iter().enumerate() {
+        if let Some(&c) = ingress.get(&id) {
+            if !kept.contains(&id) {
+                create.push((RULE_BASE + ordinal as u32, binding.name.clone(), c));
+            }
+        }
+    }
+    IngressDiff { delete, create }
+}
 
 // nexthop_compat_mode adds a redundant expanded view to routes using RTA_NH_ID.
 // Verify this view against the actual nexthop objects instead of ignoring it.
@@ -369,22 +423,24 @@ impl LinuxBackend {
         }
         Ok(())
     }
+    fn parse_rule(&self, b: &[u8]) -> Result<(Id, Context)> {
+        parse_rule_with(&self.bindings, b)
+    }
     fn set_ingress(&self, ingress: &BTreeMap<Id, Context>) -> Result<()> {
-        for b in self.rules()? {
+        let diff = plan_ingress_diff(&self.bindings, self.rules()?, ingress);
+        for b in diff.delete {
             self.kernel.request(33, DELETE, b)?;
         }
-        for (ordinal, (&id, binding)) in self.bindings.interfaces.iter().enumerate() {
-            if let Some(&c) = ingress.get(&id) {
-                let mut b = header(2, 12);
-                b[7] = 1;
-                number(&mut b, 6, RULE_BASE + ordinal as u32);
-                number(&mut b, 15, table(c));
-                let mut name = binding.name.as_bytes().to_vec();
-                name.push(0);
-                attr(&mut b, 3, &name);
-                attr(&mut b, 21, &[PROTOCOL]);
-                self.kernel.request(32, CREATE, b)?;
-            }
+        for (priority, iface_name, c) in diff.create {
+            let mut b = header(2, 12);
+            b[7] = 1;
+            number(&mut b, 6, priority);
+            number(&mut b, 15, table(c));
+            let mut name = iface_name.into_bytes();
+            name.push(0);
+            attr(&mut b, 3, &name);
+            attr(&mut b, 21, &[PROTOCOL]);
+            self.kernel.request(32, CREATE, b)?;
         }
         Ok(())
     }
@@ -475,27 +531,8 @@ impl ForwardingBackend for LinuxBackend {
             fib.groups.insert((id - GROUP_BASE) as u64, hops.into());
         }
         for b in &rules {
-            let a = attrs(&b[12..])?;
-            let name = a.get(&3).ok_or("managed rule lacks iif")?;
-            let (ordinal, (&id, _)) = self
-                .bindings
-                .interfaces
-                .iter()
-                .enumerate()
-                .find(|(_, (_, binding))| {
-                    name.strip_suffix(&[0]).unwrap_or(name) == binding.name.as_bytes()
-                })
-                .ok_or("managed rule references unbound interface")?;
-            if field(&a, 6)? != RULE_BASE + ordinal as u32
-                || b[7] != 1
-                || b[1..4] != [0; 3]
-                || a.keys().any(|k| ![3, 6, 13, 14, 15, 21].contains(k))
-                // Linux dumps disabled suppressors explicitly as -1.
-                || [13, 14].iter().any(|k| a.get(k).is_some_and(|v| u32n(v) != Ok(u32::MAX)))
-            {
-                return Err(format!("unsupported managed rule selector/action: {a:?}"));
-            }
-            if fib.ingress.insert(id, context(route_table(b)?)?).is_some() {
+            let (id, c) = self.parse_rule(b)?;
+            if fib.ingress.insert(id, c).is_some() {
                 return Err("duplicate ingress rule".into());
             }
         }
@@ -695,5 +732,72 @@ mod wire_tests {
         }
         hop[3] = 1;
         assert!(compatibility_hops(&[(9, hop)].into()).is_err());
+    }
+
+    #[test]
+    fn ingress_diff_preserves_unchanged_rules_and_removes_duplicates() {
+        let bindings = Bindings {
+            router: 0,
+            interfaces: [
+                (
+                    1,
+                    InterfaceBinding {
+                        name: "eth0".into(),
+                        gateway: None,
+                    },
+                ),
+                (
+                    2,
+                    InterfaceBinding {
+                        name: "eth1".into(),
+                        gateway: Some(0xc6120001),
+                    },
+                ),
+                (
+                    3,
+                    InterfaceBinding {
+                        name: "eth2".into(),
+                        gateway: Some(0xc6120003),
+                    },
+                ),
+            ]
+            .into(),
+        };
+        let make_rule = |priority: u32, name: &str, c: Context| {
+            let mut b = header(2, 12);
+            b[7] = 1;
+            number(&mut b, 6, priority);
+            number(&mut b, 15, table(c));
+            let mut n = name.as_bytes().to_vec();
+            n.push(0);
+            attr(&mut b, 3, &n);
+            attr(&mut b, 21, &[PROTOCOL]);
+            b
+        };
+        let r0 = make_rule(RULE_BASE, "eth0", Context::Spray);
+        let r1 = make_rule(RULE_BASE + 1, "eth1", Context::Pointing);
+        let r1_dup = r1.clone();
+        let r2_stale = make_rule(RULE_BASE + 2, "eth2", Context::Pointing);
+        let desired = [(1, Context::Spray), (2, Context::Pointing)].into();
+        let diff = plan_ingress_diff(
+            &bindings,
+            vec![r0.clone(), r1.clone(), r1_dup, r2_stale.clone()],
+            &desired,
+        );
+        assert_eq!(diff.delete, vec![r1.clone(), r2_stale]);
+        assert!(diff.create.is_empty());
+
+        let desired_add = [
+            (1, Context::Spray),
+            (2, Context::Pointing),
+            (3, Context::Pointing),
+        ]
+        .into();
+        let diff = plan_ingress_diff(&bindings, vec![r0, r1], &desired_add);
+        assert!(diff.delete.is_empty());
+        assert_eq!(
+            diff.create,
+            vec![(RULE_BASE + 2, "eth2".into(), Context::Pointing)]
+        );
     }
 }

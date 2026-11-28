@@ -661,20 +661,26 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                 )
             }
             DeleteGroup { id, .. } => {
-                let state = self.read()?;
-                if state.routers.get(&router).is_some_and(|f| {
-                    f.spray
-                        .values()
-                        .chain(f.pointing.values())
-                        .any(|e| e.action == Action::Group { id: *id })
-                }) {
-                    return Err("group still referenced".into());
+                let carrier = self.carrier(*id)?;
+                for t in [SPRAY_TABLE, POINT_TABLE] {
+                    for r in self.routes(t)? {
+                        if r.hops()?.iter().any(|h| {
+                            h.kind == 0
+                                && h.index == u32::MAX
+                                && h.table == GROUP_TABLE
+                                && h.flags == 0
+                                && h.weight == 1
+                                && h.address == carrier
+                        }) {
+                            return Err("group still referenced".into());
+                        }
+                    }
                 }
                 self.write(
                     Op::Route,
                     &Row {
                         id: GROUP_TABLE,
-                        address: self.carrier(*id)?,
+                        address: carrier,
                         length: 32,
                         ..Row::default()
                     },
@@ -698,12 +704,14 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                 }
                 let path = match entry.action {
                     Action::Group { id } => {
-                        if !self
-                            .read()?
-                            .routers
-                            .get(&router)
-                            .is_some_and(|f| f.groups.contains_key(&id))
-                        {
+                        let carrier = self.carrier(id)?;
+                        let exists = self.routes(GROUP_TABLE)?.iter().any(|r| {
+                            prefix(r).is_ok_and(|p| p.network == carrier && p.length == 32)
+                                && r.hops().is_ok_and(|hops| {
+                                    !hops.is_empty() && hops.iter().all(|h| h.kind == 0)
+                                })
+                        });
+                        if !exists {
                             return Err("entry references missing group".into());
                         }
                         Path {
@@ -711,7 +719,7 @@ impl<A: Api> ForwardingBackend for VppBackend<A> {
                             // The isolated table contains only owned /32 carriers
                             // and VPP's built-in drops. No hidden resolve-via-host
                             // flag: VPP 26.02 omits that flag from route dumps.
-                            ..Path::normal(u32::MAX, self.carrier(id)?)
+                            ..Path::normal(u32::MAX, carrier)
                         }
                     }
                     Action::Deliver {
