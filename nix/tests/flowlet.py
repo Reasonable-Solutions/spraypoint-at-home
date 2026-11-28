@@ -17,8 +17,9 @@ from fabric import command, ctl, ip, load, save, setup, validate_path, wait_for
 
 ROOT = Path("/tmp/spraypoint-results")
 OUTER_DPORT = 4799
-UDP_PORT = 46000
-TCP_PORT = 47000
+# Keep server ports below Linux's default ephemeral range (32768-60999).
+UDP_PORT = 16000
+TCP_PORT = 17000
 SPFL_MAGIC = b"SPFL"
 SPFL_HEADER = struct.Struct("!4sIIIQQ")  # magic, flow_id, burst_id, last, seq, tx_ns
 BPF_CONFIG_FMT = struct.Struct("<QQQQQIIIIHHI")
@@ -528,12 +529,11 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
     return host_maps
 
 
-def configure_host_mptcp(manifest, max_subflows=4):
-    """Enable Linux MPTCP and register extra /24 host subflow endpoints."""
+def set_mptcp_subflows(manifest, total_subflows):
+    """Set per-host Linux MPTCP additional-subflow limit (total_subflows - 1)."""
+    extra = max(1, total_subflows - 1)
     for r in manifest["routers"]:
         hns = r["host_namespace"]
-        command("ip", "netns", "exec", hns, "sysctl", "-qw", "net.mptcp.enabled=1")
-        command("ip", "netns", "exec", hns, "ip", "mptcp", "endpoint", "flush")
         command(
             "ip",
             "netns",
@@ -544,10 +544,18 @@ def configure_host_mptcp(manifest, max_subflows=4):
             "limits",
             "set",
             "subflows",
-            str(max_subflows),
+            str(extra),
             "add_addr_accepted",
-            str(max_subflows),
+            str(extra),
         )
+
+
+def configure_host_mptcp(manifest, max_subflows=8):
+    """Enable Linux MPTCP and register extra /24 host subflow endpoints."""
+    for r in manifest["routers"]:
+        hns = r["host_namespace"]
+        command("ip", "netns", "exec", hns, "sysctl", "-qw", "net.mptcp.enabled=1")
+        command("ip", "netns", "exec", hns, "ip", "mptcp", "endpoint", "flush")
         octets = r["host_address"].split(".")
         base_prefix = ".".join(octets[:3])
         plen = r["prefix_length"]
@@ -569,6 +577,7 @@ def configure_host_mptcp(manifest, max_subflows=4):
                 "eth0",
                 "subflow",
             )
+    set_mptcp_subflows(manifest, max_subflows)
 
 
 def read_mptcp_joins(manifest):
@@ -712,7 +721,9 @@ def apply_strategy(manifest, initial, strategy, stage):
     return inp, observed
 
 
-def verify_flowlet_switching(manifest, inp, fib, host_maps, stage, generation):
+def verify_flowlet_switching(
+    manifest, inp, fib, host_maps, stage, generation, link_rate_mbps=100
+):
     """Capture outer UDP 4799 packets and prove path compliance + single-tuple switching."""
     routers = manifest["routers"]
     src = routers[0]
@@ -829,7 +840,9 @@ def verify_flowlet_switching(manifest, inp, fib, host_maps, stage, generation):
                             "payload_bytes": payload_bytes,
                             "burst_bytes": burst_bytes,
                             "gap_us": gap_us,
-                            "burst_rate_bps": 40_000_000,
+                            "burst_rate_bps": min(
+                                40_000_000, int(link_rate_mbps * 600_000)
+                            ),
                         }
                     ],
                 },
@@ -984,6 +997,16 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
 
 def set_host_tcp_cc(manifest, cc):
     """Configure per-host TCP congestion control (host eth0 always keeps root fq)."""
+    # Restricted CCs like dctcp must be allowlisted in root netns before child netns use.
+    avail = command(
+        "sysctl", "-n", "net.ipv4.tcp_available_congestion_control"
+    ).stdout.split()
+    assert cc in avail, f"TCP CC {cc!r} not available: {avail}"
+    command(
+        "sysctl",
+        "-qw",
+        f"net.ipv4.tcp_allowed_congestion_control={' '.join(avail)}",
+    )
     for r in manifest["routers"]:
         hns = r["host_namespace"]
         command(
@@ -1031,6 +1054,8 @@ def run_cell(
     pairs = traffic_pairs(routers, pattern, manifest["links"])
     flows_per_pair = treatment["flows_per_pair"]
     use_mptcp = bool(treatment.get("mptcp", False))
+    if use_mptcp:
+        set_mptcp_subflows(manifest, int(treatment.get("mptcp_subflows", 4)))
     barrier = sub / "start.barrier"
     stop_file = sub / "stop.barrier"
 
@@ -1393,6 +1418,19 @@ def treatments():
             ),
             "flows_per_pair": 1,
         },
+        "flowcut-ecn-only": {
+            "name": "flowcut-ecn-only",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
         "mptcp-4-static": {
             "name": "mptcp-4-static",
             "mode": MODE_STATIC,
@@ -1400,6 +1438,7 @@ def treatments():
             "max_bytes": 0,
             "flows_per_pair": 1,
             "mptcp": True,
+            "mptcp_subflows": 4,
         },
         "mptcp-4-flowcut-ecn": {
             "name": "mptcp-4-flowcut-ecn",
@@ -1414,6 +1453,46 @@ def treatments():
             ),
             "flows_per_pair": 1,
             "mptcp": True,
+            "mptcp_subflows": 4,
+        },
+        "mptcp-4-ecn-only": {
+            "name": "mptcp-4-ecn-only",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 4,
+        },
+        "mptcp-8-static": {
+            "name": "mptcp-8-static",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
+        "mptcp-8-ecn-only": {
+            "name": "mptcp-8-ecn-only",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
         },
         "static-16": {
             "name": "static-16",
@@ -1507,8 +1586,10 @@ def main():
     warm_arp(manifest)
 
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
-    if profile == "flowcut":
-        configure_host_mptcp(manifest, max_subflows=4)
+    if profile in ("flowcut", "ordered-chaos"):
+        configure_host_mptcp(
+            manifest, max_subflows=8 if profile == "ordered-chaos" else 4
+        )
 
     all_treatments = treatments()
     strategies = [
@@ -1523,9 +1604,15 @@ def main():
         manifest, initial, initial["strategy"], verify_stage
     )
     verification, generation = verify_flowlet_switching(
-        manifest, inp_sp, fib_sp, host_maps, verify_stage, generation=1
+        manifest,
+        inp_sp,
+        fib_sp,
+        host_maps,
+        verify_stage,
+        generation=1,
+        link_rate_mbps=cfg["linkRateMbps"],
     )
-    if profile == "flowcut":
+    if profile in ("flowcut", "ordered-chaos"):
         print("stage: verify_flowcut_ecn_mptcp", file=sys.stderr, flush=True)
         generation += 1
         fc_row = run_cell(
@@ -1549,21 +1636,23 @@ def main():
                 f"RFC 6040 ECN CE marks did not propagate across tunnel: {fc_row['bpf']}"
             )
         generation += 1
+        mp_tname = "mptcp-8-static" if profile == "ordered-chaos" else "mptcp-4-static"
         mp_row = run_cell(
             manifest,
             cfg,
             host_maps,
             verify_stage,
-            "verify-mptcp-4",
+            f"verify-{mp_tname}",
             "spraypoint",
             "elephant-pairs",
             "tcp-bulk",
-            all_treatments["mptcp-4-static"],
+            all_treatments[mp_tname],
             generation,
             duration_ms=2000,
         )
-        assert mp_row["transport"].get("mptcp_joins", 0) > 0, (
-            f"MPTCP did not establish extra subflows: {mp_row['transport']}"
+        min_joins = 16 if profile == "ordered-chaos" else 1
+        assert mp_row["transport"].get("mptcp_joins", 0) >= min_joins, (
+            f"MPTCP did not establish expected subflows ({min_joins}): {mp_row['transport']}"
         )
         verification["flowcut_verify"] = {
             "cut_armed": fc_row["bpf"]["cut_armed"],
@@ -1647,6 +1736,23 @@ def main():
         schedule = [
             ("elephant-pairs", "tcp-bulk", fc_treatments),
             ("skewed-permutation", "tcp-bulk", fc_treatments),
+        ]
+    elif profile == "ordered-chaos":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        oc_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn",
+            "mptcp-4-ecn-only",
+            "mptcp-8-static",
+            "mptcp-8-ecn-only",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", oc_treatments),
+            ("skewed-permutation", "tcp-bulk", oc_treatments),
         ]
     elif profile == "full":
         reps = 2

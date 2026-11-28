@@ -88,6 +88,7 @@ pkgs.testers.runNixOSTest {
       imports = [ module ];
       boot.kernelModules = [
         "tcp_bbr"
+        "tcp_dctcp"
         "sch_fq"
         "sch_fq_codel"
       ];

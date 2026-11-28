@@ -109,6 +109,14 @@
             ecn = true;
             profile = "flowcut";
           };
+          flowlet-regular-16-ordered-chaos = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            profile = "ordered-chaos";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";

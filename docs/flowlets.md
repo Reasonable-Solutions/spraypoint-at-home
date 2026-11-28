@@ -71,7 +71,37 @@ nix build .#flowlet-regular-16-tcp-sat -L
 
 # FlowCut + RFC 6040 ECN + MPTCP matrix (25 Mbit/s ECN links, CUBIC vs BBR):
 nix build .#flowlet-regular-16-flowcut -L
+
+# Ordered Chaos tuning matrix (pure ECN-only FlowCut, MPTCP-8, CUBIC/DCTCP/BBR):
+nix build .#flowlet-regular-16-ordered-chaos -L
 ```
+
+## Key measured results (`regular/16/6`, `p=2, h=2, l=1`)
+
+- **100 Mbit/s UDP burst (`flowlet-regular-16`)**: on `skewed-permutation`,
+  `gap-2ms` flowlets cut SprayPoint peak link utilization `0.854 → 0.379`
+  (0.49× SPF/ECMP's `0.894`) and dropped packet loss to `0.00%` (0 qdisc drops)
+  vs. SPF/ECMP's `9.99%` loss, with `5.56%` OOO vs. `65.01%` for `per-packet`.
+  On `all-pairs` (negative control), SprayPoint remains `1.42–1.89×` worse on
+  normalized peak load due to its ~`2.8` vs. ~`1.7` hop inflation.
+- **25 Mbit/s ECN links — pure ECN-only FlowCut (`flowlet-regular-16-ordered-chaos`)**:
+  disabling the 5 ms idle-gap timer (`gap_ns=0`) removed 4,400–5,800 idle-gap
+  churn switches per run and boosted `skewed-permutation` single-socket goodput
+  across all three CCs: SprayPoint BBR reached **240.0 Mbps** (+23% vs.
+  `static-1`, 0.598 vs. 0.959 peak util, 2.5× fewer retransmits than hybrid
+  `flowcut-ecn`), CUBIC reached **219.5 Mbps** (0.523 peak util), and DCTCP
+  reached **211.8 Mbps** (0.469 peak util, 12.8 ms RTT). On `elephant-pairs`,
+  retransmits dropped 3.5× on CUBIC (`269 → 76`) and 22× on BBR (`1,407 → 64`).
+- **25 Mbit/s ECN links — Linux MPTCP + ECN-only FlowCut ("Ordered Chaos at home")**:
+  on `elephant-pairs` (where SPF/ECMP is physically capped at ~`89 Mbps` even
+  with 8–16 flows), a **single application socket** using `mptcp-8-ecn-only`
+  reached **144.6 Mbps** on CUBIC (1.63× SPF/ECMP, 76% of `static-16` with 14×
+  fewer retransmits and 6.6× less reordering) and **118.8 Mbps** on BBR (+58%
+  over `mptcp-8-static`, 42× fewer retransmits than `static-16`). When 16 pairs
+  are already active (`skewed-permutation`), plain single-flow
+  `flowcut-ecn-only` outperforms MPTCP (`212–240` vs. `151–166 Mbps`) because
+  extra subflows add MPTCP head-of-line coordination overhead without new
+  fabric concurrency.
 
 Larger fabrics (e.g., `regular/24/8`, `p=2, h=2, levels=1`) use the same factory:
 
