@@ -15,6 +15,7 @@ from flowlet import (
     SPFL_MAGIC,
     aggregate_tcp_transport,
     extract_bpf_prog_id,
+    host_routers,
     link_counter_deltas,
     pack_bpf_config,
     parse_bpftool_percpu_stats,
@@ -311,6 +312,80 @@ class FlowletHarnessTests(unittest.TestCase):
             self.assertEqual(t[name]["gap_ns"], 25_000_000)
             self.assertEqual(t[name]["max_bytes"], 0)
             self.assertEqual(t[name].get("mptcp_subflows"), expected_subflows)
+
+    def test_host_routers_and_bipartite_traffic_pairs(self):
+        manifest = {
+            "routers": [
+                {"router": 0, "host_namespace": "h0"},
+                {"router": 1, "host_namespace": "h1"},
+                {"router": 2, "host_namespace": "h2"},
+                {"router": 3, "host_namespace": "h3"},
+                {"router": 4},  # transit-only spine
+                {"router": 5},  # transit-only spine
+            ]
+        }
+        hr = host_routers(manifest)
+        self.assertEqual([r["router"] for r in hr], [0, 1, 2, 3])
+        # Bipartite links only connect leaves (0..3) to spines (4..5)
+        clos_links = [
+            {"a": {"router": a}, "b": {"router": b}} for a in range(4) for b in (4, 5)
+        ]
+        ep = traffic_pairs(hr, "elephant-pairs", clos_links)
+        self.assertEqual(
+            [(s["router"], d["router"]) for s, d, _ in ep], [(0, 1), (2, 3)]
+        )
+        ring = traffic_pairs(hr, "ring", clos_links)
+        self.assertEqual(
+            [(s["router"], d["router"]) for s, d, _ in ring],
+            [(0, 1), (1, 2), (2, 3), (3, 0)],
+        )
+
+    def test_aggregate_tcp_transport_mice_fct_ring_and_intervals(self):
+        cli = [
+            {
+                "flows": [
+                    {
+                        "sent_bytes": 1_000_000,
+                        "sent_bps": 8_000_000.0,
+                        "role": "elephant",
+                        "interval_bytes": [500_000, 500_000],
+                        "tcp_info": {
+                            "total_retrans": 1,
+                            "reordering": 2,
+                            "rtt_us": 5000,
+                            "lost": 0,
+                        },
+                    },
+                    {
+                        "sent_bytes": 131_072,
+                        "sent_bps": 1_000_000.0,
+                        "role": "mouse",
+                        "sample_latencies_us": [4000, 8000, 12000, 20000],
+                        "interval_bytes": [65_536, 65_536],
+                        "tcp_info": {
+                            "total_retrans": 0,
+                            "reordering": 1,
+                            "rtt_us": 4000,
+                            "lost": 0,
+                        },
+                    },
+                ]
+            }
+        ]
+        srv = [
+            {
+                "received_bytes": 1_131_072,
+                "goodput_bps": 9_000_000.0,
+                "flows": [{"goodput_bps": 9_000_000.0}],
+            }
+        ]
+        got = aggregate_tcp_transport(cli, srv, elapsed_s=2.0)
+        self.assertEqual(got["mice_count"], 4)
+        self.assertAlmostEqual(got["mice_fct_p50_ms"], 8.0)
+        self.assertAlmostEqual(got["mice_fct_p99_ms"], 12.0)
+        self.assertAlmostEqual(got["elephant_goodput_bps"], 4_000_000.0)
+        self.assertEqual(len(got["interval_mbps"]), 2)
+        self.assertAlmostEqual(got["interval_mbps"][0], 4.52, places=2)
 
 
 if __name__ == "__main__":

@@ -37,12 +37,18 @@ struct Spec {
 struct RouterLayout {
     router: Id,
     namespace: String,
-    host_namespace: String,
-    host: Id,
-    host_address: String,
-    router_address: String,
-    prefix_length: u8,
-    host_interface: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_namespace: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_address: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    router_address: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prefix_length: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_interface: Option<String>,
     bindings: Bindings,
 }
 #[derive(Serialize)]
@@ -89,20 +95,25 @@ fn scenario(spec: &Spec) -> Result<Scenario> {
                     cube_scenario(*seed, spec.flows_per_pair)
                 }
                 "regular" => generated_scenario(*routers, *degree, *seed, spec.flows_per_pair)?,
-                _ => return Err("topology must be regular, cube/8/3, or pair/2/1".into()),
+                "clos" => clos_scenario(*routers, *degree, *seed, spec.flows_per_pair)?,
+                "fat-tree" => fat_tree_scenario(*routers, *seed, spec.flows_per_pair)?,
+                _ => {
+                    return Err(
+                        "topology must be regular, clos, fat-tree, cube/8/3, or pair/2/1".into(),
+                    );
+                }
             };
-            s.strategy = Strategy::Spraypoint {
-                params: Params {
-                    p: *p,
-                    h: *h,
-                    levels: *levels,
-                    design_degree: *degree as usize,
-                },
-            };
-            // This explicit profile is an I/O/API gate, not a SprayPoint fabric.
-            // Two nodes cannot supply the paper's higher-level waypoints.
-            if topology == "pair" {
+            if matches!(topology.as_str(), "pair" | "clos" | "fat-tree") {
                 s.strategy = Strategy::SpfEcmp;
+            } else {
+                s.strategy = Strategy::Spraypoint {
+                    params: Params {
+                        p: *p,
+                        h: *h,
+                        levels: *levels,
+                        design_degree: *degree as usize,
+                    },
+                };
             }
             s
         }
@@ -212,30 +223,43 @@ fn layout(s: &Scenario, flows_per_pair: u32) -> Result<Manifest> {
     let mut routers = vec![];
     for r in &s.topology.routers {
         let hosts: Vec<_> = s.hosts.iter().filter(|h| h.router == r.id).collect();
-        if hosts.len() != 1 {
-            return Err("VM v1 requires exactly one host prefix per router".into());
-        }
-        let h = hosts[0];
-        if h.prefix.length > 30 || interfaces[&h.interface].context != Context::Spray {
-            return Err(
-                "VM host attachments require a spray interface and prefix length <=30".into(),
-            );
-        }
-        let broadcast = h.prefix.network | (u32::MAX >> h.prefix.length);
-        let address = (h.prefix.network + 1..=h.prefix.network + 2)
-            .find(|&a| a != h.address && a != broadcast && h.prefix.contains(a))
-            .ok_or("no router address in host prefix")?;
-        if h.address == h.prefix.network || h.address == broadcast {
-            return Err("invalid host address for Ethernet attachment".into());
+        if hosts.len() > 1 {
+            return Err("VM v1 supports at most one host prefix per router".into());
         }
         let mut binding = bindings.remove(&r.id).unwrap();
-        binding.interfaces.insert(
-            h.interface,
-            InterfaceBinding {
-                name: format!("i{}", h.interface),
-                gateway: None,
-            },
-        );
+        let (host_namespace, host, host_address, router_address, prefix_length, host_interface) =
+            if let Some(h) = hosts.first() {
+                if h.prefix.length > 30 || interfaces[&h.interface].context != Context::Spray {
+                    return Err(
+                        "VM host attachments require a spray interface and prefix length <=30"
+                            .into(),
+                    );
+                }
+                let broadcast = h.prefix.network | (u32::MAX >> h.prefix.length);
+                let address = (h.prefix.network + 1..=h.prefix.network + 2)
+                    .find(|&a| a != h.address && a != broadcast && h.prefix.contains(a))
+                    .ok_or("no router address in host prefix")?;
+                if h.address == h.prefix.network || h.address == broadcast {
+                    return Err("invalid host address for Ethernet attachment".into());
+                }
+                binding.interfaces.insert(
+                    h.interface,
+                    InterfaceBinding {
+                        name: format!("i{}", h.interface),
+                        gateway: None,
+                    },
+                );
+                (
+                    Some(format!("h{}", h.id)),
+                    Some(h.id),
+                    Some(Ipv4Addr::from(h.address).to_string()),
+                    Some(Ipv4Addr::from(address).to_string()),
+                    Some(h.prefix.length),
+                    Some(format!("i{}", h.interface)),
+                )
+            } else {
+                (None, None, None, None, None, None)
+            };
         let expected = s
             .topology
             .interfaces
@@ -248,12 +272,12 @@ fn layout(s: &Scenario, flows_per_pair: u32) -> Result<Manifest> {
         routers.push(RouterLayout {
             router: r.id,
             namespace: format!("r{}", r.id),
-            host_namespace: format!("h{}", h.id),
-            host: h.id,
-            host_address: Ipv4Addr::from(h.address).to_string(),
-            router_address: Ipv4Addr::from(address).to_string(),
-            prefix_length: h.prefix.length,
-            host_interface: format!("i{}", h.interface),
+            host_namespace,
+            host,
+            host_address,
+            router_address,
+            prefix_length,
+            host_interface,
             bindings: binding,
         });
     }
@@ -489,5 +513,33 @@ mod tests {
             }
             preflight(&s, true).unwrap();
         }
+    }
+    #[test]
+    fn clos_and_fat_tree_layouts_separate_hosts_from_transit_spines() {
+        let clos = clos_scenario(16, 4, 1, 2).unwrap();
+        let m = layout(&clos, 2).unwrap();
+        assert_eq!(m.routers.len(), 20);
+        assert_eq!(m.links.len(), 64);
+        assert_eq!(
+            m.routers
+                .iter()
+                .filter(|r| r.host_namespace.is_some())
+                .count(),
+            16
+        );
+        preflight(&clos, false).unwrap();
+
+        let ft = fat_tree_scenario(4, 1, 2).unwrap();
+        let mf = layout(&ft, 2).unwrap();
+        assert_eq!(mf.routers.len(), 20);
+        assert_eq!(mf.links.len(), 32);
+        assert_eq!(
+            mf.routers
+                .iter()
+                .filter(|r| r.host_namespace.is_some())
+                .count(),
+            8
+        );
+        preflight(&ft, false).unwrap();
     }
 }

@@ -253,6 +253,11 @@ def disable_offloads(ns, dev):
     )
 
 
+def host_routers(manifest):
+    """Return routers that have an attached host namespace (excludes Clos/Fat-Tree spines)."""
+    return [r for r in manifest["routers"] if r.get("host_namespace")]
+
+
 def warm_arp(manifest):
     """Populate fabric /31 and host-gateway ARP caches before measurements."""
     for link in manifest["links"]:
@@ -269,7 +274,7 @@ def warm_arp(manifest):
             "1",
             b["address"],
         )
-    for r in manifest["routers"]:
+    for r in host_routers(manifest):
         command(
             "ip",
             "netns",
@@ -432,6 +437,8 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
             "-qw",
             f"net.ipv4.fib_multipath_hash_seed={rseed}",
         )
+        if not r.get("host_namespace"):
+            continue
         ip(r["namespace"], "link", "set", "dev", r["host_interface"], "mtu", "1560")
         disable_offloads(r["namespace"], r["host_interface"])
         hns = r["host_namespace"]
@@ -536,7 +543,7 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
 def set_mptcp_subflows(manifest, total_subflows):
     """Set per-host Linux MPTCP additional-subflow limit (total_subflows - 1)."""
     extra = max(1, total_subflows - 1)
-    for r in manifest["routers"]:
+    for r in host_routers(manifest):
         hns = r["host_namespace"]
         command(
             "ip",
@@ -556,7 +563,7 @@ def set_mptcp_subflows(manifest, total_subflows):
 
 def configure_host_mptcp(manifest, max_subflows=8):
     """Enable Linux MPTCP and register extra /24 host subflow endpoints."""
-    for r in manifest["routers"]:
+    for r in host_routers(manifest):
         hns = r["host_namespace"]
         command("ip", "netns", "exec", hns, "sysctl", "-qw", "net.mptcp.enabled=1")
         command("ip", "netns", "exec", hns, "ip", "mptcp", "endpoint", "flush")
@@ -586,7 +593,7 @@ def configure_host_mptcp(manifest, max_subflows=8):
 
 def read_mptcp_joins(manifest):
     total = 0
-    for r in manifest["routers"]:
+    for r in host_routers(manifest):
         out = command(
             "ip", "netns", "exec", r["host_namespace"], "cat", "/proc/net/netstat"
         ).stdout
@@ -730,9 +737,10 @@ def verify_flowlet_switching(
 ):
     """Capture outer UDP 4799 packets and prove path compliance + single-tuple switching."""
     routers = manifest["routers"]
-    src = routers[0]
-    # Pick a destination at distance >= 2 if available, else router 1.
-    dst = routers[-1]
+    h_routers = host_routers(manifest)
+    src = h_routers[0]
+    # Pick a destination at distance >= 2 if available, else last host router.
+    dst = h_routers[-1]
     checks = [
         ("static", MODE_STATIC, 0, 0, 1400, 1400 * 8, 5000, 1200, 1),
         ("gap-2ms", MODE_FLOWLET, 2_000_000, 0, 1360, 1360 * 4, 6000, 1200, 2),
@@ -782,7 +790,7 @@ def verify_flowlet_switching(
                     "-s",
                     "160",
                     "-B",
-                    "16384",
+                    "4096" if len(routers) > 32 else "16384",
                     "-Q",
                     "out",
                     "-i",
@@ -936,23 +944,32 @@ def verify_flowlet_switching(
 
 def traffic_pairs(routers, pattern, links=None):
     n = len(routers)
+    if pattern == "elephant-4":
+        return [
+            (routers[2 * i], routers[2 * i + 1], True) for i in range(min(4, n // 2))
+        ]
     if pattern == "elephant-pairs":
         # Pick up to 4 vertex-disjoint directly connected neighbor pairs so every
         # pair has exactly 1 shortest path (single-link ceiling) under SPF/ECMP.
+        # On bipartite fabrics (Clos/Fat-Tree) without direct host-to-host links,
+        # fall back to 4 vertex-disjoint host pairs (`elephant-4`).
         by_id = {r["router"]: r for r in routers}
         used = set()
         selected = []
         for link in links or []:
             a = link["a"]["router"]
             b = link["b"]["router"]
-            if a not in used and b not in used:
+            if a in by_id and b in by_id and a not in used and b not in used:
                 used.add(a)
                 used.add(b)
                 selected.append((by_id[a], by_id[b], True))
                 if len(selected) == min(4, n // 2):
                     break
-        assert selected, "elephant-pairs requires at least one fabric link"
+        if not selected:
+            return traffic_pairs(routers, "elephant-4", links)
         return selected
+    if pattern == "ring":
+        return [(routers[i], routers[(i + 1) % n], True) for i in range(n)]
     if pattern == "skewed-permutation":
         # Full cyclic permutation, with 4 spaced heavy pairs.
         heavy = {0, n // 4, n // 2, (3 * n) // 4}
@@ -969,21 +986,24 @@ def traffic_pairs(routers, pattern, links=None):
     raise ValueError(f"unknown pattern: {pattern}")
 
 
+def _percentile(sorted_vals, pct):
+    if not sorted_vals:
+        return 0.0
+    idx = (len(sorted_vals) - 1) * pct // 100
+    return float(sorted_vals[idx])
+
+
 def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
     """Aggregate TCP metrics using wall-clock goodput so async short flows never inflate totals."""
-    sent_bytes = sum(f["sent_bytes"] for r in cli_reports for f in r["flows"])
+    all_cli_flows = [f for r in cli_reports for f in r["flows"]]
+    sent_bytes = sum(f["sent_bytes"] for f in all_cli_flows)
     rx_bytes = sum(r["received_bytes"] for r in srv_reports)
     wall_sent_bps = (sent_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
     wall_rx_bps = (rx_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
     sum_flow_rx_bps = sum(r["goodput_bps"] for r in srv_reports)
-    infos = [
-        f["tcp_info"]
-        for r in cli_reports
-        for f in r["flows"]
-        if f.get("tcp_info") is not None
-    ]
+    infos = [f["tcp_info"] for f in all_cli_flows if f.get("tcp_info") is not None]
     flow_rates = [f["goodput_bps"] for r in srv_reports for f in r["flows"]]
-    return {
+    out = {
         "sent_bytes": sent_bytes,
         "sent_bps": wall_sent_bps,
         "received_bytes": rx_bytes,
@@ -998,6 +1018,46 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
         "flow_jain_fairness": jain_fairness(flow_rates),
     }
 
+    mice_samples = sorted(
+        lat
+        for f in all_cli_flows
+        if f.get("role") == "mouse"
+        for lat in f.get("sample_latencies_us", [])
+    )
+    if mice_samples:
+        out["mice_count"] = len(mice_samples)
+        out["mice_fct_p50_ms"] = _percentile(mice_samples, 50) / 1000.0
+        out["mice_fct_p95_ms"] = _percentile(mice_samples, 95) / 1000.0
+        out["mice_fct_p99_ms"] = _percentile(mice_samples, 99) / 1000.0
+        out["mice_fct_mean_ms"] = (sum(mice_samples) / len(mice_samples)) / 1000.0
+        ele_bytes = sum(
+            f["sent_bytes"] for f in all_cli_flows if f.get("role") == "elephant"
+        )
+        out["elephant_goodput_bps"] = (
+            (ele_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
+        )
+
+    ring_flows = [f for f in all_cli_flows if f.get("role") == "ring"]
+    if ring_flows:
+        ring_samples = sorted(
+            lat for f in ring_flows for lat in f.get("sample_latencies_us", [])
+        )
+        out["ring_barrier_ms"] = max(f["elapsed_ms"] for f in ring_flows)
+        out["ring_rounds_min"] = min(f["chunks_sent"] for f in ring_flows)
+        out["ring_step_p50_ms"] = _percentile(ring_samples, 50) / 1000.0
+        out["ring_step_p95_ms"] = _percentile(ring_samples, 95) / 1000.0
+        out["ring_step_p99_ms"] = _percentile(ring_samples, 99) / 1000.0
+
+    max_secs = max((len(f.get("interval_bytes", [])) for f in all_cli_flows), default=0)
+    if max_secs > 0:
+        buckets = [0] * max_secs
+        for f in all_cli_flows:
+            for idx, b in enumerate(f.get("interval_bytes", [])):
+                buckets[idx] += b
+        out["interval_mbps"] = [round((b * 8.0) / 1e6, 2) for b in buckets]
+
+    return out
+
 
 def set_host_tcp_cc(manifest, cc):
     """Configure per-host TCP congestion control (host eth0 always keeps root fq)."""
@@ -1011,7 +1071,7 @@ def set_host_tcp_cc(manifest, cc):
         "-qw",
         f"net.ipv4.tcp_allowed_congestion_control={' '.join(avail)}",
     )
-    for r in manifest["routers"]:
+    for r in host_routers(manifest):
         hns = r["host_namespace"]
         command(
             "ip",
@@ -1022,6 +1082,65 @@ def set_host_tcp_cc(manifest, cc):
             "-qw",
             f"net.ipv4.tcp_congestion_control={cc}",
         )
+
+
+def _inject_busiest_link_failure(
+    manifest, initial, strategy_obj, links_before, sub, reconverge
+):
+    """Fail the busiest active fabric link; if reconverge=True, pick the busiest valid-FIB link."""
+    links_mid = read_fabric_counters(manifest)
+    by_link = {}
+    for (lid, _src, _dst), after in links_mid.items():
+        delta = after["tx_bytes"] - links_before[(lid, _src, _dst)]["tx_bytes"]
+        by_link[lid] = by_link.get(lid, 0) + delta
+    ranked = sorted(by_link.items(), key=lambda kv: (-kv[1], kv[0]))
+    link_by_id = {lnk["id"]: lnk for lnk in manifest["links"]}
+    chosen = None
+    fail_inp = None
+    for lid, _tx in ranked:
+        if not reconverge:
+            chosen = link_by_id[lid]
+            break
+        cand = copy.deepcopy(initial)
+        cand["strategy"] = strategy_obj
+        for lnk in cand["topology"]["links"]:
+            if lnk["id"] == lid:
+                lnk["up"] = False
+        cand_path = sub / f"fail-cand-{lid}.json"
+        save(cand_path, cand)
+        probe = command(
+            "spraypoint-fixture",
+            "expected",
+            cand_path,
+            sub / f"fail-exp-{lid}.json",
+            check=False,
+        )
+        if probe.returncode == 0:
+            chosen = link_by_id[lid]
+            fail_inp = cand_path
+            break
+    if chosen is None:
+        return None
+    for end in (chosen["a"], chosen["b"]):
+        ip(f"r{end['router']}", "link", "set", "dev", end["interface"], "down")
+    if reconverge and fail_inp is not None:
+        for r in manifest["routers"]:
+            ctl(r["router"], "apply", fail_inp)
+    return chosen
+
+
+def _restore_failed_link(manifest, initial, strategy_obj, failed_link, sub, reconverge):
+    if failed_link is None:
+        return
+    for end in (failed_link["a"], failed_link["b"]):
+        ip(f"r{end['router']}", "link", "set", "dev", end["interface"], "up")
+    if reconverge:
+        restore_inp = copy.deepcopy(initial)
+        restore_inp["strategy"] = strategy_obj
+        restore_path = sub / "restore.json"
+        save(restore_path, restore_inp)
+        for r in manifest["routers"]:
+            ctl(r["router"], "apply", restore_path)
 
 
 def run_cell(
@@ -1037,6 +1156,10 @@ def run_cell(
     generation,
     duration_ms,
     tcp_cc="cubic",
+    initial_inp=None,
+    strategy_obj=None,
+    failure_at_ms=None,
+    failure_reconverge=True,
 ):
     sub = stage / label
     sub.mkdir()
@@ -1054,7 +1177,7 @@ def run_cell(
         flags=treatment.get("flags", 0),
     )
 
-    routers = manifest["routers"]
+    routers = host_routers(manifest)
     pairs = traffic_pairs(routers, pattern, manifest["links"])
     flows_per_pair = treatment["flows_per_pair"]
     use_mptcp = bool(treatment.get("mptcp", False))
@@ -1066,6 +1189,7 @@ def run_cell(
     dst_routers = sorted({dst["router"] for _, dst, _ in pairs})
     src_routers = sorted({src["router"] for src, _, _ in pairs})
     router_by_id = {r["router"]: r for r in routers}
+    idx_by_router = {r["router"]: i for i, r in enumerate(routers)}
 
     is_udp = workload == "udp-burst"
     port = (UDP_PORT if is_udp else TCP_PORT) + (generation % 1000)
@@ -1073,6 +1197,11 @@ def run_cell(
         "udp-server" if is_udp else ("mptcp-server" if use_mptcp else "tcp-server")
     )
     cli_cmd = "udp-client" if is_udp else "tcp-client"
+
+    # For mixed FCT, every host can receive RPC mice even if not an elephant dst.
+    if workload == "tcp-mixed-fct":
+        dst_routers = sorted({r["router"] for r in routers})
+        src_routers = sorted({r["router"] for r in routers})
 
     servers = []
     for rid in dst_routers:
@@ -1111,54 +1240,103 @@ def run_cell(
         src = router_by_id[rid]
         my_pairs = [(dst, heavy) for s, dst, heavy in pairs if s["router"] == rid]
         flow_specs = []
-        for dst, heavy in my_pairs:
-            for _ in range(flows_per_pair):
-                if is_udp:
-                    if pattern == "skewed-permutation":
-                        burst_bytes = (131072 if heavy else 16384) // flows_per_pair
-                        gap_us = 3000 if heavy else 12000
-                        rate_bps = (
-                            800_000_000 if heavy else 40_000_000
-                        ) // flows_per_pair
-                    elif pattern == "uniform-permutation":
-                        burst_bytes = 65536 // flows_per_pair
-                        gap_us = 3500
-                        rate_bps = 400_000_000 // flows_per_pair
-                    else:
-                        # All-pairs: scale per-pair rate so aggregate matches ~16 * 100 Mbps
-                        burst_bytes = max(1360 * 4, 16384 // flows_per_pair)
-                        gap_us = 6000
-                        rate_bps = max(5_000_000, 60_000_000 // flows_per_pair)
-                    flow_specs.append(
-                        {
-                            "flow_id": next_flow_id,
-                            "dst": f"{dst['host_address']}:{port}",
-                            "dst_host": dst["host"],
-                            "payload_bytes": 1360,
-                            "burst_bytes": max(1360, burst_bytes),
-                            "gap_us": gap_us,
-                            "burst_rate_bps": rate_bps,
-                        }
-                    )
-                else:
-                    if workload == "tcp-chunked":
-                        chunk_bytes = (
-                            262144 if heavy or pattern != "all-pairs" else 65536
-                        ) // flows_per_pair
-                        think_us = 5000
-                    else:
-                        chunk_bytes = 262144
-                        think_us = 0
-                    flow_specs.append(
-                        {
-                            "flow_id": next_flow_id,
-                            "dst": f"{dst['host_address']}:{port}",
-                            "dst_host": dst["host"],
-                            "chunk_bytes": max(16384, chunk_bytes),
-                            "think_us": think_us,
-                        }
-                    )
+        if workload == "tcp-mixed-fct":
+            # Heavy pairs run background continuous elephants; every host also sends 64 KB RPC mice.
+            for dst, heavy in my_pairs:
+                if heavy:
+                    for _ in range(flows_per_pair):
+                        flow_specs.append(
+                            {
+                                "flow_id": next_flow_id,
+                                "dst": f"{dst['host_address']}:{port}",
+                                "dst_host": dst["host"],
+                                "chunk_bytes": 262144,
+                                "think_us": 0,
+                                "mode": "bulk",
+                                "role": "elephant",
+                            }
+                        )
+                        next_flow_id += 1
+            mouse_dst = routers[(idx_by_router[rid] + 3) % len(routers)]
+            if mouse_dst["router"] == rid:
+                mouse_dst = routers[(idx_by_router[rid] + 1) % len(routers)]
+            flow_specs.append(
+                {
+                    "flow_id": next_flow_id,
+                    "dst": f"{mouse_dst['host_address']}:{port}",
+                    "dst_host": mouse_dst["host"],
+                    "chunk_bytes": 65536,
+                    "think_us": 25000,
+                    "mode": "rpc",
+                    "start_delay_ms": 350,
+                    "role": "mouse",
+                }
+            )
+            next_flow_id += 1
+        elif workload == "tcp-allreduce-ring":
+            for dst, _heavy in my_pairs:
+                flow_specs.append(
+                    {
+                        "flow_id": next_flow_id,
+                        "dst": f"{dst['host_address']}:{port}",
+                        "dst_host": dst["host"],
+                        "chunk_bytes": 524288,
+                        "think_us": 0,
+                        "mode": "fixed",
+                        "rounds": 8,
+                        "role": "ring",
+                    }
+                )
                 next_flow_id += 1
+        else:
+            for dst, heavy in my_pairs:
+                for _ in range(flows_per_pair):
+                    if is_udp:
+                        if pattern == "skewed-permutation":
+                            burst_bytes = (131072 if heavy else 16384) // flows_per_pair
+                            gap_us = 3000 if heavy else 12000
+                            rate_bps = (
+                                800_000_000 if heavy else 40_000_000
+                            ) // flows_per_pair
+                        elif pattern == "uniform-permutation":
+                            burst_bytes = 65536 // flows_per_pair
+                            gap_us = 3500
+                            rate_bps = 400_000_000 // flows_per_pair
+                        else:
+                            # All-pairs: scale per-pair rate so aggregate matches ~16 * 100 Mbps
+                            burst_bytes = max(1360 * 4, 16384 // flows_per_pair)
+                            gap_us = 6000
+                            rate_bps = max(5_000_000, 60_000_000 // flows_per_pair)
+                        flow_specs.append(
+                            {
+                                "flow_id": next_flow_id,
+                                "dst": f"{dst['host_address']}:{port}",
+                                "dst_host": dst["host"],
+                                "payload_bytes": 1360,
+                                "burst_bytes": max(1360, burst_bytes),
+                                "gap_us": gap_us,
+                                "burst_rate_bps": rate_bps,
+                            }
+                        )
+                    else:
+                        if workload == "tcp-chunked":
+                            chunk_bytes = (
+                                262144 if heavy or pattern != "all-pairs" else 65536
+                            ) // flows_per_pair
+                            think_us = 5000
+                        else:
+                            chunk_bytes = 262144
+                            think_us = 0
+                        flow_specs.append(
+                            {
+                                "flow_id": next_flow_id,
+                                "dst": f"{dst['host_address']}:{port}",
+                                "dst_host": dst["host"],
+                                "chunk_bytes": max(16384, chunk_bytes),
+                                "think_us": think_us,
+                            }
+                        )
+                    next_flow_id += 1
         job_path = sub / f"job-r{rid}.json"
         out_path = sub / f"cli-r{rid}.json"
         job_doc = {
@@ -1194,7 +1372,22 @@ def run_cell(
     t0 = time.monotonic()
     barrier.touch()
 
+    failed_link = None
     try:
+        if (
+            failure_at_ms is not None
+            and initial_inp is not None
+            and strategy_obj is not None
+        ):
+            time.sleep(failure_at_ms / 1000.0)
+            failed_link = _inject_busiest_link_failure(
+                manifest,
+                initial_inp,
+                strategy_obj,
+                links_before,
+                sub,
+                reconverge=bool(failure_reconverge),
+            )
         for rid, proc, log, _ in clients:
             code = proc.wait(timeout=max(60, duration_ms // 1000 + 30))
             log.close()
@@ -1209,6 +1402,15 @@ def run_cell(
                 f"server r{rid} failed in {label}: {(sub / f'srv-r{rid}.log').read_text()}"
             )
     finally:
+        if failed_link is not None:
+            _restore_failed_link(
+                manifest,
+                initial_inp,
+                strategy_obj,
+                failed_link,
+                sub,
+                reconverge=bool(failure_reconverge),
+            )
         for _, proc, log, _ in clients + servers:
             if proc.poll() is None:
                 proc.kill()
@@ -1256,6 +1458,9 @@ def run_cell(
         transport = aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s)
         if use_mptcp:
             transport["mptcp_joins"] = mptcp_joins
+        if failed_link is not None:
+            transport["failed_link"] = failed_link["id"]
+            transport["failure_reconverge"] = bool(failure_reconverge)
 
     result = {
         "label": label,
@@ -1448,6 +1653,58 @@ def treatments():
             ),
             "flows_per_pair": 1,
         },
+        "flowcut-ecn-10ms": {
+            "name": "flowcut-ecn-10ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 10_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
+        "flowcut-ecn-50ms": {
+            "name": "flowcut-ecn-50ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 50_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
+        "flowcut-ecn-cd5": {
+            "name": "flowcut-ecn-cd5",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 5_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
+        "flowcut-ecn-cd50": {
+            "name": "flowcut-ecn-cd50",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 50_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
         "mptcp-4-static": {
             "name": "mptcp-4-static",
             "mode": MODE_STATIC,
@@ -1541,6 +1798,66 @@ def treatments():
             "mptcp": True,
             "mptcp_subflows": 8,
         },
+        "mptcp-8-ecn-10ms": {
+            "name": "mptcp-8-ecn-10ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 10_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
+        "mptcp-8-ecn-50ms": {
+            "name": "mptcp-8-ecn-50ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 50_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
+        "mptcp-8-ecn-cd5": {
+            "name": "mptcp-8-ecn-cd5",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 5_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
+        "mptcp-8-ecn-cd50": {
+            "name": "mptcp-8-ecn-cd50",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 50_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
         "static-16": {
             "name": "static-16",
             "mode": MODE_STATIC,
@@ -1601,6 +1918,18 @@ def format_summary(cfg, verification, rows):
             reord_col = (
                 f"{t['out_of_order_rate'] * 100:.2f}% (max {t['max_reorder_extent']})"
             )
+        elif r["workload"] == "tcp-mixed-fct" and t.get("mice_count"):
+            loss_col = f"{t['tcp_total_retrans']} retx"
+            reord_col = (
+                f"mice p50/95/99={t['mice_fct_p50_ms']:.1f}/"
+                f"{t['mice_fct_p95_ms']:.1f}/{t['mice_fct_p99_ms']:.1f}ms "
+                f"(n={t['mice_count']})"
+            )
+        elif r["workload"] == "tcp-allreduce-ring" and "ring_barrier_ms" in t:
+            loss_col = f"{t['tcp_total_retrans']} retx"
+            reord_col = (
+                f"barrier={t['ring_barrier_ms']}ms (p95={t['ring_step_p95_ms']:.1f}ms)"
+            )
         else:
             loss_col = f"{t['tcp_total_retrans']} retx"
             reord_col = (
@@ -1616,6 +1945,9 @@ def format_summary(cfg, verification, rows):
             sw_parts.append(f"cg={b['cong_triggers']}")
         if t.get("mptcp_joins"):
             sw_parts.append(f"mpj={t['mptcp_joins']}")
+        if "failed_link" in t:
+            mode_tag = "reconv" if t.get("failure_reconverge") else "blackhole"
+            sw_parts.append(f"fail=L{t['failed_link']}({mode_tag})")
         sw_col = " ".join(sw_parts)
         lines.append(
             f"| {r['label']} | {r['strategy']} | {r['pattern']} | {r['workload']} | {r['treatment']} | "
@@ -1638,7 +1970,19 @@ def main():
     warm_arp(manifest)
 
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
-    mptcp8_profiles = ("ordered-chaos", "dctcp-mptcp", "scale")
+    mptcp8_profiles = (
+        "ordered-chaos",
+        "dctcp-mptcp",
+        "scale",
+        "campaign-multiseed",
+        "campaign-topology",
+        "campaign-scale",
+        "campaign-fct",
+        "campaign-failure",
+        "campaign-aqm-sweep",
+        "campaign-high-bdp",
+        "campaign-smoke-features",
+    )
     flowcut_profiles = ("flowcut",) + mptcp8_profiles
     if profile in flowcut_profiles:
         configure_host_mptcp(
@@ -1647,17 +1991,28 @@ def main():
         )
 
     all_treatments = treatments()
-    strategies = [
-        ("spraypoint", initial["strategy"]),
-        ("spf_ecmp", {"kind": "spf_ecmp"}),
-    ]
+    strategy_map = {"spf_ecmp": {"kind": "spf_ecmp"}}
+    if initial["strategy"].get("kind") == "spraypoint":
+        strategy_map["spraypoint"] = initial["strategy"]
+    requested_strats = cfg.get("strategies")
+    if requested_strats:
+        strategies = [
+            (s, strategy_map[s]) for s in requested_strats if s in strategy_map
+        ]
+    elif "spraypoint" in strategy_map:
+        strategies = [
+            ("spraypoint", strategy_map["spraypoint"]),
+            ("spf_ecmp", strategy_map["spf_ecmp"]),
+        ]
+    else:
+        strategies = [("spf_ecmp", strategy_map["spf_ecmp"])]
+    assert strategies, f"no valid strategies selected from {requested_strats}"
+    verify_strat_name, verify_strat_obj = strategies[0]
 
     print("stage: verify_flowlet_switching", file=sys.stderr, flush=True)
     verify_stage = ROOT / "00-verify"
     verify_stage.mkdir()
-    inp_sp, fib_sp = apply_strategy(
-        manifest, initial, initial["strategy"], verify_stage
-    )
+    inp_sp, fib_sp = apply_strategy(manifest, initial, verify_strat_obj, verify_stage)
     verification, generation = verify_flowlet_switching(
         manifest,
         inp_sp,
@@ -1676,7 +2031,7 @@ def main():
             host_maps,
             verify_stage,
             "verify-flowcut-64k",
-            "spraypoint",
+            verify_strat_name,
             "elephant-pairs",
             "tcp-bulk",
             all_treatments["flowcut-64k"],
@@ -1698,14 +2053,17 @@ def main():
             host_maps,
             verify_stage,
             f"verify-{mp_tname}",
-            "spraypoint",
+            verify_strat_name,
             "elephant-pairs",
             "tcp-bulk",
             all_treatments[mp_tname],
             generation,
             duration_ms=2000,
         )
-        min_joins = 16 if profile in mptcp8_profiles else 1
+        h_count = len(host_routers(manifest))
+        min_joins = (
+            min(16, max(1, (h_count // 2) * 3)) if profile in mptcp8_profiles else 1
+        )
         assert mp_row["transport"].get("mptcp_joins", 0) >= min_joins, (
             f"MPTCP did not establish expected subflows ({min_joins}): {mp_row['transport']}"
         )
@@ -1719,7 +2077,7 @@ def main():
     save(ROOT / "verification.json", verification)
     print("stage: overhead check", file=sys.stderr, flush=True)
 
-    # One-shot encap overhead sanity check on SprayPoint uniform-permutation.
+    # One-shot encap overhead sanity check on primary strategy uniform-permutation.
     overhead_stage = ROOT / "01-overhead"
     overhead_stage.mkdir()
     overhead_rows = []
@@ -1731,7 +2089,7 @@ def main():
             host_maps,
             overhead_stage,
             f"overhead-{tname}",
-            "spraypoint",
+            verify_strat_name,
             "uniform-permutation",
             "tcp-bulk",
             all_treatments[tname],
@@ -1843,6 +2201,146 @@ def main():
             ("elephant-pairs", "tcp-bulk", scale_treatments),
             ("skewed-permutation", "tcp-bulk", scale_treatments),
         ]
+    elif profile == "campaign-multiseed":
+        reps = 3
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        core_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", core_treatments),
+            ("skewed-permutation", "tcp-bulk", core_treatments),
+            (
+                "all-pairs",
+                "tcp-bulk",
+                ["static-1", "flowcut-ecn-only", "mptcp-4-ecn-25ms"],
+            ),
+        ]
+    elif profile == "campaign-topology":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        topo_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-4", "tcp-bulk", topo_treatments),
+            ("skewed-permutation", "tcp-bulk", topo_treatments),
+            (
+                "all-pairs",
+                "tcp-bulk",
+                ["static-1", "flowcut-ecn-only", "mptcp-4-ecn-25ms"],
+            ),
+        ]
+    elif profile == "campaign-scale":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        scale_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", scale_treatments),
+            ("skewed-permutation", "tcp-bulk", scale_treatments),
+        ]
+    elif profile == "campaign-fct":
+        reps = 3
+        duration_ms = 5000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        fct_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+        ]
+        schedule = [
+            ("skewed-permutation", "tcp-mixed-fct", fct_treatments),
+            ("ring", "tcp-allreduce-ring", fct_treatments),
+        ]
+    elif profile == "campaign-failure":
+        reps = 1
+        duration_ms = 9000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        fail_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-ecn-25ms",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", fail_treatments),
+            ("skewed-permutation", "tcp-bulk", fail_treatments),
+        ]
+    elif profile == "campaign-aqm-sweep":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        sweep_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-10ms",
+            "flowcut-ecn-25ms",
+            "flowcut-ecn-50ms",
+            "flowcut-ecn-cd5",
+            "flowcut-ecn-cd50",
+            "mptcp-8-static",
+            "mptcp-8-ecn-only",
+            "mptcp-8-ecn-10ms",
+            "mptcp-8-ecn-25ms",
+            "mptcp-8-ecn-50ms",
+            "mptcp-8-ecn-cd5",
+            "mptcp-8-ecn-cd50",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", sweep_treatments),
+            ("skewed-permutation", "tcp-bulk", sweep_treatments),
+        ]
+    elif profile == "campaign-high-bdp":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        bdp_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", bdp_treatments),
+            ("skewed-permutation", "tcp-bulk", bdp_treatments),
+        ]
+    elif profile == "campaign-smoke-features":
+        reps = 1
+        duration_ms = 2500
+        tcp_ccs = ["cubic"]
+        schedule = [
+            ("elephant-4", "tcp-bulk", ["static-1", "mptcp-4-ecn-25ms"]),
+            ("skewed-permutation", "tcp-mixed-fct", ["static-1", "flowcut-ecn-25ms"]),
+            ("ring", "tcp-allreduce-ring", ["static-1", "flowcut-ecn-25ms"]),
+        ]
     elif profile == "full":
         reps = 2
         duration_ms = 3000
@@ -1911,9 +2409,18 @@ def main():
     else:
         raise ValueError(f"unknown profile: {profile}")
 
+    if cfg.get("reps") is not None:
+        reps = int(cfg["reps"])
+    if cfg.get("durationMs") is not None:
+        duration_ms = int(cfg["durationMs"])
+    if cfg.get("tcpCcs") is not None:
+        tcp_ccs = list(cfg["tcpCcs"])
+    failure_at_ms = cfg.get("failureAtMs")
+    failure_reconverge = cfg.get("failureReconverge")
+
     rows = list(overhead_rows)
     for cc in tcp_ccs:
-        if len(tcp_ccs) > 1:
+        if len(tcp_ccs) > 1 or cc != "cubic":
             set_host_tcp_cc(manifest, cc)
         for rep in range(reps):
             order = strategies if rep % 2 == 0 else list(reversed(strategies))
@@ -1925,27 +2432,48 @@ def main():
                 )
                 strat_dir.mkdir()
                 apply_strategy(manifest, initial, strat_obj, strat_dir)
+                # Campaign 5 runs both reconvergence and dataplane-only blackhole unless pinned in cfg.
+                failure_modes = (
+                    [(failure_at_ms, True), (failure_at_ms, False)]
+                    if (profile == "campaign-failure" and failure_reconverge is None)
+                    else [
+                        (
+                            failure_at_ms,
+                            True
+                            if failure_reconverge is None
+                            else bool(failure_reconverge),
+                        )
+                    ]
+                )
                 for pattern, workload, tnames in schedule:
                     for tname in tnames:
-                        generation += 1
-                        prefix = f"{cc}-r{rep}" if len(tcp_ccs) > 1 else f"r{rep}"
-                        label = f"{prefix}-{strat_name}-{pattern}-{workload}-{tname}"
-                        rows.append(
-                            run_cell(
-                                manifest,
-                                cfg,
-                                host_maps,
-                                strat_dir,
-                                label,
-                                strat_name,
-                                pattern,
-                                workload,
-                                all_treatments[tname],
-                                generation,
-                                duration_ms=duration_ms,
-                                tcp_cc=cc,
+                        for f_at, f_reconv in failure_modes:
+                            generation += 1
+                            prefix = f"{cc}-r{rep}" if len(tcp_ccs) > 1 else f"r{rep}"
+                            ftag = ""
+                            if f_at is not None:
+                                ftag = "-reconv" if f_reconv else "-blackhole"
+                            label = f"{prefix}-{strat_name}-{pattern}-{workload}-{tname}{ftag}"
+                            rows.append(
+                                run_cell(
+                                    manifest,
+                                    cfg,
+                                    host_maps,
+                                    strat_dir,
+                                    label,
+                                    strat_name,
+                                    pattern,
+                                    workload,
+                                    all_treatments[tname],
+                                    generation,
+                                    duration_ms=duration_ms,
+                                    tcp_cc=cc,
+                                    initial_inp=initial,
+                                    strategy_obj=strat_obj,
+                                    failure_at_ms=f_at,
+                                    failure_reconverge=f_reconv,
+                                )
                             )
-                        )
 
     save(
         ROOT / "results.json",

@@ -79,17 +79,28 @@ def pair(ns_a, if_a, ns_b, if_b):
 
 def setup(manifest, initial, start_daemons=True):
     for r in manifest["routers"]:
-        for ns in [r["namespace"], r["host_namespace"]]:
+        namespaces = [r["namespace"]]
+        if r.get("host_namespace"):
+            namespaces.append(r["host_namespace"])
+        for ns in namespaces:
             command("ip", "netns", "add", ns)
             ip(ns, "link", "set", "lo", "up")
-        pair(r["namespace"], r["host_interface"], r["host_namespace"], "eth0")
-        for ns, name, addr in [
-            (r["namespace"], r["host_interface"], r["router_address"]),
-            (r["host_namespace"], "eth0", r["host_address"]),
-        ]:
-            ip(ns, "address", "add", f"{addr}/{r['prefix_length']}", "dev", name)
-            ip(ns, "link", "set", name, "up")
-        ip(r["host_namespace"], "route", "add", "default", "via", r["router_address"])
+        if r.get("host_namespace"):
+            pair(r["namespace"], r["host_interface"], r["host_namespace"], "eth0")
+            for ns, name, addr in [
+                (r["namespace"], r["host_interface"], r["router_address"]),
+                (r["host_namespace"], "eth0", r["host_address"]),
+            ]:
+                ip(ns, "address", "add", f"{addr}/{r['prefix_length']}", "dev", name)
+                ip(ns, "link", "set", name, "up")
+            ip(
+                r["host_namespace"],
+                "route",
+                "add",
+                "default",
+                "via",
+                r["router_address"],
+            )
     for link in manifest["links"]:
         a, b = link["a"], link["b"]
         pair(f"r{a['router']}", a["interface"], f"r{b['router']}", b["interface"])

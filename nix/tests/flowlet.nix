@@ -23,12 +23,26 @@
   profile ? (if smoke then "smoke" else "full"),
   ecn ? false,
   ecnCeThresholdUs ? null,
+  strategies ? null,
+  reps ? null,
+  durationMs ? null,
+  failureAtMs ? null,
+  failureReconverge ? null,
+  tcpCcs ? null,
+  customName ? null,
 }:
 let
   lib = pkgs.lib;
   supplied = if scenario == null then null else builtins.fromJSON (builtins.readFile scenario);
+  routerCount =
+    if topology == "clos" then
+      routers + degree
+    else if topology == "fat-tree" then
+      (routers * routers * 5) / 4
+    else
+      routers;
   ids =
-    if supplied == null then lib.range 0 (routers - 1) else map (r: r.id) supplied.topology.routers;
+    if supplied == null then lib.range 0 (routerCount - 1) else map (r: r.id) supplied.topology.routers;
   spec = pkgs.writeText "spraypoint-flowlet-spec.json" (
     builtins.toJSON {
       source =
@@ -71,10 +85,18 @@ let
         bpfObject = "${flowletBpf}/flowlet.bpf.o";
       }
       // lib.optionalAttrs (ecnCeThresholdUs != null) { inherit ecnCeThresholdUs; }
+      // lib.optionalAttrs (strategies != null) { inherit strategies; }
+      // lib.optionalAttrs (reps != null) { inherit reps; }
+      // lib.optionalAttrs (durationMs != null) { inherit durationMs; }
+      // lib.optionalAttrs (failureAtMs != null) { inherit failureAtMs; }
+      // lib.optionalAttrs (failureReconverge != null) { inherit failureReconverge; }
+      // lib.optionalAttrs (tcpCcs != null) { inherit tcpCcs; }
     )
   );
   name =
-    if profile == "smoke" then
+    if customName != null then
+      "spraypoint-flowlet-${customName}"
+    else if profile == "smoke" then
       "spraypoint-flowlet-smoke"
     else if profile == "full" then
       "spraypoint-flowlet-${topology}-${toString (builtins.length ids)}"

@@ -3,27 +3,44 @@ use spraypoint_core::*;
 use std::collections::BTreeSet;
 
 pub fn topology_from_edges(n: Id, edges: &[(Id, Id)]) -> (Topology, Vec<Host>) {
+    let all_hosts: Vec<Id> = (0..n).collect();
+    topology_from_edges_with_hosts(n, &all_hosts, edges)
+}
+
+pub fn topology_from_edges_with_hosts(
+    n: Id,
+    host_routers: &[Id],
+    edges: &[(Id, Id)],
+) -> (Topology, Vec<Host>) {
     let routers = (0..n).map(|id| Router { id, up: true }).collect();
-    let mut interfaces: Vec<_> = (0..n)
-        .map(|id| Interface {
-            id,
-            router: id,
+    let mut interfaces: Vec<_> = host_routers
+        .iter()
+        .enumerate()
+        .map(|(idx, &router)| Interface {
+            id: idx as Id,
+            router,
             context: Context::Spray,
             up: true,
         })
         .collect();
-    let hosts = (0..n)
-        .map(|id| Host {
-            id,
-            router: id,
-            interface: id,
-            prefix: Prefix {
-                network: 0x0a000000 + id * 256,
-                length: 24,
-            },
-            address: 0x0a000001 + id * 256,
+    let hosts = host_routers
+        .iter()
+        .enumerate()
+        .map(|(idx, &router)| {
+            let id = idx as Id;
+            Host {
+                id,
+                router,
+                interface: id,
+                prefix: Prefix {
+                    network: 0x0a000000 + id * 256,
+                    length: 24,
+                },
+                address: 0x0a000001 + id * 256,
+            }
         })
         .collect();
+    let base_if = host_routers.len() as Id;
     let mut sorted = edges.to_vec();
     for (a, b) in &mut sorted {
         if *a > *b {
@@ -36,7 +53,7 @@ pub fn topology_from_edges(n: Id, edges: &[(Id, Id)]) -> (Topology, Vec<Host>) {
         .enumerate()
         .map(|(idx, &(a, b))| {
             let id = idx as Id;
-            let ia = n + id * 2;
+            let ia = base_if + id * 2;
             let ib = ia + 1;
             interfaces.push(Interface {
                 id: ia,
@@ -68,6 +85,94 @@ pub fn topology_from_edges(n: Id, edges: &[(Id, Id)]) -> (Topology, Vec<Host>) {
         },
         hosts,
     )
+}
+
+/// 2-tier Leaf-Spine (Clos) fabric: `leaves` host-bearing ToR switches connected
+/// to `spines` transit-only spine switches.
+pub fn clos_scenario(leaves: Id, spines: Id, seed: u64, ids: u32) -> Result<Scenario, String> {
+    if leaves < 2 || spines == 0 {
+        return Err("clos requires leaves >= 2 and spines >= 1".into());
+    }
+    let n = leaves
+        .checked_add(spines)
+        .ok_or("clos router count overflow")?;
+    let host_routers: Vec<Id> = (0..leaves).collect();
+    let mut edges = Vec::with_capacity((leaves * spines) as usize);
+    for a in 0..leaves {
+        for b in leaves..n {
+            edges.push((a, b));
+        }
+    }
+    let (topology, hosts) = topology_from_edges_with_hosts(n, &host_routers, &edges);
+    let flows = traffic_matrix(&hosts, ids, seed, "all-pairs")?;
+    Ok(Scenario {
+        version: 1,
+        seed,
+        topology,
+        hosts,
+        flows,
+        strategy: Strategy::SpfEcmp,
+        events: vec![
+            Event {
+                time: 0,
+                sequence: 0,
+                action: EventAction::Reconcile { router: None },
+            },
+            Event {
+                time: 0,
+                sequence: 1,
+                action: EventAction::TrafficStart { flow_ids: None },
+            },
+        ],
+    })
+}
+
+/// 3-tier k-ary Fat-Tree fabric: hosts attach to the `k*k/2` edge (ToR) switches,
+/// while aggregation and core switches are transit-only.
+pub fn fat_tree_scenario(k: Id, seed: u64, ids: u32) -> Result<Scenario, String> {
+    if k < 2 || !k.is_multiple_of(2) {
+        return Err("fat-tree requires even k >= 2".into());
+    }
+    let half = k / 2;
+    let core = half * half;
+    let n = k
+        .checked_mul(k)
+        .and_then(|v| v.checked_mul(5))
+        .map(|v| v / 4)
+        .ok_or("fat-tree router count overflow")?;
+    let mut host_routers = Vec::with_capacity((k * half) as usize);
+    let mut edges = Vec::new();
+    for pod in 0..k {
+        for a in 0..half {
+            host_routers.push(core + pod * k + a);
+            for b in 0..half {
+                edges.push((core + pod * k + a, core + pod * k + half + b));
+                edges.push((core + pod * k + half + a, a * half + b));
+            }
+        }
+    }
+    let (topology, hosts) = topology_from_edges_with_hosts(n, &host_routers, &edges);
+    let flows = traffic_matrix(&hosts, ids, seed, "all-pairs")?;
+    Ok(Scenario {
+        version: 1,
+        seed,
+        topology,
+        hosts,
+        flows,
+        strategy: Strategy::SpfEcmp,
+        events: vec![
+            Event {
+                time: 0,
+                sequence: 0,
+                action: EventAction::Reconcile { router: None },
+            },
+            Event {
+                time: 0,
+                sequence: 1,
+                action: EventAction::TrafficStart { flow_ids: None },
+            },
+        ],
+    })
 }
 
 /// Connected regular fixtures produced by seeded degree-preserving edge swaps.

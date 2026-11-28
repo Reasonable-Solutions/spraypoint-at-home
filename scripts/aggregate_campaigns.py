@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Aggregate sokk-02 overnight FlowCut/MPTCP campaign results into one Markdown report."""
+
+from collections import defaultdict
+import json
+import math
+from pathlib import Path
+import sys
+
+
+def mean_std(xs):
+    if not xs:
+        return 0.0, 0.0
+    m = sum(xs) / len(xs)
+    var = sum((x - m) ** 2 for x in xs) / max(1, len(xs) - 1) if len(xs) > 1 else 0.0
+    return m, math.sqrt(var)
+
+
+def load_campaigns(out_dir: Path):
+    loaded = {}
+    for entry in sorted(out_dir.iterdir()):
+        res_path = entry / "results" / "spraypoint-results" / "results.json"
+        if res_path.exists():
+            loaded[entry.name] = json.loads(res_path.read_text())
+    return loaded
+
+
+def write_report(out_dir: Path, report_path: Path):
+    data = load_campaigns(out_dir)
+    lines = [
+        "# SprayPoint `sokk-02` Overnight Campaign Report",
+        "",
+        f"Completed campaigns loaded: **{len(data)}** (`{', '.join(sorted(data))}`)",
+        "",
+    ]
+
+    # Campaign 1: Multi-seed mean +/- std across seeds 1, 3, 4, 5, 6
+    c1_names = [k for k in sorted(data) if k.startswith("campaign-1-seed")]
+    if c1_names:
+        lines += [
+            f"## Campaign 1 — Multi-Seed Statistical Confidence ({len(c1_names)} seeds)",
+            "",
+            "| CC | Strategy | Pattern | Treatment | N | Goodput (Mbps) | Peak Util | Retrans | RTT (ms) |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        groups = defaultdict(list)
+        for cname in c1_names:
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            um, us = mean_std([r["links"]["peak_utilization"] for r in rows])
+            rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+            tm, _ = mean_std([r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows])
+            cc, strat, pat, tr = key
+            lines.append(
+                f"| {cc} | {strat} | {pat} | {tr} | {len(rows)} | "
+                f"{gm:.1f} ± {gs:.1f} | {um:.3f} ± {us:.3f} | {rm:.0f} | {tm:.1f} |"
+            )
+        lines.append("")
+
+    # Campaign 2: Hardware-budget topology showdown
+    c2_meta = {
+        "campaign-2-expander-16": ("regular/16/6", 16, 48, 16),
+        "campaign-2-clos-16-4": ("clos(16,4)", 20, 64, 16),
+        "campaign-2-clos-16-6": ("clos(16,6)", 22, 96, 16),
+        "campaign-2-fattree-k6": ("fat-tree k=6", 45, 108, 18),
+        "campaign-2-clos-32-6": ("clos(32,6)", 38, 192, 32),
+        "campaign-3-scale-32": ("regular/32/6", 32, 96, 32),
+    }
+    c2_present = [k for k in c2_meta if k in data]
+    if c2_present:
+        lines += [
+            "## Campaign 2 — Hardware-Budget Topology Showdown (Goodput per Switch & per Cable)",
+            "",
+            "| Fabric | Switches | Links | Hosts | CC | Strategy | Pattern | Treatment | Goodput (Mbps) | Mbps/Switch | Mbps/Link | Peak Util | RTT (ms) |",
+            "| --- | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in c2_present:
+            fname, sw, lnk, hosts = c2_meta[cname]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                tm, _ = mean_std(
+                    [r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows]
+                )
+                cc, strat, pat, tr = key
+                lines.append(
+                    f"| {fname} | {sw} | {lnk} | {hosts} | {cc} | {strat} | {pat} | {tr} | "
+                    f"{gm:.1f} | {gm / sw:.2f} | {gm / lnk:.2f} | {um:.3f} | {tm:.1f} |"
+                )
+        lines.append("")
+
+    # Campaign 3 & 7: Scale (32 / 64 / 128) & Degree Sweep (d=4 / 6 / 8)
+    scale_names = [
+        k
+        for k in [
+            "campaign-3-scale-32",
+            "campaign-3-scale-64",
+            "campaign-3-scale-128",
+            "campaign-7-deg4",
+            "campaign-7-deg8",
+        ]
+        if k in data
+    ]
+    if scale_names:
+        lines += [
+            "## Campaign 3 & 7 — Scale (`32 / 64 / 128` Routers, `levels=2`) & Degree Sweep (`d=4/6/8`)",
+            "",
+            "| Campaign | Link Mbps | CC | Strategy | Pattern | Treatment | Goodput (Mbps) | Peak Util | Retrans | RTT (ms) |",
+            "| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in scale_names:
+            rate = data[cname]["config"]["linkRateMbps"]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+                tm, _ = mean_std(
+                    [r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows]
+                )
+                cc, strat, pat, tr = key
+                lines.append(
+                    f"| {cname} | {rate} | {cc} | {strat} | {pat} | {tr} | "
+                    f"{gm:.1f} | {um:.3f} | {rm:.0f} | {tm:.1f} |"
+                )
+        lines.append("")
+
+    # Campaign 4: Mixed Mice + Elephants Tail FCT & Ring-AllReduce
+    c4_names = [
+        k for k in ["campaign-4-fct-expander", "campaign-4-fct-clos"] if k in data
+    ]
+    if c4_names:
+        lines += [
+            "## Campaign 4 — Mixed Mice + Elephants Tail FCT & Ring-AllReduce",
+            "",
+            "| Campaign | CC | Strategy | Workload | Treatment | Goodput (Mbps) | Mice p50 / p95 / p99 (ms) | Ring Barrier (ms) | Peak Util | Retrans |",
+            "| --- | --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: |",
+        ]
+        for cname in c4_names:
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["tcp_cc"],
+                    row["strategy"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+                cc, strat, wl, tr = key
+                if wl == "tcp-mixed-fct":
+                    p50, _ = mean_std(
+                        [r["transport"].get("mice_fct_p50_ms", 0.0) for r in rows]
+                    )
+                    p95, _ = mean_std(
+                        [r["transport"].get("mice_fct_p95_ms", 0.0) for r in rows]
+                    )
+                    p99, _ = mean_std(
+                        [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                    )
+                    mice_col = f"{p50:.1f} / {p95:.1f} / {p99:.1f}"
+                    ring_col = "-"
+                else:
+                    bm, _ = mean_std(
+                        [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                    )
+                    mice_col = "-"
+                    ring_col = f"{bm:.0f}"
+                lines.append(
+                    f"| {cname} | {cc} | {strat} | {wl} | {tr} | "
+                    f"{gm:.1f} | {mice_col} | {ring_col} | {um:.3f} | {rm:.0f} |"
+                )
+        lines.append("")
+
+    # Campaign 5: Mid-flow link failures
+    c5_names = [
+        k for k in ["campaign-5-failure-16", "campaign-5-failure-32"] if k in data
+    ]
+    if c5_names:
+        lines += [
+            "## Campaign 5 — Mid-Flow Link Failures & Resilience",
+            "",
+            "| Campaign | CC | Strategy | Pattern | Treatment | Mode | Goodput (Mbps) | 1s Timeline (Mbps) | Retrans |",
+            "| --- | --- | --- | --- | --- | --- | ---: | --- | ---: |",
+        ]
+        for cname in c5_names:
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                t = row["transport"]
+                mode = "reconv" if t.get("failure_reconverge") else "blackhole"
+                tl = ",".join(f"{v:.0f}" for v in t.get("interval_mbps", []))
+                lines.append(
+                    f"| {cname} | {row['tcp_cc']} | {row['strategy']} | {row['pattern']} | "
+                    f"{row['treatment']} | {mode} | {t['received_bps'] / 1e6:.1f} | `{tl}` | {t['tcp_total_retrans']} |"
+                )
+        lines.append("")
+
+    # Campaign 6: AQM + High-BDP Sweeps
+    c6_names = [k for k in sorted(data) if k.startswith("campaign-6-")]
+    if c6_names:
+        lines += [
+            "## Campaign 6 — AQM (`ce_threshold` / Cooldown / Gap) & High-BDP (`100M` / `250M`) Sweeps",
+            "",
+            "| Campaign | Rate (Mbps) | CE (us) | CC | Strategy | Pattern | Treatment | Goodput (Mbps) | Peak Util | Retrans | RTT (ms) |",
+            "| --- | ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in c6_names:
+            cfg = data[cname]["config"]
+            ce = str(cfg.get("ecnCeThresholdUs", "codel"))
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+                tm, _ = mean_std(
+                    [r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows]
+                )
+                cc, strat, pat, tr = key
+                lines.append(
+                    f"| {cname} | {cfg['linkRateMbps']} | {ce} | {cc} | {strat} | {pat} | {tr} | "
+                    f"{gm:.1f} | {um:.3f} | {rm:.0f} | {tm:.1f} |"
+                )
+        lines.append("")
+
+    report_path.write_text("\n".join(lines) + "\n")
+    print(f"wrote {report_path} ({len(data)} campaigns)")
+
+
+if __name__ == "__main__":
+    out_dir = Path(sys.argv[1])
+    report_path = (
+        Path(sys.argv[2]) if len(sys.argv) > 2 else out_dir / "CAMPAIGN_REPORT.md"
+    )
+    write_report(out_dir, report_path)

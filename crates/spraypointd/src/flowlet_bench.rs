@@ -17,6 +17,7 @@ const UDP_MAGIC: [u8; 4] = *b"SPFL";
 const UDP_HEADER_LEN: usize = 32;
 const TCP_MAGIC: [u8; 4] = *b"SPTC";
 const TCP_HEADER_LEN: usize = 16;
+const TCP_FLAG_ACK_CHUNK: u32 = 1;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -127,6 +128,14 @@ struct TcpFlowSpec {
     dst_host: u32,
     chunk_bytes: usize,
     think_us: u64,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    rounds: u64,
+    #[serde(default)]
+    start_delay_ms: u64,
+    #[serde(default)]
+    role: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -153,6 +162,8 @@ struct TcpInfoSnapshot {
 struct TcpClientFlowReport {
     flow_id: u32,
     dst_host: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    role: Option<String>,
     sent_bytes: u64,
     chunks_sent: u64,
     elapsed_ms: u64,
@@ -160,6 +171,10 @@ struct TcpClientFlowReport {
     chunk_p50_us: u64,
     chunk_p95_us: u64,
     chunk_p99_us: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sample_latencies_us: Vec<u64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    interval_bytes: Vec<u64>,
     tcp_info: Option<TcpInfoSnapshot>,
 }
 
@@ -633,19 +648,55 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                     }
                     let flow_id = u32::from_be_bytes(hdr[4..8].try_into().unwrap());
                     let chunk_bytes = u32::from_be_bytes(hdr[8..12].try_into().unwrap()) as usize;
+                    let flags = u32::from_be_bytes(hdr[12..16].try_into().unwrap());
                     let started = Instant::now();
                     let mut buf = vec![0u8; 65536];
                     let mut received = 0u64;
-                    loop {
-                        match stream.read(&mut buf) {
-                            Ok(0) => break,
-                            Ok(n) => received += n as u64,
-                            Err(_) => break,
+                    let mut acked_chunks = 0u64;
+                    if (flags & TCP_FLAG_ACK_CHUNK) != 0 && chunk_bytes > 0 {
+                        let _ = stream.set_nodelay(true);
+                        loop {
+                            let mut rem = chunk_bytes;
+                            let mut clean_eof = false;
+                            while rem > 0 {
+                                let want = rem.min(buf.len());
+                                match stream.read(&mut buf[..want]) {
+                                    Ok(0) => {
+                                        clean_eof = true;
+                                        break;
+                                    }
+                                    Ok(n) => {
+                                        received += n as u64;
+                                        rem -= n;
+                                    }
+                                    Err(_) => {
+                                        clean_eof = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if clean_eof {
+                                break;
+                            }
+                            acked_chunks += 1;
+                            if stream.write_all(&[1u8]).is_err() {
+                                break;
+                            }
+                        }
+                    } else {
+                        loop {
+                            match stream.read(&mut buf) {
+                                Ok(0) => break,
+                                Ok(n) => received += n as u64,
+                                Err(_) => break,
+                            }
                         }
                     }
                     let elapsed = started.elapsed();
                     let secs = elapsed.as_secs_f64();
-                    let chunks_received = if chunk_bytes > 0 {
+                    let chunks_received = if (flags & TCP_FLAG_ACK_CHUNK) != 0 {
+                        acked_chunks
+                    } else if chunk_bytes > 0 {
                         received / chunk_bytes as u64
                     } else {
                         0
@@ -691,6 +742,63 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
     write_canonical(&report, file).map_err(|e| e.to_string())
 }
 
+fn write_until_deadline(
+    stream: &mut TcpStream,
+    data: &[u8],
+    deadline: Instant,
+    started: Instant,
+    interval_bytes: &mut Vec<u64>,
+) -> Result<(u64, bool), String> {
+    let mut off = 0usize;
+    while off < data.len() {
+        if Instant::now() >= deadline {
+            return Ok((off as u64, false));
+        }
+        match stream.write(&data[off..]) {
+            Ok(0) => return Ok((off as u64, false)),
+            Ok(n) => {
+                off += n;
+                let sec = started.elapsed().as_secs() as usize;
+                if interval_bytes.len() <= sec {
+                    interval_bytes.resize(sec + 1, 0);
+                }
+                interval_bytes[sec] += n as u64;
+            }
+            Err(e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut
+                    || e.kind() == std::io::ErrorKind::Interrupted =>
+            {
+                continue;
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok((off as u64, true))
+}
+
+fn read_ack_until_deadline(stream: &mut TcpStream, deadline: Instant) -> Result<bool, String> {
+    let mut ack = [0u8; 1];
+    loop {
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        match stream.read(&mut ack) {
+            Ok(1) => return Ok(true),
+            Ok(0) => return Ok(false),
+            Ok(_) => unreachable!(),
+            Err(e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut
+                    || e.kind() == std::io::ErrorKind::Interrupted =>
+            {
+                continue;
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
 fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
     let job: TcpClientJob =
         serde_json::from_reader(File::open(job_path).map_err(|e| format!("open {job_path}: {e}"))?)
@@ -707,45 +815,188 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                 if spec.chunk_bytes < 16 {
                     return Err(format!("chunk_bytes too small: {}", spec.chunk_bytes));
                 }
+                if spec.start_delay_ms > 0 {
+                    sleep_until(started + Duration::from_millis(spec.start_delay_ms));
+                }
                 let dst: SocketAddr = spec.dst.parse().map_err(|e| format!("{}: {e}", spec.dst))?;
-                let mut stream = connect_tcp_stream(dst, use_mptcp)?;
-                stream.set_nodelay(true).map_err(|e| e.to_string())?;
-                stream
-                    .set_write_timeout(Some(Duration::from_secs(15)))
-                    .map_err(|e| e.to_string())?;
-                let mut hdr = [0u8; TCP_HEADER_LEN];
-                hdr[0..4].copy_from_slice(&TCP_MAGIC);
-                hdr[4..8].copy_from_slice(&spec.flow_id.to_be_bytes());
-                hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
-                stream.write_all(&hdr).map_err(|e| e.to_string())?;
-
+                let mode = spec.mode.as_deref().unwrap_or("bulk");
                 let payload = vec![0x5au8; spec.chunk_bytes];
                 let flow_start = Instant::now();
                 let mut sent_bytes = 0u64;
                 let mut chunks_sent = 0u64;
                 let mut chunk_latencies_us = Vec::new();
-                while Instant::now() < deadline {
-                    let t0 = Instant::now();
-                    stream.write_all(&payload).map_err(|e| e.to_string())?;
-                    chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
-                    sent_bytes += spec.chunk_bytes as u64;
-                    chunks_sent += 1;
-                    if spec.think_us > 0 {
-                        let wake = Instant::now() + Duration::from_micros(spec.think_us);
-                        if wake >= deadline {
-                            break;
+                let mut interval_bytes = Vec::new();
+                let mut tcp_info = None;
+
+                match mode {
+                    "rpc" => {
+                        let mut agg = TcpInfoSnapshot::default();
+                        let mut info_seen = false;
+                        let mut hdr = [0u8; TCP_HEADER_LEN];
+                        hdr[0..4].copy_from_slice(&TCP_MAGIC);
+                        hdr[4..8].copy_from_slice(&spec.flow_id.to_be_bytes());
+                        hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
+                        hdr[12..16].copy_from_slice(&TCP_FLAG_ACK_CHUNK.to_be_bytes());
+                        while Instant::now() < deadline {
+                            if spec.rounds > 0 && chunks_sent >= spec.rounds {
+                                break;
+                            }
+                            let t0 = Instant::now();
+                            let Ok(mut stream) = connect_tcp_stream(dst, use_mptcp) else {
+                                if Instant::now() >= deadline {
+                                    break;
+                                }
+                                thread::sleep(Duration::from_millis(5));
+                                continue;
+                            };
+                            let _ = stream.set_nodelay(true);
+                            let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+                            let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+                            let (_, ok_hdr) = write_until_deadline(
+                                &mut stream,
+                                &hdr,
+                                deadline,
+                                started,
+                                &mut interval_bytes,
+                            )?;
+                            if !ok_hdr {
+                                break;
+                            }
+                            let (written, ok_body) = write_until_deadline(
+                                &mut stream,
+                                &payload,
+                                deadline,
+                                started,
+                                &mut interval_bytes,
+                            )?;
+                            sent_bytes += written;
+                            if !ok_body {
+                                break;
+                            }
+                            if !read_ack_until_deadline(&mut stream, deadline)? {
+                                break;
+                            }
+                            chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
+                            chunks_sent += 1;
+                            if let Some(ti) = read_tcp_info(&stream) {
+                                agg.total_retrans =
+                                    agg.total_retrans.saturating_add(ti.total_retrans);
+                                agg.reordering = agg.reordering.max(ti.reordering);
+                                agg.rtt_us = ti.rtt_us;
+                                agg.rttvar_us = ti.rttvar_us;
+                                agg.lost = agg.lost.saturating_add(ti.lost);
+                                info_seen = true;
+                            }
+                            let _ = stream.shutdown(std::net::Shutdown::Write);
+                            if spec.think_us > 0 {
+                                let wake = Instant::now() + Duration::from_micros(spec.think_us);
+                                if wake >= deadline {
+                                    break;
+                                }
+                                sleep_until(wake);
+                            }
                         }
-                        sleep_until(wake);
+                        if info_seen {
+                            tcp_info = Some(agg);
+                        }
+                    }
+                    "fixed" => {
+                        let mut stream = connect_tcp_stream(dst, use_mptcp)?;
+                        stream.set_nodelay(true).map_err(|e| e.to_string())?;
+                        stream
+                            .set_write_timeout(Some(Duration::from_millis(500)))
+                            .map_err(|e| e.to_string())?;
+                        stream
+                            .set_read_timeout(Some(Duration::from_millis(500)))
+                            .map_err(|e| e.to_string())?;
+                        let mut hdr = [0u8; TCP_HEADER_LEN];
+                        hdr[0..4].copy_from_slice(&TCP_MAGIC);
+                        hdr[4..8].copy_from_slice(&spec.flow_id.to_be_bytes());
+                        hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
+                        hdr[12..16].copy_from_slice(&TCP_FLAG_ACK_CHUNK.to_be_bytes());
+                        stream.write_all(&hdr).map_err(|e| e.to_string())?;
+                        let target_rounds = if spec.rounds > 0 { spec.rounds } else { 1 };
+                        while chunks_sent < target_rounds && Instant::now() < deadline {
+                            let t0 = Instant::now();
+                            let (written, ok_body) = write_until_deadline(
+                                &mut stream,
+                                &payload,
+                                deadline,
+                                started,
+                                &mut interval_bytes,
+                            )?;
+                            sent_bytes += written;
+                            if !ok_body {
+                                break;
+                            }
+                            if !read_ack_until_deadline(&mut stream, deadline)? {
+                                break;
+                            }
+                            chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
+                            chunks_sent += 1;
+                            if spec.think_us > 0 {
+                                let wake = Instant::now() + Duration::from_micros(spec.think_us);
+                                if wake >= deadline {
+                                    break;
+                                }
+                                sleep_until(wake);
+                            }
+                        }
+                        tcp_info = read_tcp_info(&stream);
+                        let _ = stream.shutdown(std::net::Shutdown::Write);
+                    }
+                    _ => {
+                        let mut stream = connect_tcp_stream(dst, use_mptcp)?;
+                        stream.set_nodelay(true).map_err(|e| e.to_string())?;
+                        stream
+                            .set_write_timeout(Some(Duration::from_millis(500)))
+                            .map_err(|e| e.to_string())?;
+                        let mut hdr = [0u8; TCP_HEADER_LEN];
+                        hdr[0..4].copy_from_slice(&TCP_MAGIC);
+                        hdr[4..8].copy_from_slice(&spec.flow_id.to_be_bytes());
+                        hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
+                        stream.write_all(&hdr).map_err(|e| e.to_string())?;
+
+                        while Instant::now() < deadline {
+                            let t0 = Instant::now();
+                            let (written, completed) = write_until_deadline(
+                                &mut stream,
+                                &payload,
+                                deadline,
+                                started,
+                                &mut interval_bytes,
+                            )?;
+                            sent_bytes += written;
+                            if !completed {
+                                break;
+                            }
+                            chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
+                            chunks_sent += 1;
+                            if spec.think_us > 0 {
+                                let wake = Instant::now() + Duration::from_micros(spec.think_us);
+                                if wake >= deadline {
+                                    break;
+                                }
+                                sleep_until(wake);
+                            }
+                        }
+                        tcp_info = read_tcp_info(&stream);
+                        let _ = stream.shutdown(std::net::Shutdown::Write);
                     }
                 }
-                let tcp_info = read_tcp_info(&stream);
-                let _ = stream.shutdown(std::net::Shutdown::Write);
+
                 let elapsed = flow_start.elapsed();
                 let secs = elapsed.as_secs_f64();
                 chunk_latencies_us.sort_unstable();
+                let sample_latencies_us = if mode == "rpc" || mode == "fixed" {
+                    chunk_latencies_us.iter().copied().take(2000).collect()
+                } else {
+                    Vec::new()
+                };
                 Ok(TcpClientFlowReport {
                     flow_id: spec.flow_id,
                     dst_host: spec.dst_host,
+                    role: spec.role,
                     sent_bytes,
                     chunks_sent,
                     elapsed_ms: elapsed.as_millis() as u64,
@@ -757,6 +1008,8 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                     chunk_p50_us: percentile(&chunk_latencies_us, 50, 100),
                     chunk_p95_us: percentile(&chunk_latencies_us, 95, 100),
                     chunk_p99_us: percentile(&chunk_latencies_us, 99, 100),
+                    sample_latencies_us,
+                    interval_bytes,
                     tcp_info,
                 })
             },
@@ -855,5 +1108,76 @@ mod tests {
         )
         .unwrap();
         assert!(enabled.mptcp);
+    }
+
+    #[test]
+    fn tcp_rpc_and_fixed_modes_record_wire_acked_fcts() {
+        let dir = std::env::temp_dir().join(format!(
+            "spraypoint-flowlet-bench-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = probe.local_addr().unwrap();
+        drop(probe);
+
+        let stop = dir.join("stop");
+        let srv_out = dir.join("srv.json");
+        let bind = addr.to_string();
+        let stop_s = stop.to_string_lossy().to_string();
+        let srv_out_s = srv_out.to_string_lossy().to_string();
+        let srv = thread::spawn(move || run_tcp_server(&bind, &stop_s, &srv_out_s, false));
+        thread::sleep(Duration::from_millis(50));
+
+        let job = dir.join("job.json");
+        let cli_out = dir.join("cli.json");
+        std::fs::write(
+            &job,
+            serde_json::json!({
+                "bind_ip": "127.0.0.1",
+                "start_barrier": null,
+                "duration_ms": 5000,
+                "flows": [
+                    {
+                        "flow_id": 1,
+                        "dst": addr.to_string(),
+                        "dst_host": 1,
+                        "chunk_bytes": 4096,
+                        "think_us": 0,
+                        "mode": "rpc",
+                        "rounds": 4,
+                        "role": "mouse"
+                    },
+                    {
+                        "flow_id": 2,
+                        "dst": addr.to_string(),
+                        "dst_host": 1,
+                        "chunk_bytes": 8192,
+                        "think_us": 0,
+                        "mode": "fixed",
+                        "rounds": 3,
+                        "role": "ring"
+                    }
+                ]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        run_tcp_client(job.to_str().unwrap(), cli_out.to_str().unwrap()).unwrap();
+        File::create(&stop).unwrap();
+        srv.join().unwrap().unwrap();
+
+        let cli: serde_json::Value =
+            serde_json::from_reader(File::open(&cli_out).unwrap()).unwrap();
+        let flows = cli["flows"].as_array().unwrap();
+        assert_eq!(flows.len(), 2);
+        assert_eq!(flows[0]["role"], "mouse");
+        assert_eq!(flows[0]["chunks_sent"], 4);
+        assert_eq!(flows[0]["sample_latencies_us"].as_array().unwrap().len(), 4);
+        assert_eq!(flows[1]["role"], "ring");
+        assert_eq!(flows[1]["chunks_sent"], 3);
+        assert_eq!(flows[1]["sample_latencies_us"].as_array().unwrap().len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
