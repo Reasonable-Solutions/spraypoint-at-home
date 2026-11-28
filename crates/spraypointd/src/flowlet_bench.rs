@@ -135,6 +135,8 @@ struct TcpClientJob {
     bind_ip: String,
     start_barrier: Option<String>,
     duration_ms: u64,
+    #[serde(default)]
+    mptcp: bool,
     flows: Vec<TcpFlowSpec>,
 }
 
@@ -496,8 +498,124 @@ fn run_udp_client(job_path: &str, output: &str) -> Result<(), String> {
     write_canonical(&report, file).map_err(|e| e.to_string())
 }
 
-fn run_tcp_server(bind: &str, stop_file: &str, output: &str) -> Result<(), String> {
-    let listener = TcpListener::bind(bind).map_err(|e| format!("tcp bind {bind}: {e}"))?;
+#[cfg(target_os = "linux")]
+const IPPROTO_MPTCP: libc::c_int = 262;
+
+#[cfg(target_os = "linux")]
+fn sockaddr_v4(addr: SocketAddr) -> Result<libc::sockaddr_in, String> {
+    let SocketAddr::V4(v4) = addr else {
+        return Err(format!("expected IPv4 address: {addr}"));
+    };
+    Ok(libc::sockaddr_in {
+        sin_family: libc::AF_INET as libc::sa_family_t,
+        sin_port: v4.port().to_be(),
+        sin_addr: libc::in_addr {
+            s_addr: u32::from_ne_bytes(v4.ip().octets()),
+        },
+        sin_zero: [0; 8],
+    })
+}
+
+fn bind_tcp_listener(bind: &str, mptcp: bool) -> Result<TcpListener, String> {
+    if !mptcp {
+        return TcpListener::bind(bind).map_err(|e| format!("tcp bind {bind}: {e}"));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::FromRawFd;
+        let addr: SocketAddr = bind.parse().map_err(|e| format!("parse {bind}: {e}"))?;
+        let sin = sockaddr_v4(addr)?;
+        // SAFETY: creating, configuring, binding, and listening on a valid AF_INET/MPTCP fd.
+        let fd = unsafe {
+            let fd = libc::socket(libc::AF_INET, libc::SOCK_STREAM, IPPROTO_MPTCP);
+            if fd < 0 {
+                return Err(format!("mptcp socket: {}", std::io::Error::last_os_error()));
+            }
+            let one: libc::c_int = 1;
+            libc::setsockopt(
+                fd,
+                libc::SOL_SOCKET,
+                libc::SO_REUSEADDR,
+                (&one as *const libc::c_int).cast(),
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            );
+            if libc::bind(
+                fd,
+                (&sin as *const libc::sockaddr_in).cast(),
+                std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
+            ) < 0
+            {
+                let err = std::io::Error::last_os_error();
+                libc::close(fd);
+                return Err(format!("mptcp bind {bind}: {err}"));
+            }
+            if libc::listen(fd, 128) < 0 {
+                let err = std::io::Error::last_os_error();
+                libc::close(fd);
+                return Err(format!("mptcp listen {bind}: {err}"));
+            }
+            fd
+        };
+        // SAFETY: fd is an owned, bound, listening stream socket.
+        Ok(unsafe { TcpListener::from_raw_fd(fd) })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = bind;
+        Err("mptcp is only supported on Linux".into())
+    }
+}
+
+fn connect_tcp_stream(dst: SocketAddr, mptcp: bool) -> Result<TcpStream, String> {
+    if !mptcp {
+        return TcpStream::connect_timeout(&dst, Duration::from_secs(10))
+            .map_err(|e| e.to_string());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::FromRawFd;
+        let sin = sockaddr_v4(dst)?;
+        // SAFETY: creating and connecting a valid AF_INET/MPTCP socket fd.
+        let fd = unsafe {
+            let fd = libc::socket(libc::AF_INET, libc::SOCK_STREAM, IPPROTO_MPTCP);
+            if fd < 0 {
+                return Err(format!("mptcp socket: {}", std::io::Error::last_os_error()));
+            }
+            let tv = libc::timeval {
+                tv_sec: 10,
+                tv_usec: 0,
+            };
+            libc::setsockopt(
+                fd,
+                libc::SOL_SOCKET,
+                libc::SO_SNDTIMEO,
+                (&tv as *const libc::timeval).cast(),
+                std::mem::size_of::<libc::timeval>() as libc::socklen_t,
+            );
+            if libc::connect(
+                fd,
+                (&sin as *const libc::sockaddr_in).cast(),
+                std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
+            ) < 0
+            {
+                let err = std::io::Error::last_os_error();
+                libc::close(fd);
+                return Err(format!("mptcp connect {dst}: {err}"));
+            }
+            fd
+        };
+        // SAFETY: fd is an owned, connected stream socket.
+        Ok(unsafe { TcpStream::from_raw_fd(fd) })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dst;
+        Err("mptcp is only supported on Linux".into())
+    }
+}
+
+fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Result<(), String> {
+    let listener = bind_tcp_listener(bind, mptcp)?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let results: Arc<Mutex<Vec<TcpServerFlowReport>>> = Arc::new(Mutex::new(Vec::new()));
     let mut workers = Vec::new();
@@ -581,6 +699,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
     let started = Instant::now();
     let deadline = started + Duration::from_millis(job.duration_ms);
     let mut handles = Vec::with_capacity(job.flows.len());
+    let use_mptcp = job.mptcp;
     for spec in job.flows {
         let _bind_ip = job.bind_ip.clone();
         handles.push(thread::spawn(
@@ -589,8 +708,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                     return Err(format!("chunk_bytes too small: {}", spec.chunk_bytes));
                 }
                 let dst: SocketAddr = spec.dst.parse().map_err(|e| format!("{}: {e}", spec.dst))?;
-                let mut stream = TcpStream::connect_timeout(&dst, Duration::from_secs(10))
-                    .map_err(|e| e.to_string())?;
+                let mut stream = connect_tcp_stream(dst, use_mptcp)?;
                 stream.set_nodelay(true).map_err(|e| e.to_string())?;
                 stream
                     .set_write_timeout(Some(Duration::from_secs(15)))
@@ -662,10 +780,15 @@ fn main() {
     let result = match args.get(1).map(String::as_str) {
         Some("udp-server") if args.len() == 5 => run_udp_server(&args[2], &args[3], &args[4]),
         Some("udp-client") if args.len() == 4 => run_udp_client(&args[2], &args[3]),
-        Some("tcp-server") if args.len() == 5 => run_tcp_server(&args[2], &args[3], &args[4]),
+        Some("tcp-server") if args.len() == 5 => {
+            run_tcp_server(&args[2], &args[3], &args[4], false)
+        }
+        Some("mptcp-server") if args.len() == 5 => {
+            run_tcp_server(&args[2], &args[3], &args[4], true)
+        }
         Some("tcp-client") if args.len() == 4 => run_tcp_client(&args[2], &args[3]),
         _ => Err(
-            "usage: spraypoint-flowlet-bench <udp-server BIND STOP OUT | udp-client JOB OUT | tcp-server BIND STOP OUT | tcp-client JOB OUT>"
+            "usage: spraypoint-flowlet-bench <udp-server BIND STOP OUT | udp-client JOB OUT | tcp-server BIND STOP OUT | mptcp-server BIND STOP OUT | tcp-client JOB OUT>"
                 .into(),
         ),
     };
@@ -718,5 +841,19 @@ mod tests {
         let xs: Vec<u64> = (1..=100).collect();
         assert!(percentile(&xs, 50, 100) <= percentile(&xs, 95, 100));
         assert!(percentile(&xs, 95, 100) <= percentile(&xs, 99, 100));
+    }
+
+    #[test]
+    fn tcp_client_job_defaults_mptcp_false_and_parses_true() {
+        let base: TcpClientJob = serde_json::from_str(
+            r#"{"bind_ip":"10.0.0.1","start_barrier":null,"duration_ms":1000,"flows":[]}"#,
+        )
+        .unwrap();
+        assert!(!base.mptcp);
+        let enabled: TcpClientJob = serde_json::from_str(
+            r#"{"bind_ip":"10.0.0.1","start_barrier":null,"duration_ms":1000,"mptcp":true,"flows":[]}"#,
+        )
+        .unwrap();
+        assert!(enabled.mptcp);
     }
 }

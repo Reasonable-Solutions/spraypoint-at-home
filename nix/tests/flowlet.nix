@@ -21,6 +21,7 @@
   timeout ? 3600,
   smoke ? false,
   profile ? (if smoke then "smoke" else "full"),
+  ecn ? false,
 }:
 let
   lib = pkgs.lib;
@@ -63,6 +64,7 @@ let
         queueLimitBytes
         smoke
         profile
+        ecn
         ;
       bpfObject = "${flowletBpf}/flowlet.bpf.o";
     }
@@ -87,6 +89,7 @@ pkgs.testers.runNixOSTest {
       boot.kernelModules = [
         "tcp_bbr"
         "sch_fq"
+        "sch_fq_codel"
       ];
       virtualisation = {
         inherit memorySize cores diskSize;

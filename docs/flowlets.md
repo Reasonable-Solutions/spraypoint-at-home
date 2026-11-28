@@ -1,8 +1,10 @@
-# Flowlets VM experiments
+# Flowlets, FlowCut, and MPTCP VM experiments
 
-This suite tests whether gap-delimited and byte-capped flowlet steering recover
-SprayPoint's multi-flow permutation advantage for single-flow / elephant senders
-on a real Linux kernel fabric—while keeping all-pairs as a negative control.
+This suite tests whether gap-delimited flowlets, byte-capped flowlets,
+ACK-confirmed FlowCut drain-and-switch, and Linux MPTCP ordered subflows recover
+SprayPoint's multi-flow permutation advantage for single-connection senders on a
+real Linux 6.18 kernel fabric—while keeping all-pairs as a negative control.
+See [literature.md](literature.md) for the papers motivating each mechanism.
 
 ## Dataplane architecture
 
@@ -64,8 +66,11 @@ nix build .#checks.x86_64-linux.vm-flowlet-smoke -L
 # Full regular/16/6 (p=2, h=2, l=1) matrix (~25 min on KVM):
 nix build .#flowlet-regular-16 -L
 
-# Saturated-link TCP elephant matrix (25 Mbit/s links, pure max_bytes + hybrid):
+# Saturated-link TCP elephant matrix (25 Mbit/s links, CUBIC vs BBR):
 nix build .#flowlet-regular-16-tcp-sat -L
+
+# FlowCut + RFC 6040 ECN + MPTCP matrix (25 Mbit/s ECN links, CUBIC vs BBR):
+nix build .#flowlet-regular-16-flowcut -L
 ```
 
 Larger fabrics (e.g., `regular/24/8`, `p=2, h=2, levels=1`) use the same factory:

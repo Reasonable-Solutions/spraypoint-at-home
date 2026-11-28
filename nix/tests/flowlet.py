@@ -21,8 +21,8 @@ UDP_PORT = 46000
 TCP_PORT = 47000
 SPFL_MAGIC = b"SPFL"
 SPFL_HEADER = struct.Struct("!4sIIIQQ")  # magic, flow_id, burst_id, last, seq, tx_ns
-BPF_CONFIG_FMT = struct.Struct("<QQIIIHH")
-BPF_STATS_FMT = struct.Struct("<7Q")
+BPF_CONFIG_FMT = struct.Struct("<QQQQQIIIIHHI")
+BPF_STATS_FMT = struct.Struct("<12Q")
 BPF_STATS_FIELDS = (
     "tx_packets",
     "tx_bytes",
@@ -31,12 +31,22 @@ BPF_STATS_FIELDS = (
     "per_pkt_switches",
     "rx_packets",
     "errors",
+    "cut_armed",
+    "cut_ack_drained",
+    "cut_timeout",
+    "ecn_ce_rx",
+    "cong_triggers",
 )
 
 MODE_PASSTHROUGH = 0
 MODE_STATIC = 1
 MODE_FLOWLET = 2
 MODE_PER_PACKET = 3
+MODE_FLOWCUT = 4
+
+FC_FLAG_ECN_TRIGGER = 1 << 0
+FC_FLAG_DUPACK_TRIGGER = 1 << 1
+FC_FLAG_ADAPTIVE_PAUSE = 1 << 2
 
 
 def hex_bytes(raw):
@@ -44,11 +54,41 @@ def hex_bytes(raw):
 
 
 def pack_bpf_config(
-    mode, gap_ns=0, max_bytes=0, seed=1, generation=1, outer_dport=OUTER_DPORT
+    mode,
+    gap_ns=0,
+    max_bytes=0,
+    seed=1,
+    generation=1,
+    outer_dport=OUTER_DPORT,
+    pause_ns=0,
+    max_drain_ns=20_000_000,
+    cooldown_ns=15_000_000,
+    flags=0,
 ):
     return BPF_CONFIG_FMT.pack(
-        gap_ns, max_bytes, mode, seed, generation, outer_dport, 0
+        gap_ns,
+        max_bytes,
+        pause_ns,
+        max_drain_ns,
+        cooldown_ns,
+        mode,
+        flags,
+        seed,
+        generation,
+        outer_dport,
+        0,
+        0,
     )
+
+
+def parse_mptcp_netstat(text):
+    """Parse MPTcpExt counters from /proc/net/netstat."""
+    lines = [line.strip() for line in text.splitlines() if line.startswith("MPTcpExt:")]
+    if len(lines) < 2:
+        return {}
+    keys = lines[0].split()[1:]
+    vals = [int(v) for v in lines[1].split()[1:]]
+    return dict(zip(keys, vals))
 
 
 def parse_bpftool_percpu_stats(doc):
@@ -244,11 +284,19 @@ def warm_arp(manifest):
 
 
 def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
-    """Configure MTU, offloads, calibrated tc shaping, and host eBPF hooks."""
+    """Configure MTU, offloads, calibrated tc shaping, ECN, and shared pinned host eBPF hooks."""
     rate = cfg["linkRateMbps"]
     delay = cfg["linkDelayMs"]
     limit_bytes = cfg["queueLimitBytes"]
     bpf_obj = cfg["bpfObject"]
+    use_ecn = bool(cfg.get("ecn", False))
+    netem_limit = max(16, limit_bytes // 1500)
+
+    # Mount bpffs outside /sys because `ip netns exec` remounts a fresh /sys.
+    bpf_root = Path("/run/spraypoint-bpf")
+    bpf_root.mkdir(exist_ok=True)
+    if command("mountpoint", "-q", str(bpf_root), check=False).returncode != 0:
+        command("mount", "-t", "bpf", "bpffs", str(bpf_root))
 
     for link in manifest["links"]:
         for end in [link["a"], link["b"]]:
@@ -256,49 +304,115 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
             dev = end["interface"]
             ip(ns, "link", "set", "dev", dev, "mtu", "1560")
             disable_offloads(ns, dev)
-            command(
-                "ip",
-                "netns",
-                "exec",
-                ns,
-                "tc",
-                "qdisc",
-                "replace",
-                "dev",
-                dev,
-                "root",
-                "handle",
-                "1:",
-                "tbf",
-                "rate",
-                f"{rate}mbit",
-                "burst",
-                "128kbit",
-                "limit",
-                str(limit_bytes),
-            )
-            # When tbf has a child qdisc, netem's packet limit is the active queue bound.
-            netem_limit = max(16, limit_bytes // 1500)
-            command(
-                "ip",
-                "netns",
-                "exec",
-                ns,
-                "tc",
-                "qdisc",
-                "replace",
-                "dev",
-                dev,
-                "parent",
-                "1:1",
-                "handle",
-                "10:",
-                "netem",
-                "delay",
-                f"{delay}ms",
-                "limit",
-                str(netem_limit),
-            )
+            if use_ecn:
+                # Propagation delay (netem) -> rate shaper (tbf) -> shallow ECN queue (fq_codel).
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tc",
+                    "qdisc",
+                    "replace",
+                    "dev",
+                    dev,
+                    "root",
+                    "handle",
+                    "1:",
+                    "netem",
+                    "delay",
+                    f"{delay}ms",
+                    "limit",
+                    "2000",
+                )
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tc",
+                    "qdisc",
+                    "replace",
+                    "dev",
+                    dev,
+                    "parent",
+                    "1:1",
+                    "handle",
+                    "10:",
+                    "tbf",
+                    "rate",
+                    f"{rate}mbit",
+                    "burst",
+                    "128kbit",
+                    "limit",
+                    str(limit_bytes),
+                )
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tc",
+                    "qdisc",
+                    "replace",
+                    "dev",
+                    dev,
+                    "parent",
+                    "10:1",
+                    "handle",
+                    "20:",
+                    "fq_codel",
+                    "limit",
+                    str(netem_limit),
+                    "target",
+                    "2ms",
+                    "interval",
+                    "10ms",
+                    "ecn",
+                )
+            else:
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tc",
+                    "qdisc",
+                    "replace",
+                    "dev",
+                    dev,
+                    "root",
+                    "handle",
+                    "1:",
+                    "tbf",
+                    "rate",
+                    f"{rate}mbit",
+                    "burst",
+                    "128kbit",
+                    "limit",
+                    str(limit_bytes),
+                )
+                # When tbf has a child qdisc, netem's packet limit is the active queue bound.
+                command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    ns,
+                    "tc",
+                    "qdisc",
+                    "replace",
+                    "dev",
+                    dev,
+                    "parent",
+                    "1:1",
+                    "handle",
+                    "10:",
+                    "netem",
+                    "delay",
+                    f"{delay}ms",
+                    "limit",
+                    str(netem_limit),
+                )
 
     host_maps = {}
     for r in manifest["routers"]:
@@ -333,6 +447,30 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
             "1420",
         )
         disable_offloads(hns, "eth0")
+        if use_ecn:
+            command(
+                "ip",
+                "netns",
+                "exec",
+                hns,
+                "sysctl",
+                "-qw",
+                "net.ipv4.tcp_ecn=1",
+            )
+        # Host root fq enables FlowCut EDT pacing (bpf_skb_set_tstamp) and BBR pacing.
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "tc",
+            "qdisc",
+            "replace",
+            "dev",
+            "eth0",
+            "root",
+            "fq",
+        )
         command(
             "ip",
             "netns",
@@ -345,7 +483,25 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
             "eth0",
             "clsact",
         )
-        for direction, sec in [("egress", "tc/egress"), ("ingress", "tc/ingress")]:
+        pin_dir = bpf_root / f"sp_h{r['router']}"
+        if pin_dir.exists():
+            command("rm", "-rf", str(pin_dir))
+        command(
+            "bpftool",
+            "prog",
+            "loadall",
+            bpf_obj,
+            str(pin_dir),
+            "pinmaps",
+            str(pin_dir),
+        )
+        pinned_entries = sorted(pin_dir.iterdir())
+        for direction in ("egress", "ingress"):
+            prog_pin = next((p for p in pinned_entries if direction in p.name), None)
+            assert prog_pin is not None, (
+                f"missing pinned {direction} prog in {pin_dir}: "
+                f"{[p.name for p in pinned_entries]}"
+            )
             command(
                 "ip",
                 "netns",
@@ -359,95 +515,139 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                 direction,
                 "bpf",
                 "da",
-                "obj",
-                bpf_obj,
-                "sec",
-                sec,
+                "pinned",
+                str(prog_pin),
             )
-        maps = {}
-        for direction in ["egress", "ingress"]:
-            filters = json.loads(
-                command(
-                    "ip",
-                    "netns",
-                    "exec",
-                    hns,
-                    "tc",
-                    "-j",
-                    "filter",
-                    "show",
-                    "dev",
-                    "eth0",
-                    direction,
-                ).stdout
-            )
-            prog_id = extract_bpf_prog_id(filters)
-            prog = json.loads(
-                command("bpftool", "-j", "prog", "show", "id", str(prog_id)).stdout
-            )
-            dir_maps = {}
-            for mid in prog.get("map_ids", []):
-                info = json.loads(
-                    command("bpftool", "-j", "map", "show", "id", str(mid)).stdout
-                )
-                if info.get("name"):
-                    dir_maps[info["name"]] = int(mid)
-            maps[direction] = dir_maps
-        assert "config_map" in maps["egress"] and "stats_map" in maps["egress"], maps
-        assert "stats_map" in maps["ingress"], maps
-        host_maps[r["router"]] = maps
+        cfg_pin = pin_dir / "config_map"
+        stats_pin = pin_dir / "stats_map"
+        assert cfg_pin.exists() and stats_pin.exists(), list(pin_dir.iterdir())
+        host_maps[r["router"]] = {
+            "config_map": str(cfg_pin),
+            "stats_map": str(stats_pin),
+        }
     return host_maps
 
 
-def set_bpf_mode(host_maps, mode, gap_ns=0, max_bytes=0, seed=1, generation=1):
-    val = hex_bytes(pack_bpf_config(mode, gap_ns, max_bytes, seed, generation))
+def configure_host_mptcp(manifest, max_subflows=4):
+    """Enable Linux MPTCP and register extra /24 host subflow endpoints."""
+    for r in manifest["routers"]:
+        hns = r["host_namespace"]
+        command("ip", "netns", "exec", hns, "sysctl", "-qw", "net.mptcp.enabled=1")
+        command("ip", "netns", "exec", hns, "ip", "mptcp", "endpoint", "flush")
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "ip",
+            "mptcp",
+            "limits",
+            "set",
+            "subflows",
+            str(max_subflows),
+            "add_addr_accepted",
+            str(max_subflows),
+        )
+        octets = r["host_address"].split(".")
+        base_prefix = ".".join(octets[:3])
+        plen = r["prefix_length"]
+        # Primary host IP (.1) handles the initial subflow; add extra /24 IPs for subflows.
+        for idx in range(1, max_subflows):
+            extra_ip = f"{base_prefix}.{10 + idx}"
+            ip(hns, "address", "replace", f"{extra_ip}/{plen}", "dev", "eth0")
+            command(
+                "ip",
+                "netns",
+                "exec",
+                hns,
+                "ip",
+                "mptcp",
+                "endpoint",
+                "add",
+                extra_ip,
+                "dev",
+                "eth0",
+                "subflow",
+            )
+
+
+def read_mptcp_joins(manifest):
+    total = 0
+    for r in manifest["routers"]:
+        out = command(
+            "ip", "netns", "exec", r["host_namespace"], "cat", "/proc/net/netstat"
+        ).stdout
+        m = parse_mptcp_netstat(out)
+        total += m.get("MPJoinAckRx", 0)
+    return total
+
+
+def set_bpf_mode(
+    host_maps,
+    mode,
+    gap_ns=0,
+    max_bytes=0,
+    seed=1,
+    generation=1,
+    pause_ns=0,
+    max_drain_ns=20_000_000,
+    cooldown_ns=15_000_000,
+    flags=0,
+):
+    val = hex_bytes(
+        pack_bpf_config(
+            mode,
+            gap_ns=gap_ns,
+            max_bytes=max_bytes,
+            seed=seed,
+            generation=generation,
+            pause_ns=pause_ns,
+            max_drain_ns=max_drain_ns,
+            cooldown_ns=cooldown_ns,
+            flags=flags,
+        )
+    )
     for maps in host_maps.values():
-        for direction in ["egress", "ingress"]:
-            cid = maps[direction].get("config_map")
-            if cid is None:
-                continue
+        command(
+            "bpftool",
+            "map",
+            "update",
+            "pinned",
+            maps["config_map"],
+            "key",
+            "hex",
+            "00",
+            "00",
+            "00",
+            "00",
+            "value",
+            "hex",
+            *val,
+        )
+
+
+def read_bpf_stats(host_maps):
+    totals = {field: 0 for field in BPF_STATS_FIELDS}
+    for maps in host_maps.values():
+        doc = json.loads(
             command(
                 "bpftool",
+                "-j",
                 "map",
-                "update",
-                "id",
-                str(cid),
+                "lookup",
+                "pinned",
+                maps["stats_map"],
                 "key",
                 "hex",
                 "00",
                 "00",
                 "00",
                 "00",
-                "value",
-                "hex",
-                *val,
-            )
-
-
-def read_bpf_stats(host_maps):
-    totals = {field: 0 for field in BPF_STATS_FIELDS}
-    for maps in host_maps.values():
-        for direction in ["egress", "ingress"]:
-            sid = maps[direction]["stats_map"]
-            doc = json.loads(
-                command(
-                    "bpftool",
-                    "-j",
-                    "map",
-                    "lookup",
-                    "id",
-                    str(sid),
-                    "key",
-                    "hex",
-                    "00",
-                    "00",
-                    "00",
-                    "00",
-                ).stdout
-            )
-            part = parse_bpftool_percpu_stats(doc)
-            for field in BPF_STATS_FIELDS:
-                totals[field] += part[field]
+            ).stdout
+        )
+        part = parse_bpftool_percpu_stats(doc)
+        for field in BPF_STATS_FIELDS:
+            totals[field] += part[field]
     return totals
 
 
@@ -783,8 +983,7 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
 
 
 def set_host_tcp_cc(manifest, cc):
-    """Configure per-host TCP congestion control and matching host pacing qdisc."""
-    root_qdisc = "fq" if cc == "bbr" else "noqueue"
+    """Configure per-host TCP congestion control (host eth0 always keeps root fq)."""
     for r in manifest["routers"]:
         hns = r["host_namespace"]
         command(
@@ -795,19 +994,6 @@ def set_host_tcp_cc(manifest, cc):
             "sysctl",
             "-qw",
             f"net.ipv4.tcp_congestion_control={cc}",
-        )
-        command(
-            "ip",
-            "netns",
-            "exec",
-            hns,
-            "tc",
-            "qdisc",
-            "replace",
-            "dev",
-            "eth0",
-            "root",
-            root_qdisc,
         )
 
 
@@ -835,11 +1021,16 @@ def run_cell(
         max_bytes=treatment["max_bytes"],
         seed=treatment.get("seed", 101),
         generation=generation,
+        pause_ns=treatment.get("pause_ns", 0),
+        max_drain_ns=treatment.get("max_drain_ns", 20_000_000),
+        cooldown_ns=treatment.get("cooldown_ns", 15_000_000),
+        flags=treatment.get("flags", 0),
     )
 
     routers = manifest["routers"]
     pairs = traffic_pairs(routers, pattern, manifest["links"])
     flows_per_pair = treatment["flows_per_pair"]
+    use_mptcp = bool(treatment.get("mptcp", False))
     barrier = sub / "start.barrier"
     stop_file = sub / "stop.barrier"
 
@@ -849,7 +1040,9 @@ def run_cell(
 
     is_udp = workload == "udp-burst"
     port = (UDP_PORT if is_udp else TCP_PORT) + (generation % 1000)
-    srv_cmd = "udp-server" if is_udp else "tcp-server"
+    srv_cmd = (
+        "udp-server" if is_udp else ("mptcp-server" if use_mptcp else "tcp-server")
+    )
     cli_cmd = "udp-client" if is_udp else "tcp-client"
 
     servers = []
@@ -939,15 +1132,15 @@ def run_cell(
                 next_flow_id += 1
         job_path = sub / f"job-r{rid}.json"
         out_path = sub / f"cli-r{rid}.json"
-        save(
-            job_path,
-            {
-                "bind_ip": src["host_address"],
-                "start_barrier": str(barrier),
-                "duration_ms": duration_ms,
-                "flows": flow_specs,
-            },
-        )
+        job_doc = {
+            "bind_ip": src["host_address"],
+            "start_barrier": str(barrier),
+            "duration_ms": duration_ms,
+            "flows": flow_specs,
+        }
+        if not is_udp and use_mptcp:
+            job_doc["mptcp"] = True
+        save(job_path, job_doc)
         log = open(sub / f"cli-r{rid}.log", "w")
         proc = subprocess.Popen(
             [
@@ -968,6 +1161,7 @@ def run_cell(
     time.sleep(0.15)
     bpf_before = read_bpf_stats(host_maps)
     links_before = read_fabric_counters(manifest)
+    mptcp_before = read_mptcp_joins(manifest) if use_mptcp else 0
     t0 = time.monotonic()
     barrier.touch()
 
@@ -996,6 +1190,7 @@ def run_cell(
     elapsed_s = time.monotonic() - t0
     links_after = read_fabric_counters(manifest)
     bpf_delta = diff_bpf_stats(bpf_before, read_bpf_stats(host_maps))
+    mptcp_joins = (read_mptcp_joins(manifest) - mptcp_before) if use_mptcp else 0
     assert bpf_delta["errors"] == 0, f"BPF errors in {label}: {bpf_delta}"
 
     link_metrics = link_counter_deltas(
@@ -1030,6 +1225,8 @@ def run_cell(
         }
     else:
         transport = aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s)
+        if use_mptcp:
+            transport["mptcp_joins"] = mptcp_joins
 
     result = {
         "label": label,
@@ -1041,6 +1238,7 @@ def run_cell(
         "gap_ns": treatment["gap_ns"],
         "max_bytes": treatment["max_bytes"],
         "flows_per_pair": flows_per_pair,
+        "mptcp": use_mptcp,
         "elapsed_s": elapsed_s,
         "bpf": bpf_delta,
         "links": {k: v for k, v in link_metrics.items() if k != "links"},
@@ -1050,7 +1248,10 @@ def run_cell(
     print(
         f"cell {label}: rx={transport['received_bps'] / 1e6:.1f} Mbps "
         f"peak_util={link_metrics['peak_utilization']:.3f} "
-        f"gap_sw={bpf_delta['gap_switches']} byte_sw={bpf_delta['byte_switches']}",
+        f"gap={bpf_delta['gap_switches']} byte={bpf_delta['byte_switches']} "
+        f"cut={bpf_delta['cut_armed']}/{bpf_delta['cut_ack_drained']} "
+        f"ecn={bpf_delta['ecn_ce_rx']} cong={bpf_delta['cong_triggers']}"
+        + (f" joins={mptcp_joins}" if use_mptcp else ""),
         file=sys.stderr,
         flush=True,
     )
@@ -1157,6 +1358,63 @@ def treatments():
             "max_bytes": 0,
             "flows_per_pair": 1,
         },
+        "flowcut-64k": {
+            "name": "flowcut-64k",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 65536,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": FC_FLAG_ADAPTIVE_PAUSE,
+            "flows_per_pair": 1,
+        },
+        "flowcut-256k": {
+            "name": "flowcut-256k",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 262144,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": FC_FLAG_ADAPTIVE_PAUSE,
+            "flows_per_pair": 1,
+        },
+        "flowcut-ecn": {
+            "name": "flowcut-ecn",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
+        "mptcp-4-static": {
+            "name": "mptcp-4-static",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "mptcp": True,
+        },
+        "mptcp-4-flowcut-ecn": {
+            "name": "mptcp-4-flowcut-ecn",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+        },
         "static-16": {
             "name": "static-16",
             "mode": MODE_STATIC,
@@ -1181,16 +1439,28 @@ def format_summary(cfg, verification, rows):
         "| --- | ---: | ---: | --- | ---: | ---: | ---: |",
     ]
     for name, v in verification.items():
+        if "validated_packets" not in v:
+            continue
         lines.append(
             f"| {name} | {v['validated_packets']} | {v['outer_sports_seen']} | "
             f"{v['distinct_first_hops']} | {v['bpf_stats']['gap_switches']} | "
             f"{v['bpf_stats']['byte_switches']} | {v['ooo_rate']:.4f} |"
         )
+    if "flowcut_verify" in verification:
+        fv = verification["flowcut_verify"]
+        lines += [
+            "",
+            "## FlowCut / ECN / MPTCP Verification",
+            "",
+            f"- FlowCut cuts armed / ACK-drained / timeout: **{fv['cut_armed']} / {fv['cut_ack_drained']} / {fv['cut_timeout']}**",
+            f"- RFC 6040 outer→inner ECN CE marks observed: **{fv['ecn_ce_rx']}**",
+            f"- Linux MPTCP subflow joins (`MPJoinAckRx`): **{fv['mptcp_joins']}**",
+        ]
     lines += [
         "",
         "## Measurements",
         "",
-        "| Label | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Peak Util | Hop Work (MB) | Loss / Retrans | OOO / Reord | Gap / Byte sw |",
+        "| Label | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Peak Util | Hop Work (MB) | Loss / Retrans | OOO / Reord | Switches / Cuts / ECN |",
         "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
@@ -1205,7 +1475,17 @@ def format_summary(cfg, verification, rows):
             reord_col = (
                 f"reord={t['tcp_max_reordering']} ({t['tcp_mean_rtt_us'] / 1000:.1f}ms)"
             )
-        sw_col = f"{r['bpf']['gap_switches']} / {r['bpf']['byte_switches']}"
+        b = r["bpf"]
+        sw_parts = [f"g={b['gap_switches']}", f"b={b['byte_switches']}"]
+        if b["cut_armed"] or b["cut_ack_drained"]:
+            sw_parts.append(f"cut={b['cut_armed']}/{b['cut_ack_drained']}")
+        if b["ecn_ce_rx"]:
+            sw_parts.append(f"ce={b['ecn_ce_rx']}")
+        if b["cong_triggers"]:
+            sw_parts.append(f"cg={b['cong_triggers']}")
+        if t.get("mptcp_joins"):
+            sw_parts.append(f"mpj={t['mptcp_joins']}")
+        sw_col = " ".join(sw_parts)
         lines.append(
             f"| {r['label']} | {r['strategy']} | {r['pattern']} | {r['workload']} | {r['treatment']} | "
             f"{t['received_bps'] / 1e6:.2f} | {r['links']['peak_utilization']:.3f} | "
@@ -1226,6 +1506,10 @@ def main():
     host_maps = configure_fabric_shaping_and_bpf(manifest, initial, cfg)
     warm_arp(manifest)
 
+    profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
+    if profile == "flowcut":
+        configure_host_mptcp(manifest, max_subflows=4)
+
     all_treatments = treatments()
     strategies = [
         ("spraypoint", initial["strategy"]),
@@ -1241,6 +1525,53 @@ def main():
     verification, generation = verify_flowlet_switching(
         manifest, inp_sp, fib_sp, host_maps, verify_stage, generation=1
     )
+    if profile == "flowcut":
+        print("stage: verify_flowcut_ecn_mptcp", file=sys.stderr, flush=True)
+        generation += 1
+        fc_row = run_cell(
+            manifest,
+            cfg,
+            host_maps,
+            verify_stage,
+            "verify-flowcut-64k",
+            "spraypoint",
+            "elephant-pairs",
+            "tcp-bulk",
+            all_treatments["flowcut-64k"],
+            generation,
+            duration_ms=2000,
+        )
+        assert (
+            fc_row["bpf"]["cut_armed"] > 0 and fc_row["bpf"]["cut_ack_drained"] > 0
+        ), f"FlowCut failed to arm/drain via ACK: {fc_row['bpf']}"
+        if cfg.get("ecn"):
+            assert fc_row["bpf"]["ecn_ce_rx"] > 0, (
+                f"RFC 6040 ECN CE marks did not propagate across tunnel: {fc_row['bpf']}"
+            )
+        generation += 1
+        mp_row = run_cell(
+            manifest,
+            cfg,
+            host_maps,
+            verify_stage,
+            "verify-mptcp-4",
+            "spraypoint",
+            "elephant-pairs",
+            "tcp-bulk",
+            all_treatments["mptcp-4-static"],
+            generation,
+            duration_ms=2000,
+        )
+        assert mp_row["transport"].get("mptcp_joins", 0) > 0, (
+            f"MPTCP did not establish extra subflows: {mp_row['transport']}"
+        )
+        verification["flowcut_verify"] = {
+            "cut_armed": fc_row["bpf"]["cut_armed"],
+            "cut_ack_drained": fc_row["bpf"]["cut_ack_drained"],
+            "cut_timeout": fc_row["bpf"]["cut_timeout"],
+            "ecn_ce_rx": fc_row["bpf"]["ecn_ce_rx"],
+            "mptcp_joins": mp_row["transport"].get("mptcp_joins", 0),
+        }
     save(ROOT / "verification.json", verification)
     print("stage: overhead check", file=sys.stderr, flush=True)
 
@@ -1296,6 +1627,26 @@ def main():
         schedule = [
             ("elephant-pairs", "tcp-bulk", sat_treatments),
             ("skewed-permutation", "tcp-bulk", sat_treatments),
+        ]
+    elif profile == "flowcut":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "bbr"]
+        fc_treatments = [
+            "static-1",
+            "gap-5ms",
+            "bytes-only-64k",
+            "per-packet",
+            "flowcut-64k",
+            "flowcut-256k",
+            "flowcut-ecn",
+            "mptcp-4-static",
+            "mptcp-4-flowcut-ecn",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", fc_treatments),
+            ("skewed-permutation", "tcp-bulk", fc_treatments),
         ]
     elif profile == "full":
         reps = 2

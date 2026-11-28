@@ -6,6 +6,9 @@ from pathlib import Path
 from flowlet import (
     BPF_CONFIG_FMT,
     BPF_STATS_FMT,
+    FC_FLAG_ADAPTIVE_PAUSE,
+    FC_FLAG_ECN_TRIGGER,
+    MODE_FLOWCUT,
     MODE_FLOWLET,
     OUTER_DPORT,
     SPFL_HEADER,
@@ -16,6 +19,7 @@ from flowlet import (
     pack_bpf_config,
     parse_bpftool_percpu_stats,
     parse_flowlet_pcap,
+    parse_mptcp_netstat,
     traffic_pairs,
 )
 
@@ -72,11 +76,39 @@ class FlowletHarnessTests(unittest.TestCase):
         raw = pack_bpf_config(
             MODE_FLOWLET, gap_ns=2_000_000, max_bytes=65536, seed=7, generation=3
         )
-        self.assertEqual(len(raw), 32)
+        self.assertEqual(len(raw), 64)
         self.assertEqual(
             BPF_CONFIG_FMT.unpack(raw),
-            (2_000_000, 65536, MODE_FLOWLET, 7, 3, OUTER_DPORT, 0),
+            (
+                2_000_000,
+                65536,
+                0,
+                20_000_000,
+                15_000_000,
+                MODE_FLOWLET,
+                0,
+                7,
+                3,
+                OUTER_DPORT,
+                0,
+                0,
+            ),
         )
+        fc_raw = pack_bpf_config(
+            MODE_FLOWCUT,
+            max_bytes=131072,
+            pause_ns=3_000_000,
+            max_drain_ns=12_000_000,
+            cooldown_ns=10_000_000,
+            flags=FC_FLAG_ECN_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE,
+            seed=9,
+            generation=5,
+        )
+        self.assertEqual(len(fc_raw), 64)
+        unpacked = BPF_CONFIG_FMT.unpack(fc_raw)
+        self.assertEqual(unpacked[5], MODE_FLOWCUT)
+        self.assertEqual(unpacked[6], FC_FLAG_ECN_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE)
+        self.assertEqual(unpacked[2], 3_000_000)
 
     def test_parse_bpftool_percpu_formatted_and_raw(self):
         formatted = {
@@ -92,6 +124,11 @@ class FlowletHarnessTests(unittest.TestCase):
                             "per_pkt_switches": 0,
                             "rx_packets": 5,
                             "errors": 0,
+                            "cut_armed": 3,
+                            "cut_ack_drained": 2,
+                            "cut_timeout": 1,
+                            "ecn_ce_rx": 4,
+                            "cong_triggers": 2,
                         },
                     },
                     {
@@ -104,6 +141,11 @@ class FlowletHarnessTests(unittest.TestCase):
                             "per_pkt_switches": 0,
                             "rx_packets": 15,
                             "errors": 0,
+                            "cut_armed": 5,
+                            "cut_ack_drained": 4,
+                            "cut_timeout": 0,
+                            "ecn_ce_rx": 6,
+                            "cong_triggers": 1,
                         },
                     },
                 ]
@@ -114,14 +156,38 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertEqual(got["gap_switches"], 5)
         self.assertEqual(got["byte_switches"], 5)
         self.assertEqual(got["rx_packets"], 20)
+        self.assertEqual(got["cut_armed"], 8)
+        self.assertEqual(got["cut_ack_drained"], 6)
+        self.assertEqual(got["cut_timeout"], 1)
+        self.assertEqual(got["ecn_ce_rx"], 10)
+        self.assertEqual(got["cong_triggers"], 3)
 
-        raw_bytes = [f"0x{b:02x}" for b in BPF_STATS_FMT.pack(7, 700, 1, 2, 3, 4, 0)]
+        raw_bytes = [
+            f"0x{b:02x}"
+            for b in BPF_STATS_FMT.pack(7, 700, 1, 2, 3, 4, 0, 11, 10, 1, 9, 5)
+        ]
         got_raw = parse_bpftool_percpu_stats(
             {"values": [{"cpu": 0, "value": raw_bytes}]}
         )
         self.assertEqual(got_raw["tx_packets"], 7)
         self.assertEqual(got_raw["per_pkt_switches"], 3)
         self.assertEqual(got_raw["errors"], 0)
+        self.assertEqual(got_raw["cut_armed"], 11)
+        self.assertEqual(got_raw["cut_ack_drained"], 10)
+        self.assertEqual(got_raw["ecn_ce_rx"], 9)
+        self.assertEqual(got_raw["cong_triggers"], 5)
+
+    def test_parse_mptcp_netstat(self):
+        sample = (
+            "TcpExt: SyncookiesSent\n"
+            "TcpExt: 0\n"
+            "MPTcpExt: MPCapableSYNTX MPJoinSynTx MPJoinAckRx\n"
+            "MPTcpExt: 4 12 11\n"
+        )
+        parsed = parse_mptcp_netstat(sample)
+        self.assertEqual(parsed["MPCapableSYNTX"], 4)
+        self.assertEqual(parsed["MPJoinSynTx"], 12)
+        self.assertEqual(parsed["MPJoinAckRx"], 11)
 
     def test_extract_bpf_prog_id(self):
         self.assertEqual(

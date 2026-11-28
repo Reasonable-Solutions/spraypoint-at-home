@@ -70,6 +70,9 @@ neither harness establishes statistical confidence or performance thresholds.
 See [performance measurements](docs/performance.md) for the first optimization results.
 See the [128-router parameter sweep](docs/sweeps/README.md) for construction
 reliability, load/path tradeoffs, elephant-flow sensitivity, and transient update loops.
+See [flowlet, FlowCut, and MPTCP VM experiments](docs/flowlets.md) and
+[literature and related work](docs/literature.md) for the host-side `tc` eBPF
+dataplane experiments and references.
 
 Tests cover every single cube link/router failure, restoration, stale FIB drops,
 all-choice pointing termination, reconciliation retries after partial application,
