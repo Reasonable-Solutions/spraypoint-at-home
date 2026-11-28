@@ -1,6 +1,6 @@
 # Part 5: The Flat-Optimum Trap — Why Min-Max LP Weights Maximize Variance (and How Coarsening Rescues Elephants)
 
-*Part 5 of [SprayPoint at Home](README.md). Previous: [Part 4: Why More Paths Can Make Your Network 50% Worse](04-more-paths-higher-load.md).*
+*Part 5 of [SprayPoint at Home](./). Previous: [Part 4: Why More Paths Can Make Your Network 50% Worse](04-more-paths-higher-load.md).*
 
 By [Part 4](04-more-paths-higher-load.md), it was tempting to write off SprayPoint on dense traffic matrices like all-pairs: it burned ~60% more hop-capacity work than `SPF-ECMP` and lost peak utilization by 27–54%.
 
@@ -12,7 +12,7 @@ Dissecting that question turned into an eight-study chain (`allocation-bound-v1`
 
 ## Step 1: Separating the path set from the weights (`allocation-bound-v1`)
 
-In [`allocation-bound-v1/README.md`](../docs/sweeps/allocation-bound-v1/README.md), I took the 64 frozen cases from our 4-fixture deep panel (`grid16`, `irregular16`, `bridge32`, and `regular16` degree-6) and defined four quantities for every case:
+In [`allocation-bound-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-bound-v1/README.md), I took the 64 frozen cases from our 4-fixture deep panel (`grid16`, `irregular16`, `bridge32`, and `regular16` degree-6) and defined four quantities for every case:
 
 - **$P$ (Physical fractional optimum):** Minimum peak directional utilization achievable over *all* physical directed edges in the graph.
 - **$A$ (Permitted-FIB fractional optimum):** Minimum peak directional utilization achievable using *only* positive-weight transitions in the actual installed `(router, Spray|Pointing, destination)` FIB state machine. (Because remaining permitted hops depend only on `(router, context, destination)`, one compact flow commodity per destination is exact—no path enumeration or truncation required!)
@@ -44,18 +44,18 @@ SprayPoint wasn’t losing all-pairs because its two-context DAG banned good pat
 
 ## Step 2: Installing LP & QP weights—and hitting an invisible wall
 
-Naturally, the next move was to **install those optimal LP split ratios as integer nexthop weights** (`total = 65,536` per group via largest-remainder rounding, minimum weight `1`, splitting shared groups where `Spray` and `Pointing` wanted different ratios) and run the exact same 512 hash draws through the simulator ([`allocation-weights-v1/README.md`](../docs/sweeps/allocation-weights-v1/README.md)).
+Naturally, the next move was to **install those optimal LP split ratios as integer nexthop weights** (`total = 65,536` per group via largest-remainder rounding, minimum weight `1`, splitting shared groups where `Spray` and `Pointing` wanted different ratios) and run the exact same 512 hash draws through the simulator ([`allocation-weights-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-v1/README.md)).
 
 The good news:
 - **$E / A$ dropped to `1.000` everywhere** (worst quantization error `1.6e-4`).
 - **Mean hop count dropped automatically** in 28/32 SprayPoint cases (from `2.63 → 1.78` hops on `regular16` all-pairs—the LP stopped spraying traffic onto useless detours!).
 - **Realized mean peak $R$ dropped in 30/32 cases** (by up to 47%).
 
-**The surprise:** Even as total $R/P$ improved, **the finite-flow realization factor $R/E$ got *sharply worse* in 19/32 cases!** On the degree-6 permutation witness, $R/E$ jumped from `2.001 → 2.850` on equal flows and from **`2.703 → 4.106`** on an 80% elephant! Going to 16 flows/pair ([`allocation-weights-count-v1/README.md`](../docs/sweeps/allocation-weights-count-v1/README.md)) shrank equal-flow noise proportionally under both weightings, left the installed $R/E$ penalty intact, and barely moved elephant flows at all (`4.106 → 4.040`).
+**The surprise:** Even as total $R/P$ improved, **the finite-flow realization factor $R/E$ got *sharply worse* in 19/32 cases!** On the degree-6 permutation witness, $R/E$ jumped from `2.001 → 2.850` on equal flows and from **`2.703 → 4.106`** on an 80% elephant! Going to 16 flows/pair ([`allocation-weights-count-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-count-v1/README.md)) shrank equal-flow noise proportionally under both weightings, left the installed $R/E$ penalty intact, and barely moved elephant flows at all (`4.106 → 4.040`).
 
 Why did LP weights inflate $R/E$? My first two hypotheses were geometric:
-1. *Maybe HiGHS picked a degenerate LP vertex with unnecessarily long paths?* In [`allocation-weights-slack-v1/README.md`](../docs/sweeps/allocation-weights-slack-v1/README.md), I solved 96 stage-2 LPs minimizing total hop-work subject to $z \le (1 + s) z^*$ for $s \in \{0, 2\%, 5\%, 10\%\}$. Zero-slack hop minimization shaved `1.6%` off $R/P$ (`1.474 → 1.451`), and every positive slack cost more in $E$ than it gained in $R/E$.
-2. *Maybe min-max LPs create a wide "plateau" of 23 tied edges, so taking the maximum over 23 noisy edges inflates the peak?* In [`allocation-weights-quadratic-v1/README.md`](../docs/sweeps/allocation-weights-quadratic-v1/README.md), I added `Clarabel 0.11.1` and solved 96 convex QPs minimizing plateau energy $\sum_e (z_e / z^*)^2 + \alpha \cdot \text{hops}$ (KKT residuals $\le 2.2 \times 10^{-8}$). The QP knocked out **one-third to two-thirds** of near-maximum edges (`22.8 → 15.1 → 9.0` edges within 5% of peak)—**and $R/P$ didn’t budge (`1.454` vs. `1.451`)!**
+1. *Maybe HiGHS picked a degenerate LP vertex with unnecessarily long paths?* In [`allocation-weights-slack-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-slack-v1/README.md), I solved 96 stage-2 LPs minimizing total hop-work subject to $z \le (1 + s) z^*$ for $s \in \{0, 2\%, 5\%, 10\%\}$. Zero-slack hop minimization shaved `1.6%` off $R/P$ (`1.474 → 1.451`), and every positive slack cost more in $E$ than it gained in $R/E$.
+2. *Maybe min-max LPs create a wide "plateau" of 23 tied edges, so taking the maximum over 23 noisy edges inflates the peak?* In [`allocation-weights-quadratic-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-quadratic-v1/README.md), I added `Clarabel 0.11.1` and solved 96 convex QPs minimizing plateau energy $\sum_e (z_e / z^*)^2 + \alpha \cdot \text{hops}$ (KKT residuals $\le 2.2 \times 10^{-8}$). The QP knocked out **one-third to two-thirds** of near-maximum edges (`22.8 → 15.1 → 9.0` edges within 5% of peak)—**and $R/P$ didn’t budge (`1.454` vs. `1.451`)!**
 
 Look at the absolute realization excess $(R - E)/P$ across all four expected-load optimizers on the 24 non-bridge SprayPoint cases (4 equal flows/pair):
 
@@ -72,7 +72,7 @@ Four convex objectives—and $(R - E)/P$ was practically an invariant!
 
 Before blaming randomness, I had to check whether four discrete flows simply *can’t* pack cleanly onto the permitted paths without overshooting the fractional LP by ~50%.
 
-In [`unsplittable-oracle-v1/README.md`](../docs/sweeps/unsplittable-oracle-v1/README.md), we enumerated every complete permitted path per case (16 to 8,012 paths, zero truncation) and solved **192 integer multicommodity-flow MILPs** in HiGHS to find $D$, the best deterministic single-path assignment per flow:
+In [`unsplittable-oracle-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/unsplittable-oracle-v1/README.md), we enumerated every complete permitted path per case (16 to 8,012 paths, zero truncation) and solved **192 integer multicommodity-flow MILPs** in HiGHS to find $D$, the best deterministic single-path assignment per flow:
 
 - For **equal flows**, $D / A$ is only **`1.055–1.057`** at 4 flows/pair and **`1.022`** at 16 flows/pair! Even better, the single luckiest draw out of 512 random hash seeds landed within **6%** of the integer oracle (`1.065×`). Discreteness wasn’t the problem—random hash placement ($R / D = 1.26\text{–}1.28\times$ under LP weights, `1.73×` under calculated weights) was!
 - For **80% elephants**, the discrete floor itself jumped ($D / A = 1.22\text{–}1.26$ panel-wide, and **`3.60×`** on degree-6 permutation), because an indivisible giant flow cannot split across branches.
@@ -91,7 +91,7 @@ Look at $q(1 - q)$. **Bernoulli variance is zero at $q \in \{0, 1\}$ and reaches
 
 A min-max LP—or a sum-of-squares QP—lowers expected peak load precisely by *splitting flow across parallel branches* (`50/50`, `33/33/33`), parking ~350 split groups **right near the variance-maximizing interior of the allocation polytope**! No objective written purely in terms of expected edge loads $U_e$ can shrink $(R - E)/P$, because $(R - E)/P$ is driven by $\sum q(1-q)$, which is *concave* (combinatorial/sparse) in the split ratios.
 
-In [`allocation-variance-v1/README.md`](../docs/sweeps/allocation-variance-v1/README.md), I tested that mechanism directly across **983,040 realizations** and **224 restricted LP solves**: drop any outgoing split share below $\tau \in \{0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50\}$ (always retaining the largest branch so every destination stays reachable, and keeping minimum integer weight `1/65536` so zero nexthops are removed from the FIB), then re-solve the min-max LP on the surviving support (`resolve-τ`):
+In [`allocation-variance-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-variance-v1/README.md), I tested that mechanism directly across **983,040 realizations** and **224 restricted LP solves**: drop any outgoing split share below $\tau \in \{0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50\}$ (always retaining the largest branch so every destination stays reachable, and keeping minimum integer weight `1/65536` so zero nexthops are removed from the FIB), then re-solve the min-max LP on the surviving support (`resolve-τ`):
 
 | Installed weighting (non-bridge stratum) | $E/A$ | $R/E$ (4 IDs) | $(R-E)/P$ (Equal, 4 IDs) | $(R-E)/P$ (Elephant, 16 IDs) | Combined $R/P$ (4 IDs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -113,13 +113,13 @@ Look at what happened:
 
 Looking at the table above, a tempting improvement jumped off the page: *why apply $\tau$ uniformly across the whole network and pay expected-load cost on quiet links? Only coarsen states feeding near-peak "risk edges"!*
 
-I preregistered that exact hypothesis in [`allocation-selective-v1/README.md`](../docs/sweeps/allocation-selective-v1/README.md) across 2,304 restricted LPs and 2,424,832 realizations—**and refuted it flatly.**
+I preregistered that exact hypothesis in [`allocation-selective-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-selective-v1/README.md) across 2,304 restricted LPs and 2,424,832 realizations—**and refuted it flatly.**
 
 Single-pass selective gating never beat uniform `resolve-10` at either 4 IDs (`1.5257` vs. `1.5241`) or 16 IDs (`1.4355` vs. `1.4353`). Excluding ~65% of edges saved only **2.3–7.2%** of the expected-load penalty, because states that don’t feed near-peak edges carry almost no expected-load penalty *and* almost no peak-variance benefit when coarsened!
 
 Then I realized why a *single* pass got stuck. When Pass 1 coarsens states feeding the original peak and re-solves the LP, **concentrated flow shifts onto different links and creates a *new* peak outside Pass 1’s risk set!** A one-shot gate keeps squeezing the old peak while leaving the new peak noisy.
 
-In [`allocation-iterated-v1/README.md`](../docs/sweeps/allocation-iterated-v1/README.md) (4,608 LPs, **3,211,264 realizations**), we recomputed the risk set after each pass while monotonically shrinking support up to 6 passes:
+In [`allocation-iterated-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-iterated-v1/README.md) (4,608 LPs, **3,211,264 realizations**), we recomputed the risk set after each pass while monotonically shrinking support up to 6 passes:
 
 - **At 4 flows/pair, iterating reversed the refutation completely:** **12 out of 12** gating chains beat their own Pass 1, the best fixed chain (`mean-005-20-p6`) reached **`1.5076`** (beating uniform `1.5241` while hitting $R/E = 1.240$ at only $E/A = 1.113$, versus uniform needing $E/A = 1.308$ to get there!), and `mean + k·sd` selection achieved **`1.5007` leave-one-case-out** (`18/24` cases improved, `-3.63%` below flat min-max; `1.5005` using transferred $k = 1.5$ with zero refitting).
 - **At 16 flows/pair, our preregistered transfer protocol said "no win":** Transferred $k = 1.5$ scored `1.4177` versus uniform’s `1.4152`. Refitting $k = 2.0$ on that stratum would have scored `1.4103` and looked like a win—so per protocol, we recorded `1.4103` as an unvalidated post-hoc number and reported 16 IDs as **refuted**.

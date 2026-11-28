@@ -45,6 +45,8 @@
               "target"
               ".git"
               ".jj"
+              ".github"
+              "blog"
               ".ruff_cache"
               ".agents"
               ".codex"
@@ -84,6 +86,26 @@
       in
       {
         packages = {
+          blog =
+            pkgs.runCommand "spraypoint-blog"
+              {
+                nativeBuildInputs = [
+                  pkgs.mdbook
+                  pkgs.mdbook-katex
+                ];
+              }
+              ''
+                mdbook build ${./blog} -d "$out"
+                rm -f "$out/book.toml"
+              '';
+          blog-serve = pkgs.writeShellApplication {
+            name = "spraypoint-blog-serve";
+            runtimeInputs = [
+              pkgs.mdbook
+              pkgs.mdbook-katex
+            ];
+            text = ''exec mdbook serve ./blog --open "$@"'';
+          };
           inherit spraypoint-sim;
           spraypointd = spraypoint-sim;
           default = spraypoint-sim;
@@ -622,6 +644,7 @@
             }
           );
         };
+        apps.blog = flake-utils.lib.mkApp { drv = self.packages.${system}.blog-serve; };
         apps.default = flake-utils.lib.mkApp { drv = spraypoint-sim; };
         formatter = pkgs.nixfmt-tree;
         checks = {
@@ -672,6 +695,7 @@
               buildPhaseCargoCommand = "cargo bench --workspace --all-features --no-run";
             }
           );
+          blog = self.packages.${system}.blog;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           flowlet-bpf = self.packages.${system}.flowlet-bpf;

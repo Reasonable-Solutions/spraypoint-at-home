@@ -1,6 +1,6 @@
 # Part 8: Ordered Chaos at Home — Flowlets, FlowCut, RFC 6040 ECN, and MPTCP in 638 Lines of `tc` eBPF
 
-*Part 8 (Finale) of [SprayPoint at Home](README.md). Previous: [Part 7: Changing Engines in Mid-Air](07-changing-engines-in-mid-air.md).*
+*Part 8 (Finale) of [SprayPoint at Home](./). Previous: [Part 7: Changing Engines in Mid-Air](07-changing-engines-in-mid-air.md).*
 
 Across Parts 3–7, millions of flow simulations converged on one sharp thesis:
 
@@ -9,7 +9,7 @@ Across Parts 3–7, millions of flow simulations converged on one sharp thesis:
 
 In simulation, changing `--flows-per-pair` from `1` to `16` or `64` fixes that instantly. In a real datacenter or homelab cluster, applications open **one TCP socket** (`iperf3`, `nccl` single-ring, storage replication, `ssh`) and blast a continuous stream of bytes. Five-tuple ECMP pins every packet of that socket to one path.
 
-So for the finale of this project, I took three 2026 multipath transport ideas—**idle/byte flowlets**, **ACK-confirmed FlowCut drain-and-switch** ([*FlowCut Switching*, 2026](https://spcl.inf.ethz.ch/Publications/.pdf/Flowcut_Latest.pdf)), and **ordered multipath subflows / queue-bounded packet spraying** ([*Ordered Chaos*, Bonato et al., SC26](https://spcl.inf.ethz.ch/Publications/.pdf/bonato-ordered-chaos.pdf); [*Rondo*, arXiv:2611.04594](https://arxiv.org/abs/2611.04594))—implemented them in **638 lines of host-side `tc` eBPF** ([`nix/flowlet/flowlet.bpf.c`](../nix/flowlet/flowlet.bpf.c)) plus Linux 6.18 MPTCP, and threw real UDP, TCP CUBIC, DCTCP, and BBR traffic across 16- and 32-router degree-6 KVM fabrics ([`docs/flowlets.md`](../docs/flowlets.md), [`docs/literature.md`](../docs/literature.md)).
+So for the finale of this project, I took three 2026 multipath transport ideas—**idle/byte flowlets**, **ACK-confirmed FlowCut drain-and-switch** ([*FlowCut Switching*, 2026](https://spcl.inf.ethz.ch/Publications/.pdf/Flowcut_Latest.pdf)), and **ordered multipath subflows / queue-bounded packet spraying** ([*Ordered Chaos*, Bonato et al., SC26](https://spcl.inf.ethz.ch/Publications/.pdf/bonato-ordered-chaos.pdf); [*Rondo*, arXiv:2611.04594](https://arxiv.org/abs/2611.04594))—implemented them in **638 lines of host-side `tc` eBPF** ([`nix/flowlet/flowlet.bpf.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/flowlet.bpf.c)) plus Linux 6.18 MPTCP, and threw real UDP, TCP CUBIC, DCTCP, and BBR traffic across 16- and 32-router degree-6 KVM fabrics ([`docs/flowlets.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md), [`docs/literature.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/literature.md)).
 
 The results simultaneously **validated** our simulator’s elephant/all-pairs physics—reaching **3.24× `SPF-ECMP` with 16 sockets**, **1.97× on a single 8-subflow MPTCP socket with shallow ECN**, and **1.68× on a single sprayed TCP socket**—and **exposed a crucial divergence between fixed-demand headroom and closed-loop elastic TCP**.
 
@@ -19,7 +19,7 @@ The results simultaneously **validated** our simulator’s elephant/all-pairs ph
 
 I didn’t want to cheat by replacing router forwarding with eBPF. All 16 routers in the KVM fabric (`regular/16/6, seed=1, p=2, h=2, levels=1`) run **100% unmodified Linux 6.18 kernel FIBs** programmed by `spraypointd` (tables `10000` / `10001`, shared nexthop groups, `fib_multipath_hash_policy=1`).
 
-Instead, each *host* namespace attaches [`flowlet.bpf.c`](../nix/flowlet/flowlet.bpf.c) to `eth0` via `tc clsact` (always returning `TC_ACT_OK`):
+Instead, each *host* namespace attaches [`flowlet.bpf.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/flowlet.bpf.c) to `eth0` via `tc clsact` (always returning `TC_ACT_OK`):
 
 1. **`tc/egress`:** Looks up the inner IPv4 5-tuple in a 65,536-entry LRU BPF map, updates `flowlet_id` according to the active switching mode (`STATIC`, `FLOWLET`, `PER_PACKET`, or `FLOWCUT`), prepends a 28-byte outer IPv4+UDP header (`dport = 4799`, `sport = 0x8000 | (mix64(seed, flowlet_id, 5-tuple) & 0x7fff)`), copies inner ECN bits (`outer_ip->tos = inner_tos & 0x03`) per **RFC 6040** so router `fq_codel` queues can mark Congestion Experienced (`CE`), and calls `bpf_set_hash_invalid(skb)` so downstream routers hash the new outer UDP source port!
 2. **`tc/ingress`:** Strips the 28-byte outer IPv4+UDP header on `dport = 4799`, propagates any outer `CE` mark (`0x03`) back onto the inner IPv4 header with incremental checksum update (`bpf_l3_csum_replace`), and inspects returning TCP `ACK`s against the shared `flow_map`!
@@ -53,7 +53,7 @@ In our first 25 Mbit/s run (`result-flowlet-tcp-sat`), `netem` inherited a 2,000
 
 ## Finding 2: Colliding TCP elephants — up to 1.97× single-socket (and 3.24× multi-socket) wins, and why FlowCut $\neq$ MPTCP
 
-Look at what happens on **`elephant-pairs`** (colliding heavy TCP senders on `regular/16/6` with `25 Mbit/s` links) across our initial [`flowlet-regular-16-flowcut`](../docs/flowlets.md) matrix and subsequent tuning matrices (`ordered-chaos` and shallow-ECN `dctcp-mptcp`):
+Look at what happens on **`elephant-pairs`** (colliding heavy TCP senders on `regular/16/6` with `25 Mbit/s` links) across our initial [`flowlet-regular-16-flowcut`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md) matrix and subsequent tuning matrices (`ordered-chaos` and shallow-ECN `dctcp-mptcp`):
 
 | Treatment (`elephant-pairs`, CUBIC, 25 Mbit/s ECN links) | SprayPoint Goodput | `SPF-ECMP` Goodput | SprayPoint Peak Util | SprayPoint Retx / Reord |
 | --- | ---: | ---: | ---: | --- |
@@ -83,7 +83,7 @@ Every mechanism in this table tells a clear physical story:
 
 ## Finding 3: Pure ECN-only `FlowCut` wins the switching crown—and elastic TCP pushes back
 
-Now look at **`skewed-permutation`** ([`docs/flowlets.md`](../docs/flowlets.md)), where all 16 pairs transfer simultaneously (20% heavy elephant pairs, 80% lighter pairs sharing the same 25 Mbit/s fabric):
+Now look at **`skewed-permutation`** ([`docs/flowlets.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md)), where all 16 pairs transfer simultaneously (20% heavy elephant pairs, 80% lighter pairs sharing the same 25 Mbit/s fabric):
 
 - **Within SprayPoint, pure ECN-only FlowCut (`gap_ns = 0`) beats *every* other mode—including `static-16` and MPTCP—across CUBIC, DCTCP, and BBR!**
   - Blind byte-triggered `flowcut-64k` pauses healthy flows constantly and collapses SprayPoint CUBIC goodput from `173.52 Mbps` (`static-1`) down to **`71.25 Mbps`**.

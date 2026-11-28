@@ -1,12 +1,12 @@
 # Part 4: Why More Paths Can Make Your Network 50% Worse — Demand Matrices, Flow Granularity, and the Size Myth
 
-*Part 4 of [SprayPoint at Home](README.md). Previous: [Part 3: Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md).*
+*Part 4 of [SprayPoint at Home](./). Previous: [Part 3: Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md).*
 
-If you look at path diversity alone, SprayPoint on small networks looks like a triumph. Across the 125 supported graphs in our initial small-network traffic panel at $(p, h, \ell) = (2, 2, 1)$, SprayPoint exposed an average of **4.16 FIB-permitted paths** (and **2.85 edge-disjoint paths**) per endpoint pair, compared to **1.32** for `SPF-ECMP` ([`clickhouse-findings.md`](../docs/sweeps/small-v1/clickhouse-findings.md)).
+If you look at path diversity alone, SprayPoint on small networks looks like a triumph. Across the 125 supported graphs in our initial small-network traffic panel at $(p, h, \ell) = (2, 2, 1)$, SprayPoint exposed an average of **4.16 FIB-permitted paths** (and **2.85 edge-disjoint paths**) per endpoint pair, compared to **1.32** for `SPF-ECMP` ([`clickhouse-findings.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/clickhouse-findings.md)).
 
 Yet across those exact same all-pairs runs, SprayPoint’s peak link utilization was **49.8% higher than `SPF-ECMP`**—losing in **every single graph**.
 
-Even wilder: take $K_8$, the complete 8-router clique with all 28 links present ([`tiny-exemplars-v1/README.md`](../docs/sweeps/tiny-exemplars-v1/README.md)). At `(2, 2, 1)`:
+Even wilder: take $K_8$, the complete 8-router clique with all 28 links present ([`tiny-exemplars-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/tiny-exemplars-v1/README.md)). At `(2, 2, 1)`:
 - With **16 equal flows/pair permutation traffic**, SprayPoint cuts peak link load in half (**`0.500× ECMP`**).
 - With **1 flow/pair permutation traffic** on the exact same FIB, SprayPoint **doubles** peak link load (**`2.000× ECMP`**).
 - With **16 equal flows/pair all-pairs traffic** on the exact same FIB, SprayPoint increases peak link load by **181%** (**`2.813× ECMP`**).
@@ -21,7 +21,7 @@ Answering both questions took an exact algebraic identity, a controlled `n=8, de
 
 Counting available paths hides a basic conservation law: **every non-shortest detour consumes extra link capacity somewhere in the fabric.**
 
-In [`edge-ensemble-v1/README.md`](../docs/sweeps/edge-ensemble-v1/README.md), I built an exact memoized FIB walker (`spraypoint-experiments edge-ensemble`) that computes each directed link $e$’s expected utilization $U_e$ under independent weighted nexthop choices—without Monte Carlo noise or exhaustive path enumeration.
+In [`edge-ensemble-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/edge-ensemble-v1/README.md), I built an exact memoized FIB walker (`spraypoint-experiments edge-ensemble`) that computes each directed link $e$’s expected utilization $U_e$ under independent weighted nexthop choices—without Monte Carlo noise or exhaustive path enumeration.
 
 Define two numbers for any routing strategy and demand matrix:
 1. **Capacity cost $C = \sum_e U_e$:** Total capacity-normalized edge work across all directed links (with uniform link capacities, offered demand $\times$ demand-weighted mean hop count).
@@ -44,7 +44,7 @@ That single table explains the entire mystery:
 - **SprayPoint always pays the detour tax up front:** Regardless of whether you send all-pairs, hub, or permutation traffic, SprayPoint’s initial spray hop plus pointing DAG stretches paths enough to burn **~61% more total link capacity** ($C \approx 1.61\times$).
 - **All-pairs gets zero concentration payback:** Uniform all-pairs traffic *already* loads an `SPF-ECMP` regular graph fairly evenly (`peak-to-mean = 1.48`). Spraying detours onto 61% more hops achieves zero de-concentration ($Q = 1.017$), so peak utilization rises by the full detour tax (`1.64×`).
 - **Permutation gets a massive 55% concentration drop:** Sparse permutation matrices create hot shortest-path collisions under `SPF-ECMP` (`peak-to-mean = 5.10` on a 64-router witness, vs. `2.35` under SprayPoint). Cutting $Q$ to `0.450×` easily pays back the `1.606×` detour tax, yielding a **28% lower expected peak (`0.722×`)**.
-- **Bridged bottlenecks are immune to internal diversity:** On our bridged-regular negative controls (two degree-4 halves joined by one cut link), switching $h: 1 \to 2$ exposed **45% more sampled paths** while changing the peak-load ratio by **0.0%**—because every cross-half path still has to cross the bridge ([`allocation-scale-v1/README.md`](../docs/sweeps/allocation-scale-v1/README.md)).
+- **Bridged bottlenecks are immune to internal diversity:** On our bridged-regular negative controls (two degree-4 halves joined by one cut link), switching $h: 1 \to 2$ exposed **45% more sampled paths** while changing the peak-load ratio by **0.0%**—because every cross-half path still has to cross the bridge ([`allocation-scale-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-scale-v1/README.md)).
 
 When I froze six brand-new non-isomorphic degree-6 graphs before routing (`ensemble-holdout-v1`), the exact same split held out of sample: permutation lost at 1 flow/pair (`1.428×`), crossed parity between 4 (`1.068×`) and 8 flows/pair (**`0.923×`**), and reached **`0.859×`** at 16 flows/pair (winning 84.4% of cells), while all-pairs stayed pinned around `1.58×`.
 
@@ -54,7 +54,7 @@ When I froze six brand-new non-isomorphic degree-6 graphs before routing (`ensem
 
 Even 16 flow IDs per pair only help if the flows carry comparable weight.
 
-In [`weighted-transfer-v1/README.md`](../docs/sweeps/weighted-transfer-v1/README.md), I held every endpoint pair’s total demand strictly constant while comparing 16 equal flows (`1/16` each) against **one 80%-elephant flow + 15 mouse flows** (`4/3`% each). Because ECMP hashes packet headers rather than byte counts, **every single one of the 256 flows traverses the exact same physical path in both runs**—and the expected edge-load profile $E$ is bit-for-bit identical!
+In [`weighted-transfer-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/weighted-transfer-v1/README.md), I held every endpoint pair’s total demand strictly constant while comparing 16 equal flows (`1/16` each) against **one 80%-elephant flow + 15 mouse flows** (`4/3`% each). Because ECMP hashes packet headers rather than byte counts, **every single one of the 256 flows traverses the exact same physical path in both runs**—and the expected edge-load profile $E$ is bit-for-bit identical!
 
 On a 4×4 grid (`witness-equal-case.json` vs. `witness-elephant-case.json`), changing *only* those flow weights flipped SprayPoint’s peak-load ratio from **`0.652× ECMP` (a 35% win) to `1.193× ECMP` (a 19% loss)**. At $k = 16$ flows with one 80% elephant, the inverse-Herfindahl effective flow count per pair ($1 / \sum s_i^2$) collapses from `16.0` all the way down to **`1.556`**.
 
@@ -62,7 +62,7 @@ On a 4×4 grid (`witness-equal-case.json` vs. `witness-elephant-case.json`), cha
 
 ## Two distinct ways SprayPoint loses on small networks (`n8/d4`)
 
-In [`n8-controls-v1/README.md`](../docs/sweeps/n8-controls-v1/README.md), [`n8-granularity-v1/README.md`](../docs/sweeps/n8-granularity-v1/README.md), and [`n8-matrices-v1/README.md`](../docs/sweeps/n8-matrices-v1/README.md), we isolated eight 8-router, degree-4 regular slots at `(2, 2, 1)`—keeping the physical graphs, routing seeds, and FIB digests strictly unchanged—and swept 1, 4, 16, and 64 equal flows/pair across four demand shapes (128 hash draws + 128 independent-choice draws per cell):
+In [`n8-controls-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/n8-controls-v1/README.md), [`n8-granularity-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/n8-granularity-v1/README.md), and [`n8-matrices-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/n8-matrices-v1/README.md), we isolated eight 8-router, degree-4 regular slots at `(2, 2, 1)`—keeping the physical graphs, routing seeds, and FIB digests strictly unchanged—and swept 1, 4, 16, and 64 equal flows/pair across four demand shapes (128 hash draws + 128 independent-choice draws per cell):
 
 | Traffic matrix (`n=8, d=4`, fixed `(2,2,1)` FIBs) | 4 flows/pair | 16 flows/pair | 64 flows/pair | Expected-peak ratio ($E$) |
 | --- | ---: | ---: | ---: | ---: |
@@ -86,7 +86,7 @@ Finer flow splitting can recover a good expected allocation; it can **never** re
 
 Maybe small networks are just noisy, and above some router count $N$ SprayPoint settles into reliable wins?
 
-To test that directly without cherry-picking, [`regime-v1/README.md`](../docs/sweeps/regime-v1/README.md) froze a preregistered discovery/validation campaign (`analysis/regime-v1.json`) spanning **nine network sizes** ($n \in \{8, 12, 16, 24, 32, 48, 64, 128, 256\}$), **four degrees** ($3, 4, 6, 8$), and **four structural treatments** (`short-switch`, `long-switch`, `weakly-modular` 2-bridge halves, and `moderately-modular` halves):
+To test that directly without cherry-picking, [`regime-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/regime-v1/README.md) froze a preregistered discovery/validation campaign (`analysis/regime-v1.json`) spanning **nine network sizes** ($n \in \{8, 12, 16, 24, 32, 48, 64, 128, 256\}$), **four degrees** ($3, 4, 6, 8$), and **four structural treatments** (`short-switch`, `long-switch`, `weakly-modular` 2-bridge halves, and `moderately-modular` halves):
 
 - **1,120** requested graph slots $\to$ **1,040** generated $\to$ **950 distinct non-isomorphic `nauty` shapes**.
 - Strict cohort isolation: parameter tuples `(p, h, ℓ)` were selected *only* on discovery graphs (minimizing the worst-state p95 peak ratio across intact, link-down, and node-down states). Validation lineages intersecting discovery shapes or any historical repo fixture were **blacklisted** from robustness claims.
@@ -107,7 +107,7 @@ Fitting fixed $\alpha = 1$ ridge regressions on discovery lineages and scoring h
 - **`Structure + degree` + parameter controls:** held-out RMSE = **`0.0885`**
 - **`Combined` (`Size + structure + degree`):** held-out RMSE = **`0.0872`**
 
-And our dedicated failure replication series ([`failure-demand-placement-v1/README.md`](../docs/sweeps/failure-demand-placement-v1/README.md)) drove the separation home: across 32 connectivity-preserving edge/router failures, 4 routing seeds, and 3 heavy-demand placements, degree-6 regular graphs won **192/192** failed comparisons under equal flows (`0.573–0.971`), dropped to **58/192** (with **0/16** universally winning graph/failure cells!) under `elephant80` flows, and fell to **9/192** (equal) and **0/192** (elephant) on bridged topologies.
+And our dedicated failure replication series ([`failure-demand-placement-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/failure-demand-placement-v1/README.md)) drove the separation home: across 32 connectivity-preserving edge/router failures, 4 routing seeds, and 3 heavy-demand placements, degree-6 regular graphs won **192/192** failed comparisons under equal flows (`0.573–0.971`), dropped to **58/192** (with **0/16** universally winning graph/failure cells!) under `elephant80` flows, and fell to **9/192** (equal) and **0/192** (elephant) on bridged topologies.
 
 ---
 

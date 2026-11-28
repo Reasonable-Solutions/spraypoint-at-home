@@ -1,0 +1,12 @@
+# Summary
+
+[SprayPoint at Home](README.md)
+
+- [Implementing SprayPoint from Scratch](01-spraypoint-from-scratch.md)
+- [Same FIB, Real Packets (Linux, VPP, IS-IS)](02-same-fib-real-packets.md)
+- [Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md)
+- [Why More Paths Can Make Load 50% Worse](04-more-paths-higher-load.md)
+- [The Flat-Optimum Variance Trap](05-the-flat-optimum-trap.md)
+- [When Lower Prediction Error Lies](06-when-lower-error-lies.md)
+- [Changing Engines in Mid-Air (iGPU vs. CPU)](07-changing-engines-in-mid-air.md)
+- [Ordered Chaos at Home (eBPF, FlowCut, MPTCP)](08-ordered-chaos-at-home.md)

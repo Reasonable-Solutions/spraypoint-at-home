@@ -1,6 +1,6 @@
 # Part 1: Implementing AWS’s SprayPoint from Scratch (and Proving Every Hop Honest)
 
-*Part 1 of [SprayPoint at Home](README.md).*
+*Part 1 of [SprayPoint at Home](./).*
 
 In May 2026, AWS published [*RNG: Flat Datacenter Networks at Scale*](https://arxiv.org/html/2604.15261v3) (`arXiv:2604.15261v3`), describing how to replace multi-tier Clos trees with flat random-expander fabrics routed by an algorithm called **SprayPoint**.
 
@@ -45,7 +45,7 @@ Destination t
   OR   = Outer Ring: remaining nodes in t's connected component
 ```
 
-Three subtleties in Section 5 matter enormously when you turn prose into code ([`crates/spraypoint-core/src/routing.rs`](../crates/spraypoint-core/src/routing.rs)):
+Three subtleties in Section 5 matter enormously when you turn prose into code ([`crates/spraypoint-core/src/routing.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/routing.rs)):
 
 - **Simultaneous level selection, then union:** At waypoint level $i$, every parent in $\text{WP}_{i-1}$ independently ranks its unassigned neighbors and picks up to $p$ of them. Selections are unioned *only after the entire level finishes*, so two parents are allowed to pick the same node in $\text{WP}_i$.
 - **Cross-parent pointing:** When a node in $\text{WP}_i$ chooses its up-to-$h$ pointing nexthops into $\text{WP}_{i-1}$, it can pick *any* neighbor in $\text{WP}_{i-1}$, not just the parent(s) that originally recruited it.
@@ -61,12 +61,12 @@ On an 8-router cube or a damaged degree-4 graph, degenerate cases happen constan
 
 A tempting shortcut is to fall back to `SPF-ECMP` whenever SprayPoint gets stuck. **Don’t do that in a research prototype.** Silent fallbacks contaminate every downstream measurement: you think you’re measuring SprayPoint’s failure resilience when you’re actually measuring Dijkstra wearing a fake mustache.
 
-Version 1 of [`algorithm.md`](../docs/algorithm.md) makes two strict commitments:
+Version 1 of [`algorithm.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/algorithm.md) makes two strict commitments:
 
 1. **Typed `Unsupported` rejections, never fallback:** Under the default `Strict` policy, fewer than $p$ waypoint candidates returns `Unsupported { reason: "insufficient waypoint candidates" }`, and a non-empty `OR` with an empty `IR` returns `Unsupported { reason: "outer ring has no inner-ring target" }`. Failures never silently recompute `design_degree` or retune $\ell$.
 2. **A strict boundary between `Unsupported` and `InvalidForwarding`:** An `Unsupported` graph is an honest refusal to construct a FIB. If the calculator *does* emit a `ForwardingState`, that state must be 100% valid and loop-free across *every* possible ECMP choice—otherwise it’s a bug in my code (`InvalidForwarding`), not a property of the topology.
 
-To bootstrap a small deterministic test fixture that *does* pass strict construction under every single-link and single-router failure, I wrote a tiny seed scanner for the 8-node, degree-3 hypercube at $(p, h, \ell) = (1, 1, 1)$. Seed `72555` survived every single fault and became [`scenarios/cube.json`](../scenarios/cube.json)—explicitly documented as a feasibility fixture rather than proof that arbitrary small seeds succeed.
+To bootstrap a small deterministic test fixture that *does* pass strict construction under every single-link and single-router failure, I wrote a tiny seed scanner for the 8-node, degree-3 hypercube at $(p, h, \ell) = (1, 1, 1)$. Seed `72555` survived every single fault and became [`scenarios/cube.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scenarios/cube.json)—explicitly documented as a feasibility fixture rather than proof that arbitrary small seeds succeed.
 
 ---
 
@@ -74,7 +74,7 @@ To bootstrap a small deterministic test fixture that *does* pass strict construc
 
 How do you know a calculated `ForwardingState` has no forwarding loops?
 
-Tracing 256 random flows per host pair only tests the paths your hash function happened to visit. Instead, `spraypoint-core` separates route calculation from an **independent all-choices graph verifier** ([`crates/spraypoint-core/src/verify.rs`](../crates/spraypoint-core/src/verify.rs)).
+Tracing 256 random flows per host pair only tests the paths your hash function happened to visit. Instead, `spraypoint-core` separates route calculation from an **independent all-choices graph verifier** ([`crates/spraypoint-core/src/verify.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/verify.rs)).
 
 First, the verifier checks that every installed interface, link, neighbor, ingress context, and host prefix matches physical reality, and that physically disconnected components receive explicit `Unreachable` entries. Then, for each reachable destination host, it builds the reverse graph of *every* installed `Pointing` nexthop and strips sinks backward from the destination using Kahn’s algorithm:
 
@@ -112,7 +112,7 @@ To make reproducibility non-negotiable, nothing in `spraypoint-core` touches `De
 - All ranking and flow selection folds fields through SplitMix64’s exact wrapping finalizer (`mix(acc ^ (field + 1))`), breaking hash ties by numeric `Id`.
 - Canonical JSON serializes structs in fixed declaration order with `BTreeMap` keys and sorted semantic sets, streaming through a 64 KiB buffer directly into domain-separated `BLAKE3` so hashing a million-entry FIB never materializes a duplicate JSON syntax tree.
 
-With determinism locked down, I pointed `proptest` at the calculator and event runner ([`docs/testing.md`](../docs/testing.md)) under one iron rule: **never filter generated topologies by whether SprayPoint likes them.**
+With determinism locked down, I pointed `proptest` at the calculator and event runner ([`docs/testing.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/testing.md)) under one iron rule: **never filter generated topologies by whether SprayPoint likes them.**
 
 Across 1,024 generated path-plus-extra-edge topologies and 256 stateful 64-event timelines (interleaving router/link/interface failures, stale topology views, partial per-router `ReconcilePlan` interruptions at arbitrary operation cuts, and full restorations):
 
@@ -125,7 +125,7 @@ Across 1,024 generated path-plus-extra-edge topologies and 256 stateful 64-event
 
 ## Making 1,000 routers fast without changing a single output byte
 
-Next came the paper-scale sanity check: **1,000 routers, degree 64, `p = 4, h = 2`, 16,000 permutation flows** ([`docs/performance.md`](../docs/performance.md)).
+Next came the paper-scale sanity check: **1,000 routers, degree 64, `p = 4, h = 2`, 16,000 permutation flows** ([`docs/performance.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/performance.md)).
 
 A 1,000-router degree-64 fabric has 1,000,000 `(router, destination)` pairs across two tables; its canonical JSON FIB alone is **295,333,146 bytes** (~295 MB). My first straightforward implementation (`mqzpypox`) worked and produced golden result digest `537ec34e5471d1adc3008ad39483bd2a237277efd2b53801d535c2c3878ffdfe`, but it hurt: **24.94 seconds** end-to-end CLI wall time and **1,892 MiB** peak RSS.
 

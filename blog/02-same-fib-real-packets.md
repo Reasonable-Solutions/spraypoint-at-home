@@ -1,6 +1,6 @@
 # Part 2: Same FIB, Real Packets — Linux Netlink, Patched VPP/DPDK, and Distributed Holo IS-IS
 
-*Part 2 of [SprayPoint at Home](README.md). Previous: [Part 1: Implementing SprayPoint from Scratch](01-spraypoint-from-scratch.md).*
+*Part 2 of [SprayPoint at Home](./). Previous: [Part 1: Implementing SprayPoint from Scratch](01-spraypoint-from-scratch.md).*
 
 A flow simulator will happily forward anything you put in a `BTreeMap`. Real routers have netlink quirks, asynchronous ARP, interface-index churn across daemon restarts, ECMP hash-policy flags that silently drop out of state dumps, and distributed link-state databases that disagree while a link is flapping.
 
@@ -16,7 +16,7 @@ Getting all three working across NixOS KVM fabrics turned up some great systems 
 
 ## Backend 1: Unmodified Linux 6.18 via Netlink (`spraypoint-linux`)
 
-Can standard Linux policy routing express SprayPoint’s two-context (`Spray` vs. `Pointing`) forwarding without eBPF or custom kernel modules? Yes—cleanly ([`docs/linux.md`](../docs/linux.md)).
+Can standard Linux policy routing express SprayPoint’s two-context (`Spray` vs. `Pointing`) forwarding without eBPF or custom kernel modules? Yes—cleanly ([`docs/linux.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/linux.md)).
 
 Each router namespace runs `spraypointd` owning a strict slice of netlink IDs:
 
@@ -36,12 +36,12 @@ To prove this wasn’t fragile, the KVM harness (`vm-cube-8`) boots an 8-router 
 
 ## Backend 2: FD.io VPP 26.02 + DPDK 26.03 (`spraypoint-vpp`)
 
-Linux namespaces share one kernel inside one VM. To test a true polling userspace dataplane with one VM per router and DPDK-owned `virtio` NICs (`vfio-pci`), I built `spraypoint-vpp` over VPP’s C VAPI headers ([`docs/vpp.md`](../docs/vpp.md)).
+Linux namespaces share one kernel inside one VM. To test a true polling userspace dataplane with one VM per router and DPDK-owned `virtio` NICs (`vfio-pci`), I built `spraypoint-vpp` over VPP’s C VAPI headers ([`docs/vpp.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/vpp.md)).
 
 Holding VPP to the same "no shadow FIB, exact read-back" standard forced four engineering fixes:
 
 1. **Table `10002` recursive group carriers:** To preserve named, shared nexthop groups that can be read back losslessly from VPP route dumps—even after a mid-plan crash—host prefixes in tables `10000` (`Spray`) and `10001` (`Pointing`) resolve recursively via internal `/32` carrier addresses (`198.19.0.0/16`) living exclusively in private table `10002`. Carrier routes own the physical nexthops. We avoid VPP’s `resolve-via-host` flag because VPP 26.02 silently omits it on route read-back, and we identify VPP’s auto-imported neighbor entries via their `attached_export` FIB source.
-2. **Patching a missing getter into VPP 26.02 ([`nix/vpp-flow-hash.patch`](../nix/vpp-flow-hash.patch)):** Convergence isn’t just prefixes—if a table’s L4 flow-hash mask or router hash seed drifts, ECMP stops spraying. Upstream VPP 26.02 exposes binary API *setters* for IPv4 flow-hash flags, but **no getter**. Rather than scraping CLI strings or trusting a cached flag, our Nix build patches a read-only `spraypoint_get_ip4_flow_hash` RPC into VPP. In testing, injecting hash-only drift triggers non-convergence despite identical route digests, repairs in exactly four VAPI writes, and re-converges to zero writes.
+2. **Patching a missing getter into VPP 26.02 ([`nix/vpp-flow-hash.patch`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/vpp-flow-hash.patch)):** Convergence isn’t just prefixes—if a table’s L4 flow-hash mask or router hash seed drifts, ECMP stops spraying. Upstream VPP 26.02 exposes binary API *setters* for IPv4 flow-hash flags, but **no getter**. Rather than scraping CLI strings or trusting a cached flag, our Nix build patches a read-only `spraypoint_get_ip4_flow_hash` RPC into VPP. In testing, injecting hash-only drift triggers non-convergence despite identical route digests, repairs in exactly four VAPI writes, and re-converges to zero writes.
 3. **Expanding DPDK 26.03’s mempool allocator registry:** Booting VPP 26.02 against system DPDK 26.03 blew up because DPDK’s built-in drivers registered 16 mempool operations—filling every slot of `RTE_MEMPOOL_MAX_OPS_IDX` (`16`) before VPP tried to register its two custom buffer allocators (worse, VPP didn’t check the registration error before continuing!). Bumping DPDK’s registry from 16 to 32 slots and adding error checks fixed it cleanly.
 4. **Keeping `dhcpcd` paws off VFIO ports:** On the 16-router degree-6 multi-VM run, guest `dhcpcd` raced with `vfio-pci` binding on static fabric NICs. Explicitly excluding fabric MACs from DHCP left management kernel-owned and fabric ports cleanly owned by DPDK.
 
@@ -53,12 +53,12 @@ An optional head-to-head VM throughput run (`nix build .#vpp-performance`, reboo
 
 ## Distributed IS-IS without letting Holo cheat (`holo-topology`)
 
-Static JSON files prove dataplane mechanics, not distributed control-plane convergence. In [`docs/holo.md`](../docs/holo.md), each router runs unmodified **Holo 0.9.0** speaking Level-2 P2P IS-IS, while local `spraypointd` polls Holo’s operational LSDB over loopback gNMI (`ietf-routing:routing`), projects reciprocal live adjacencies and deterministic `/24`-derived host IDs into a canonical graph, and runs the strict SprayPoint calculator locally.
+Static JSON files prove dataplane mechanics, not distributed control-plane convergence. In [`docs/holo.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/holo.md), each router runs unmodified **Holo 0.9.0** speaking Level-2 P2P IS-IS, while local `spraypointd` polls Holo’s operational LSDB over loopback gNMI (`ietf-routing:routing`), projects reciprocal live adjacencies and deterministic `/24`-derived host IDs into a canonical graph, and runs the strict SprayPoint calculator locally.
 
 The subtle hazard here is **accidental connectivity**: Holo calculates its own SPF routes and installs them into Linux’s `main` table! How do you prove packets are actually using SprayPoint and not falling through to Holo?
 
 - **On Linux:** Every host and fabric interface is bound to tables `10000`/`10001` (including unlearned/down port guards) ending in `unreachable`. Our negative VM test `SIGSTOP`s `spraypointd`, deletes an authoritative SprayPoint route, and verifies that packets drop immediately even though Holo is alive and its `main` table has a working route; `SIGCONT` restores forwarding automatically.
-- **On VPP:** DPDK owns the fabric NICs, so Linux never sees fabric frames at all. Holo runs in an isolated control namespace with a `FORWARD DROP` firewall, and a **105-line C VPP plugin** ([`nix/vpp-isis.c`](../nix/vpp-isis.c)) bridges *only* validated Link-Layer IS-IS PDUs between each DPDK port and its control TAP:
+- **On VPP:** DPDK owns the fabric NICs, so Linux never sees fabric frames at all. Holo runs in an isolated control namespace with a `FORWARD DROP` firewall, and a **105-line C VPP plugin** ([`nix/vpp-isis.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/vpp-isis.c)) bridges *only* validated Link-Layer IS-IS PDUs between each DPDK port and its control TAP:
 
 ```c
 /* llc-input has already consumed the LLC header. Validate the
@@ -82,7 +82,7 @@ IPv4, IPv6, ARP, and malformed LLC frames hit `error-drop`; interface deletion h
 
 ## Two cracks appear at 128 routers
 
-With the simulator and real routers speaking the exact same language, I ran my first parameter sweep on **128-router regular fabrics** across degrees 4, 8, and 16: 7,200 construction cases, 13,200 paired traffic comparisons, and 208 router-by-router recovery schedules ([`docs/sweeps/README.md`](../docs/sweeps/README.md)).
+With the simulator and real routers speaking the exact same language, I ran my first parameter sweep on **128-router regular fabrics** across degrees 4, 8, and 16: 7,200 construction cases, 13,200 paired traffic comparisons, and 208 router-by-router recovery schedules ([`docs/sweeps/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/README.md)).
 
 On 16-flow equal-demand permutation traffic, SprayPoint looked fantastic on denser fabrics: median peak link load dropped to **0.615× SPF** at degree 8 (`p=4, h=2, L=1`) and **0.480× SPF** at degree 16 (`p=4, h=4, L=1`), winning 20/20 cases at the cost of 47–70% more total hop-work.
 
@@ -91,7 +91,7 @@ Then four uncomfortable facts jumped out of the same sweep:
 1. **All-pairs and elephant flows flipped the sign completely.** That exact same winning degree-16 configuration (`0.480× SPF` on 16 equal permutation flows) hit **1.707× SPF** on all-pairs traffic (losing 20/20 cases) and **1.200× SPF** as soon as one elephant flow carried 75% of each pair’s demand!
 2. **More waypoint levels broke construction.** Requesting `L=2` at `p=4` failed **0/20** constructions even on healthy degree-8 and degree-16 fabrics (`insufficient waypoint candidates`).
 3. **Passing a 100-case failure screen didn’t mean a parameter set was safe.** Degree-8 `p=4, h=2, L=1` passed 100/100 healthy and fault screen cases—and then **rejected on 4/4 fresh held-out graphs** when two links adjacent to one router failed!
-4. **Loop-free before + loop-free after $\neq$ loop-free during updates.** Stepping router-by-router from a stale post-fault FIB to a newly verified FIB produced **transient micro-loops in 40/96 SprayPoint schedules and 31/108 SPF schedules** (regardless of ascending, descending, or hashed router order). In the worst case—preserved as [`docs/sweeps/transient-loop.json`](../docs/sweeps/transient-loop.json)—mixed old/new state looped 2.34% of total fabric demand until step 126.
+4. **Loop-free before + loop-free after $\neq$ loop-free during updates.** Stepping router-by-router from a stale post-fault FIB to a newly verified FIB produced **transient micro-loops in 40/96 SprayPoint schedules and 31/108 SPF schedules** (regardless of ascending, descending, or hashed router order). In the worst case—preserved as [`docs/sweeps/transient-loop.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/transient-loop.json)—mixed old/new state looped 2.34% of total fabric demand until step 126.
 
 ---
 

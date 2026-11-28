@@ -1,6 +1,6 @@
 # Part 3: Testing Every 8-Node Graph in Existence — Why Connected Networks Reject SprayPoint
 
-*Part 3 of [SprayPoint at Home](README.md). Previous: [Part 2: Same FIB, Real Packets](02-same-fib-real-packets.md).*
+*Part 3 of [SprayPoint at Home](./). Previous: [Part 2: Same FIB, Real Packets](02-same-fib-real-packets.md).*
 
 At the end of [Part 2](02-same-fib-real-packets.md), a 128-router degree-8 SprayPoint configuration (`p=4, h=2, L=1`) sailed through 100 healthy and faulted screening topologies, then failed construction on **4 out of 4 fresh held-out graphs** when two links adjacent to a single router went down.
 
@@ -10,7 +10,7 @@ Below nine vertices, however, you don’t have to sample. The total number of co
 
 $$1 + 2 + 6 + 21 + 112 + 853 + 11{,}117 = \mathbf{12{,}112\text{ graphs.}}$$
 
-So I built [`spraypoint-graph`](../crates/spraypoint-graph) and [`spraypoint-experiments`](../crates/spraypoint-experiments) around `nauty 2.9.3` (`geng -cq -l` and canonical `labelg`), computed exact `u128`-rational structural invariants on every single one of those 12,112 topologies, and ran a **2,814,552-case** census ([`docs/small-networks.md`](../docs/small-networks.md), [`docs/sweeps/small-v1/README.md`](../docs/sweeps/small-v1/README.md)).
+So I built [`spraypoint-graph`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-graph) and [`spraypoint-experiments`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-experiments) around `nauty 2.9.3` (`geng -cq -l` and canonical `labelg`), computed exact `u128`-rational structural invariants on every single one of those 12,112 topologies, and ran a **2,814,552-case** census ([`docs/small-networks.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/small-networks.md), [`docs/sweeps/small-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/README.md)).
 
 What came back killed two of my pet hypotheses on day one—and led to an exact topological characterization of how SprayPoint’s ring partition breaks.
 
@@ -30,7 +30,7 @@ To study the second question cleanly without polluting the production simulator 
 - If a waypoint expansion produces an empty frontier, construction stops cleanly at the last non-empty level rather than aborting.
 - **No `SPF` fallback and no fake inner rings:** if $\text{OR}$ is non-empty and $\text{IR}$ is empty, construction still fails with `Unsupported("outer ring has no inner-ring target")`. And wherever `Strict` succeeds, `BoundedSmallV1` is tested to produce the **exact same `ForwardingState`**.
 
-Across the staged `small-v1` campaign—2,020,152 construction census cases across all 12,112 graphs plus 794,400 traffic/failure panel rows—every single supported case passed the core all-choices verifier, delivering **106,896,952 flows** with **zero** routing-correctness failures (checked by ten independent ClickHouse audit queries in [`clickhouse-findings.md`](../docs/sweeps/small-v1/clickhouse-findings.md)).
+Across the staged `small-v1` campaign—2,020,152 construction census cases across all 12,112 graphs plus 794,400 traffic/failure panel rows—every single supported case passed the core all-choices verifier, delivering **106,896,952 flows** with **zero** routing-correctness failures (checked by ten independent ClickHouse audit queries in [`clickhouse-findings.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/clickhouse-findings.md)).
 
 Yet **297,134** census constructions still rejected! Even with shortened fanouts and early level stopping, small graphs were failing in droves.
 
@@ -45,7 +45,7 @@ Across all 11,117 connected 8-node graphs and four routing seeds (`0, 1, 42, 725
 | **1** | 100.00% | 54.78% | 37.01% |
 | **2** | 100.00% | **85.87%** | **80.66%** |
 
-Two surprises jumped out of the parameter response surface ([`parameters/README.md`](../docs/sweeps/small-v1/parameters/README.md)):
+Two surprises jumped out of the parameter response surface ([`parameters/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/parameters/README.md)):
 
 1. **Raising $p$ is not a pointwise rescue.** Increasing $p$ from `1` to `2` at $\ell = 1$ lifts census support from 54.8% to 85.9%. On the 129-graph matched traffic panel ($h = 2, \ell = 1$), $p: 1 \to 2$ rescues **125** failed graph/seed cases—**but breaks 5 cases that succeeded at $p = 1$!** Recruiting *more* nodes into $\text{WP}_1$ can swallow the very vertices that were supposed to serve as the Inner Ring for everyone else.
 2. **Deeper levels mostly mirage-stop on small graphs.** Requesting $\ell = 2$ loses support everywhere, and at $(p = 2, \ell = 2)$ **97.09%** of "successful" $n = 8$ cases actually hit an empty frontier and stop early on at least one destination. Meanwhile, varying pointing fanout $h$ never changed a single construction verdict across all 4,508 distinct panel fingerprints—because rejection happens during *ring formation*, before $h$ ever trims pointing nexthops.
@@ -54,7 +54,7 @@ Two surprises jumped out of the parameter response surface ([`parameters/README.
 
 ## The twin witnesses that broke "expansion explains it"
 
-The sharpest surprise came from SQL query `10_same_scores_different_support` in [`clickhouse-findings.md`](../docs/sweeps/small-v1/clickhouse-findings.md).
+The sharpest surprise came from SQL query `10_same_scores_different_support` in [`clickhouse-findings.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/clickhouse-findings.md).
 
 Since SprayPoint was designed for expanders, my working assumption was that exact edge expansion $\min_{|S| \le n/2} |\partial S|/|S|$ and conductance would cleanly separate viable small graphs from broken ones. Instead, the database returned seven connected 8-node, 8-edge unicyclic graphs sharing **identical** coarse structural scores:
 
@@ -66,12 +66,12 @@ Since SprayPoint was designed for expanders, my working assumption was that exac
 
 At $(p, h, \ell) = (1, 1, 1)$, graph `61afb16f…` ("high witness") constructed on **4/4** seeds. Graph `a6b84089…` ("low witness") constructed on **0/4** seeds.
 
-Before jumping to grand conclusions, I built a non-intrusive step-by-step trace mode (`spraypoint-experiments trace`) and audited both graphs across more seeds and relabelings ([`witnesses/README.md`](../docs/sweeps/small-v1/witnesses/README.md)). That investigation immediately forced two self-corrections:
+Before jumping to grand conclusions, I built a non-intrusive step-by-step trace mode (`spraypoint-experiments trace`) and audited both graphs across more seeds and relabelings ([`witnesses/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/witnesses/README.md)). That investigation immediately forced two self-corrections:
 
 1. **Coarse degree bounds hid different degree histograms.** Both graphs had $\delta = 1, \Delta = 3$, $n = 8, m = 8$, and mean distance `61/28`, *but* they aren’t co-degree: the high witness is a **7-cycle with one leaf** (`{1:1, 2:6, 3:1}`), whereas the low witness is a **5-cycle (`2–3–4–6–7–2`) with a 1-edge branch (`7–0`) and a 2-edge branch (`6–5–1`)** (`{1:2, 2:4, 3:2}`).
 2. **`0/4` was seed bad luck, not impossibility!** Extending from 4 seeds to 256 seeds gave **60/256** successes on the low witness versus **256/256** on the high witness (and `274/1024` across 16 SHA-256 relabelings $\times$ 64 seeds).
 
-Why did 196 out of 256 seeds fail on that 5-cycle-with-two-branches? Reading [`low-seed-0-trace.json`](../docs/sweeps/small-v1/witnesses/low-seed-0-trace.json) made the mechanism obvious:
+Why did 196 out of 256 seeds fail on that 5-cycle-with-two-branches? Reading [`low-seed-0-trace.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/witnesses/low-seed-0-trace.json) made the mechanism obvious:
 
 ```text
           0 (leaf)
@@ -99,7 +99,7 @@ Watch what happens depending on parent `7`’s hash coin-flip:
 
 Look at the second row. Leaf `0` is physically connected to destination `6` in two hops (`0 -> 7 -> 6`). Nothing in the physical network is partitioned! Yet because parent `7` picked `2` instead of `0`, `WP1 = {1, 2, 3}` has **zero edges back out to the unassigned residual graph**, leaving `Inner Ring = ∅` while `Outer Ring = {0}` has nowhere to point!
 
-The exact same failure mode—not physical disconnection, and not insufficient degree—is also what kills **4-spine Clos topologies** (`K_{12,4}` and `K_{28,4}` fail `0/4` seeds at `(2, 2, 1)` in [`allocation-scale-v1`](../docs/sweeps/allocation-scale-v1/README.md) with `outer ring has no inner-ring target`!).
+The exact same failure mode—not physical disconnection, and not insufficient degree—is also what kills **4-spine Clos topologies** (`K_{12,4}` and `K_{28,4}` fail `0/4` seeds at `(2, 2, 1)` in [`allocation-scale-v1`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-scale-v1/README.md) with `outer ring has no inner-ring target`!).
 
 ---
 
@@ -107,7 +107,7 @@ The exact same failure mode—not physical disconnection, and not insufficient d
 
 Did this single witness pair explain the entire $n = 2 \dots 8$ census, or was it just a quirk of unicyclic graphs with leaves?
 
-I ran a full population obstruction audit across all **12,112 graphs $\times$ 4 seeds = 48,448 trials** (`26,596` supported, `21,852` rejected) and cross-checked all **95,716** destination-local residual graphs against NetworkX ([`obstruction/README.md`](../docs/sweeps/small-v1/obstruction/README.md)).
+I ran a full population obstruction audit across all **12,112 graphs $\times$ 4 seeds = 48,448 trials** (`26,596` supported, `21,852` rejected) and cross-checked all **95,716** destination-local residual graphs against NetworkX ([`obstruction/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/obstruction/README.md)).
 
 **Every single one of the 21,852 rejections** at $(1, 1, 1)$ followed the exact same topological law:
 
@@ -117,7 +117,7 @@ Let $R = G - N[d]$ be the residual graph after removing destination $d$ and its 
 2. **$\text{WP}_1$ must be a non-empty union of *entire* connected components of $R$**, leaving at least one other component of $R$ completely untouched!
 
 Notice two immediate corollaries that wrecked naive heuristics:
-- **Leaves are not required:** **4,254 out of 8,025 leafless graphs** fail! The minimal leafless counterexample is complete bipartite **$K_{2,3}$** (5 nodes, 6 edges, preserved in [`leafless_failure-case.json`](../docs/sweeps/small-v1/obstruction/leafless_failure-case.json)): deleting a 2-side node and its three neighbors leaves the *other* 2-side node isolated in $R$!
+- **Leaves are not required:** **4,254 out of 8,025 leafless graphs** fail! The minimal leafless counterexample is complete bipartite **$K_{2,3}$** (5 nodes, 6 edges, preserved in [`leafless_failure-case.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/obstruction/leafless_failure-case.json)): deleting a 2-side node and its three neighbors leaves the *other* 2-side node isolated in $R$!
 - **Fewer inner-ring routers than outer-ring routers (`|I| < |O|`) is completely fine:** **20,855** destination constructions succeeded with negative `|I| - |O|` balance, because multiple outer-ring routers can point toward the *same* inner-ring target.
 
 Can we predict this risk purely from static graph structure—without running SprayPoint or picking hash seeds?
@@ -126,7 +126,7 @@ In Pass 1 (`obstruction.py`), flagging graphs where some destination $d$ has a d
 
 Why did 2,990 graphs survive despite having disconnected shallow components? The minimal false positive was **$P_5$**, the 5-node path (`0–1–2–3–4`). For center node `2`, $N[2] = \{1, 2, 3\}$ and $R = \{0\} \sqcup \{4\}$—two shallow singleton components! Why can $P_5$ *never* fail on *any* seed? Because parent `1` is **forced** to pick `{0}` and parent `3` is **forced** to pick `{4}`—neither component can ever be left unselected!
 
-Adding that exact **avoidable-component condition** in [`coverage/README.md`](../docs/sweeps/small-v1/coverage/README.md)—requiring at least one component $C \subset R$ that can be omitted while every active parent $u$ retains $\ge 1$ candidate in $S \setminus C$—slashed false positives by **76.8%** without running a single new route calculation:
+Adding that exact **avoidable-component condition** in [`coverage/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/coverage/README.md)—requiring at least one component $C \subset R$ that can be omitted while every active parent $u$ retains $\ge 1$ candidate in $S \setminus C$—slashed false positives by **76.8%** without running a single new route calculation:
 
 | Topology-only static predicate ($n = 2\dots 8$, excluding 2 witnesses) | True Positives | False Positives | False Negatives | Precision (vs. 4-seed labels) |
 | --- | ---: | ---: | ---: | ---: |
