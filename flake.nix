@@ -117,6 +117,32 @@
             ecn = true;
             profile = "ordered-chaos";
           };
+          flowlet-regular-16-dctcp-mptcp = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            profile = "dctcp-mptcp";
+          };
+          flowlet-regular-32-scale = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            memorySize = 6144;
+            profile = "scale";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";

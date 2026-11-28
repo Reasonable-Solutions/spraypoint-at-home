@@ -22,6 +22,7 @@
   smoke ? false,
   profile ? (if smoke then "smoke" else "full"),
   ecn ? false,
+  ecnCeThresholdUs ? null,
 }:
 let
   lib = pkgs.lib;
@@ -57,17 +58,20 @@ let
     ${package}/bin/spraypoint-fixture build ${spec} "$out"
   '';
   config = pkgs.writeText "spraypoint-flowlet-config.json" (
-    builtins.toJSON {
-      inherit
-        linkRateMbps
-        linkDelayMs
-        queueLimitBytes
-        smoke
-        profile
-        ecn
-        ;
-      bpfObject = "${flowletBpf}/flowlet.bpf.o";
-    }
+    builtins.toJSON (
+      {
+        inherit
+          linkRateMbps
+          linkDelayMs
+          queueLimitBytes
+          smoke
+          profile
+          ecn
+          ;
+        bpfObject = "${flowletBpf}/flowlet.bpf.o";
+      }
+      // lib.optionalAttrs (ecnCeThresholdUs != null) { inherit ecnCeThresholdUs; }
+    )
   );
   name =
     if profile == "smoke" then

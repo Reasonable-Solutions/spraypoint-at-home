@@ -74,6 +74,12 @@ nix build .#flowlet-regular-16-flowcut -L
 
 # Ordered Chaos tuning matrix (pure ECN-only FlowCut, MPTCP-8, CUBIC/DCTCP/BBR):
 nix build .#flowlet-regular-16-ordered-chaos -L
+
+# Shallow-queue ECN (ce_threshold=1000us) + 25 ms MPTCP fallback gap matrix:
+nix build .#flowlet-regular-16-dctcp-mptcp -L
+
+# 2x fabric scale matrix (regular/32/6, 32 routers / 96 links):
+nix build .#flowlet-regular-32-scale -L
 ```
 
 ## Key measured results (`regular/16/6`, `p=2, h=2, l=1`)
@@ -102,6 +108,20 @@ nix build .#flowlet-regular-16-ordered-chaos -L
   `flowcut-ecn-only` outperforms MPTCP (`212–240` vs. `151–166 Mbps`) because
   extra subflows add MPTCP head-of-line coordination overhead without new
   fabric concurrency.
+- **Instantaneous shallow-queue ECN (`ce_threshold=1000us`) + 25 ms fallback gap
+  (`flowlet-regular-16-dctcp-mptcp`, `flowlet-regular-32-scale`)**: switching
+  `fq_codel` to mark instantaneously at `1 ms` (~2–3 packets at 25 Mbit/s)
+  slashed DCTCP retransmits 3×–16× (`159.2 Mbps` / `25 retx` on `mptcp-8-static`,
+  `222.2 Mbps` / `10.1 ms` RTT on `skewed-permutation / flowcut-ecn-only`) and
+  lifted CUBIC `mptcp-8-static` to **175.3 Mbps** (`1.97×` SPF/ECMP, `16 retx`)
+  and `mptcp-8-ecn-25ms` to **161.8 Mbps** (`9.6 ms` RTT). The gentle `25 ms`
+  fallback gap eliminated `mptcp-4` head-of-line stalls across all three CCs
+  (`+48%` to `+179%`) with near-zero churn on active single flows (`0–64` gap
+  switches vs. `4,400–5,800` at `5 ms`). At 2× fabric scale (`regular/32/6`, 96
+  links), `elephant-pairs` scaled even higher (`160.0 Mbps` CUBIC
+  `mptcp-4-ecn-25ms`, `156.4 Mbps` BBR `mptcp-8-static`, `143.8 Mbps` DCTCP
+  `mptcp-8-ecn-25ms`), and `flowcut-ecn-only` remained #1 on `skewed-permutation`
+  across all three CCs.
 
 Larger fabrics (e.g., `regular/24/8`, `p=2, h=2, levels=1`) use the same factory:
 

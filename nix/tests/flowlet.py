@@ -348,7 +348,7 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                     "limit",
                     str(limit_bytes),
                 )
-                command(
+                fq_args = [
                     "ip",
                     "netns",
                     "exec",
@@ -370,7 +370,11 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                     "interval",
                     "10ms",
                     "ecn",
-                )
+                ]
+                ce_us = cfg.get("ecnCeThresholdUs")
+                if ce_us is not None:
+                    fq_args.extend(["ce_threshold", f"{int(ce_us)}us"])
+                command(*fq_args)
             else:
                 command(
                     "ip",
@@ -1431,6 +1435,19 @@ def treatments():
             ),
             "flows_per_pair": 1,
         },
+        "flowcut-ecn-25ms": {
+            "name": "flowcut-ecn-25ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+        },
         "mptcp-4-static": {
             "name": "mptcp-4-static",
             "mode": MODE_STATIC,
@@ -1470,6 +1487,21 @@ def treatments():
             "mptcp": True,
             "mptcp_subflows": 4,
         },
+        "mptcp-4-ecn-25ms": {
+            "name": "mptcp-4-ecn-25ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 4,
+        },
         "mptcp-8-static": {
             "name": "mptcp-8-static",
             "mode": MODE_STATIC,
@@ -1494,6 +1526,21 @@ def treatments():
             "mptcp": True,
             "mptcp_subflows": 8,
         },
+        "mptcp-8-ecn-25ms": {
+            "name": "mptcp-8-ecn-25ms",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 25_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 15_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER | FC_FLAG_DUPACK_TRIGGER | FC_FLAG_ADAPTIVE_PAUSE
+            ),
+            "flows_per_pair": 1,
+            "mptcp": True,
+            "mptcp_subflows": 8,
+        },
         "static-16": {
             "name": "static-16",
             "mode": MODE_STATIC,
@@ -1506,11 +1553,16 @@ def treatments():
 
 def format_summary(cfg, verification, rows):
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
+    ce_note = (
+        f", `ce_threshold={int(cfg['ecnCeThresholdUs'])}us`"
+        if cfg.get("ecnCeThresholdUs") is not None
+        else ""
+    )
     lines = [
         "# Flowlet VM Experiment Summary",
         "",
         f"Link shaping: **{cfg['linkRateMbps']} Mbit/s**, **{cfg['linkDelayMs']} ms** per-hop delay, "
-        f"**{cfg['queueLimitBytes']} B** TBF buffer (`profile={profile}`).",
+        f"**{cfg['queueLimitBytes']} B** TBF buffer (`profile={profile}`{ce_note}).",
         "",
         "## Single-Tuple Switching Verification",
         "",
@@ -1586,9 +1638,12 @@ def main():
     warm_arp(manifest)
 
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
-    if profile in ("flowcut", "ordered-chaos"):
+    mptcp8_profiles = ("ordered-chaos", "dctcp-mptcp", "scale")
+    flowcut_profiles = ("flowcut",) + mptcp8_profiles
+    if profile in flowcut_profiles:
         configure_host_mptcp(
-            manifest, max_subflows=8 if profile == "ordered-chaos" else 4
+            manifest,
+            max_subflows=8 if profile in mptcp8_profiles else 4,
         )
 
     all_treatments = treatments()
@@ -1612,7 +1667,7 @@ def main():
         generation=1,
         link_rate_mbps=cfg["linkRateMbps"],
     )
-    if profile in ("flowcut", "ordered-chaos"):
+    if profile in flowcut_profiles:
         print("stage: verify_flowcut_ecn_mptcp", file=sys.stderr, flush=True)
         generation += 1
         fc_row = run_cell(
@@ -1636,7 +1691,7 @@ def main():
                 f"RFC 6040 ECN CE marks did not propagate across tunnel: {fc_row['bpf']}"
             )
         generation += 1
-        mp_tname = "mptcp-8-static" if profile == "ordered-chaos" else "mptcp-4-static"
+        mp_tname = "mptcp-8-static" if profile in mptcp8_profiles else "mptcp-4-static"
         mp_row = run_cell(
             manifest,
             cfg,
@@ -1650,7 +1705,7 @@ def main():
             generation,
             duration_ms=2000,
         )
-        min_joins = 16 if profile == "ordered-chaos" else 1
+        min_joins = 16 if profile in mptcp8_profiles else 1
         assert mp_row["transport"].get("mptcp_joins", 0) >= min_joins, (
             f"MPTCP did not establish expected subflows ({min_joins}): {mp_row['transport']}"
         )
@@ -1753,6 +1808,40 @@ def main():
         schedule = [
             ("elephant-pairs", "tcp-bulk", oc_treatments),
             ("skewed-permutation", "tcp-bulk", oc_treatments),
+        ]
+    elif profile == "dctcp-mptcp":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["dctcp", "cubic", "bbr"]
+        dm_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-only",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", dm_treatments),
+            ("skewed-permutation", "tcp-bulk", dm_treatments),
+        ]
+    elif profile == "scale":
+        reps = 1
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        scale_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", scale_treatments),
+            ("skewed-permutation", "tcp-bulk", scale_treatments),
         ]
     elif profile == "full":
         reps = 2

@@ -21,6 +21,7 @@ from flowlet import (
     parse_flowlet_pcap,
     parse_mptcp_netstat,
     traffic_pairs,
+    treatments,
 )
 
 
@@ -297,6 +298,19 @@ class FlowletHarnessTests(unittest.TestCase):
         endpoints = [r["router"] for s, d, _ in pairs for r in (s, d)]
         self.assertEqual(len(set(endpoints)), 8)
         self.assertTrue(all(heavy for _, _, heavy in pairs))
+
+    def test_dctcp_mptcp_fallback_treatments(self):
+        t = treatments()
+        for name, expected_subflows in [
+            ("flowcut-ecn-25ms", None),
+            ("mptcp-4-ecn-25ms", 4),
+            ("mptcp-8-ecn-25ms", 8),
+        ]:
+            self.assertIn(name, t)
+            self.assertEqual(t[name]["mode"], MODE_FLOWCUT)
+            self.assertEqual(t[name]["gap_ns"], 25_000_000)
+            self.assertEqual(t[name]["max_bytes"], 0)
+            self.assertEqual(t[name].get("mptcp_subflows"), expected_subflows)
 
 
 if __name__ == "__main__":
