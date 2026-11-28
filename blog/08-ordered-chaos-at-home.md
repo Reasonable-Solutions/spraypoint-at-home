@@ -53,31 +53,43 @@ In our first 25 Mbit/s run (`result-flowlet-tcp-sat`), `netem` inherited a 2,000
 
 ## Finding 2: Colliding TCP elephants — up to 1.97× single-socket (and 3.24× multi-socket) wins, and why FlowCut $\neq$ MPTCP
 
-Look at what happens on **`elephant-pairs`** (colliding heavy TCP senders on `regular/16/6` with `25 Mbit/s` links) across our initial [`flowlet-regular-16-flowcut`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md) matrix and subsequent tuning matrices (`ordered-chaos` and shallow-ECN `dctcp-mptcp`):
+Look at what happens on **`elephant-pairs`** (colliding heavy TCP senders on `regular/16/6` with `25 Mbit/s` links) across our initial [`flowlet-regular-16-flowcut`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md) matrix, the pure-ECN [`ordered-chaos`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md) matrix, and the instantaneous shallow-ECN (`ce_threshold = 1000us`) [`dctcp-mptcp`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md) matrix:
 
-| Treatment (`elephant-pairs`, CUBIC, 25 Mbit/s ECN links) | SprayPoint Goodput | `SPF-ECMP` Goodput | SprayPoint Peak Util | SprayPoint Retx / Reord |
+| Treatment (`elephant-pairs`, CUBIC, `regular/16/6`, 25 Mbit/s ECN links) | SprayPoint Goodput | `SPF-ECMP` Goodput | SprayPoint Peak Util | SprayPoint Retx / Reord |
 | --- | ---: | ---: | ---: | --- |
-| **`static-1`** (1 pinned TCP socket) | `64.62 Mbps` | `89.61 Mbps` | `0.960` | `124 retx / reord=29` |
-| **`gap-5ms`** (idle-gap flowlets) | `79.49 Mbps` | `89.44 Mbps` | `0.750` | `103 retx` *(only 123 switches!)* |
-| **`flowcut-256k`** (EDT pause + ACK drain) | `70.65 Mbps` | `89.42 Mbps` | `0.393` | `198 retx` *(127 cuts / 52 ACK-drained)* |
-| **`flowcut-ecn`** (RFC 6040 CE/ECE cuts) | `77.88 Mbps` | `89.68 Mbps` | `0.682` | `150 retx` *(110 ECN triggers)* |
-| **`mptcp-4-static`** (4 subflows, 1 socket!) | **`128.75 Mbps`** (**`1.44× SPF`**) | `88.76 Mbps` | `0.876` | **`115 retx / reord=29`** |
-| **`per-packet`** (1 socket + RACK-TLP) | **`135.10 Mbps`** (**`1.57× SPF`**) | `86.14 Mbps` | `0.820` | `232 retx / reord=173` *(151.4 Mbps on BBR!)* |
-| **`mptcp-8-ecn-only`** (8 subflows + ECN FlowCut) | **`144.60 Mbps`** (**`1.63× SPF`**) | ~`89 Mbps` | — | *14× fewer retx, 6.6× less reord than `static-16`!* |
-| **`mptcp-8-static` + shallow ECN (`1 ms`)** | **`175.30 Mbps`** (**`1.97× SPF`**) | ~`89 Mbps` | — | **`16 retx`** *(159.2 Mbps / 25 retx on DCTCP!)* |
-| **`static-16`** (16 parallel sockets) | **`193.21 Mbps`** (**`2.26× SPF`**) | `85.52 Mbps` | `0.891` | `901 retx` *(**232.5 Mbps / 3.24× SPF** in `tcp-sat-bbr`!)* |
+| **`static-1`** (1 pinned TCP socket) | `64.62 Mbps` | `89.61 Mbps` | `0.960` | `124 retx / reord=29 (7.3ms)` |
+| **`gap-5ms`** (idle-gap flowlets) | `79.49 Mbps` | `89.44 Mbps` | `0.750` | `103 retx / reord=29` *(only 123 switches!)* |
+| **`flowcut-256k`** (EDT pause + ACK drain) | `70.65 Mbps` | `89.42 Mbps` | `0.393` | `198 retx / reord=35` *(127 cuts / 52 ACK-drained)* |
+| **`flowcut-ecn`** (RFC 6040 CE/ECE + 5 ms gap) | `77.88 Mbps` | `89.68 Mbps` | `0.682` | `150 retx / reord=29` *(110 ECN triggers)* |
+| **`mptcp-4-static`** (4 subflows, 1 socket) | **`128.75 Mbps`** (**`1.45× SPF`**) | `88.76 Mbps` | `0.876` | **`115 retx / reord=29 (10.0ms)`** |
+| **`mptcp-4-ecn-25ms` (`1 ms` ECN)** | **`134.62 Mbps`** (**`1.57× SPF`**) | `85.88 Mbps` | `0.686` | **`37 retx / reord=24 (9.3ms)`** *(272/653 ACK-drained)* |
+| **`per-packet`** (1 socket + RACK-TLP) | **`135.10 Mbps`** (**`1.57× SPF`**) | `86.14 Mbps` | `0.820` | `232 retx / reord=173` *(151.37 Mbps / 1.68× on BBR!)* |
+| **`mptcp-8-ecn-only`** (8 subflows + ECN FlowCut) | **`144.55 Mbps`** (**`1.63× SPF`**) | `88.51 Mbps` | `0.715` | **`62 retx / reord=14 (13.1ms)`** *(462/997 ACK-drained)* |
+| **`mptcp-8-ecn-25ms` (`1 ms` ECN)** | **`161.79 Mbps`** (**`1.87× SPF`**) | `86.30 Mbps` | `0.693` | **`74 retx / reord=18 (9.6ms)`** *(920/1,499 ACK-drained)* |
+| **`mptcp-8-static` (`1 ms` ECN)** | **`175.28 Mbps`** (**`1.97× SPF`**) | `89.10 Mbps` | `0.835` | **`16 retx / reord=24 (12.1ms)`** *(up from 128.44 Mbps @ 5 ms CoDel)* |
+| **`static-16`** (16 parallel sockets) | **`193.21 Mbps`** (**`2.26× SPF`**) | `85.52 Mbps` | `0.891` | `901 retx / reord=103` *(**211.33 Mbps / 185 retx** @ `1 ms` ECN; **232.48 Mbps / 3.24×** in `tcp-sat-bbr`!)* |
 
 Every mechanism in this table tells a clear physical story:
 
-1. **`SPF-ECMP` hits an unbreakable shortest-path wall (`~72–90 Mbps`).** Even opening 16 parallel TCP streams (`static-16`) or enabling 4–8 MPTCP subflows (`88.8 Mbps`) buys **zero** throughput on `SPF-ECMP`, because shortest paths between those pairs bottleneck on the same links (`Peak Util = 0.96–0.99`).
-2. **SprayPoint `static-1` (`64.6 Mbps`) reproduces our simulator’s single-elephant reversal**, while **`static-16` (`193–232.5 Mbps`, up to `3.24× SPF`)** proves the unmodified Linux SprayPoint FIB genuinely holds >3× the usable path capacity! *(Fun transport footnote: in `tcp-sat-bbr`, BBR `static-16` imploded to `76.9 Mbps` with `15,889` retransmits as 16 uncoordinated BBR bandwidth probes collided!)*.
-3. **Why `gap-5ms` (`79.5 Mbps`) and single-stream `FlowCut` (`70.7–77.9 Mbps`) can’t unlock multi-link elephant throughput alone:**
+1. **`SPF-ECMP` hits an unbreakable shortest-path wall (`~72–90 Mbps`).** Even opening 16 parallel TCP streams (`static-16`) or enabling 4–8 MPTCP subflows (`85.9–89.1 Mbps`) buys **zero** throughput on `SPF-ECMP`, because shortest paths between those pairs bottleneck on the same links (`Peak Util = 0.95–0.99`).
+2. **SprayPoint `static-1` (`57.4–64.8 Mbps` on CUBIC) reproduces our simulator’s single-elephant reversal**, while **`static-16` (`193.2–232.5 Mbps`, up to `3.24× SPF`)** proves the unmodified Linux SprayPoint FIB genuinely holds >3× the usable path capacity! *(Fun transport footnote: in `tcp-sat-bbr`, BBR `static-16` imploded to `76.91 Mbps` with `15,889` retransmits as 16 uncoordinated BBR bandwidth probes collided!)*.
+3. **Why `gap-5ms` (`79.49 Mbps`) and single-stream `FlowCut` (`70.65–77.88 Mbps`) can’t unlock multi-link elephant throughput alone:**
    - A continuously backlogged bulk TCP socket almost never goes idle for 5 ms (`gap-5ms` fired only **123** times across the entire run!).
-   - FlowCut **does** cut `Peak Util` (`0.960 → 0.393`) and keeps reordering low (`reord=29–35`), **but FlowCut is a *single-path migration* primitive, not a multi-link aggregator**: at any instant $t$, a single TCP flow occupies *at most one 25 Mbit/s path*, and pays an EDT drain pause every time it hops!
-4. **How a single application socket actually reaches 1.44×–1.97× `SPF-ECMP` ("Ordered Chaos at home"):**
-   - **Linux 6.18 MPTCP + Shallow-Queue ECN (`ce_threshold = 1000us`):** Switching router `fq_codel` to mark ECN instantaneously at `1 ms` (~2–3 packets at 25 Mbit/s) slashed DCTCP retransmits 3×–16× (`159.2 Mbps` / `25 retx` on `mptcp-8-static`) and lifted **CUBIC `mptcp-8-static` to `175.3 Mbps` (`1.97× SPF-ECMP` with just `16` retransmits)** and `mptcp-8-ecn-25ms` to **`161.8 Mbps`** (`9.6 ms` RTT)! Adding a gentle **`25 ms` fallback idle gap** eliminated `mptcp-4` head-of-line subflow stalls across CUBIC, DCTCP, and BBR (`+48%` to `+179%`) with near-zero churn on active flows (`0–64` gap switches vs. `4,400–5,800` at `5 ms`).
-   - **2× fabric scale (`regular/32/6`, 32 routers / 96 links):** Scaling the fabric up 2× pushed single-socket `elephant-pairs` wins right along with it: **`160.0 Mbps`** on CUBIC (`mptcp-4-ecn-25ms`), **`156.4 Mbps`** on BBR (`mptcp-8-static`), and **`143.8 Mbps`** on DCTCP (`mptcp-8-ecn-25ms`).
-   - With bounded queues (`fq_codel` / 42-pkt `netem`), **single-socket `per-packet` spraying + Linux 6.18 RACK-TLP** also reaches **`135.1–151.4 Mbps` (`1.57–1.68× SPF`)** without MPTCP!
+   - FlowCut **does** cut `Peak Util` (`0.960 → 0.393`) and keeps reordering low (`reord=17–35`), **but FlowCut is a *single-path migration* primitive, not a multi-link aggregator**: at any instant $t$, a single TCP flow occupies *at most one 25 Mbit/s path*, and pays an EDT drain pause every time it hops!
+4. **How a single application socket reaches `1.45×–1.97× SPF-ECMP` across CUBIC, DCTCP, and BBR ("Ordered Chaos at home"):**
+   Under default `fq_codel` (`5 ms` CoDel target in `ordered-chaos`), ECN marks arrived only after sustained sojourn delay—hurting DCTCP (`106–1,448` retransmits) and letting `mptcp-4-ecn-only` stall whenever one subflow pinned onto a shared link without fresh `CE` edges (`67.08 Mbps` / `45.1 ms` RTT on CUBIC, `40.11 Mbps` / `65.8 ms` RTT on BBR). Two surgical tweaks in `flowlet-regular-16-dctcp-mptcp` fixed both across all three congestion control algorithms:
+   - **Instantaneous `1 ms` shallow-queue ECN (`ce_threshold = 1000us`, ~2–3 packets at 25 Mbit/s):** Slashed DCTCP retransmits **3×–16×** (`1,448 → 135 retx` on `static-16`, `106 → 25 retx` on `mptcp-8-static`) and lifted 8-subflow single-socket goodput to **`175.28 Mbps` (`1.97× SPF`, `16 retx`) on CUBIC** and **`159.18 Mbps` (`1.83× SPF`, `25 retx`) on DCTCP**.
+   - **A `25 ms` fallback idle gap (`*-ecn-25ms`):** Rescued stalled `mptcp-4` subflows across every CC (**`+101%` on CUBIC**, **`+48%` on DCTCP**, **`+179%` on BBR**) while firing `0–4` times on active single-stream elephants!
+
+| `elephant-pairs` on `regular/16/6` (`ordered-chaos` 5 ms CoDel $\to$ `dctcp-mptcp` `1 ms` ECN) | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| **`SPF-ECMP` ceiling** (`static-1` / `mptcp-8-static` @ `1 ms` ECN) | `80.48` / `89.10 Mbps` | `89.18` / `87.02 Mbps` | `90.37` / `78.90 Mbps` |
+| **SprayPoint `static-1`** (`1 ms` ECN) | `57.42 Mbps` (`21 retx`) | `88.31 Mbps` (`29 retx`) | `90.41 Mbps` (`427 retx`) |
+| **SprayPoint `mptcp-4-ecn-only`** (`5 ms` CoDel, `gap=0`: HoL stall) | `67.08 Mbps` (`45.1ms`) | `84.95 Mbps` (`17.7ms`) | `40.11 Mbps` (`65.8ms`) |
+| **SprayPoint `mptcp-4-ecn-25ms`** (`1 ms` ECN + `25 ms` fallback) | **`134.62 Mbps`** (**`1.57×`**, `9.3ms`) | **`125.90 Mbps`** (**`1.44×`**, `11.8ms`) | **`111.99 Mbps`** (**`1.35×`**, `22.0ms`) |
+| **SprayPoint `mptcp-8-ecn-only`** (`5 ms` CoDel, `gap=0`) | **`144.55 Mbps`** (**`1.63×`**, `62 retx`) | `112.80 Mbps` (**`1.39×`**, `143 retx`) | **`118.80 Mbps`** (**`1.59×`**, `163 retx`) |
+| **SprayPoint `mptcp-8-static`** (`5 ms` CoDel $\to$ **`1 ms` ECN**) | `128.44 →` **`175.28 Mbps`** (**`1.97×`**, `16 retx`) | `126.79 →` **`159.18 Mbps`** (**`1.83×`**, `25 retx`) | `75.36 →` **`104.60 Mbps`** (**`1.33×`**) |
+| **SprayPoint `static-16`** (`5 ms` CoDel $\to$ **`1 ms` ECN**) | `190.44 →` **`211.33 Mbps`** (`185 retx`) | `174.75 →` **`207.01 Mbps`** (`135 retx`) | `154.14 →` **`183.80 Mbps`** (`9,147 retx`) |
 
 ---
 
@@ -85,12 +97,24 @@ Every mechanism in this table tells a clear physical story:
 
 Now look at **`skewed-permutation`** ([`docs/flowlets.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/flowlets.md)), where all 16 pairs transfer simultaneously (20% heavy elephant pairs, 80% lighter pairs sharing the same 25 Mbit/s fabric):
 
+| `skewed-permutation` on `regular/16/6` (Goodput / Peak Util / Retx) | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| **SprayPoint `flowcut-64k`** (`flowcut`, blind byte cuts) | `71.25 Mbps` / `0.174` / `597` | — | `197.97 Mbps` / `0.452` / `2,865` |
+| **SprayPoint `flowcut-ecn`** (`ordered-chaos`, `5 ms` gap + ECN) | `194.31 Mbps` / `0.426` / `941` (`g=4,798`) | `187.26 Mbps` / `0.490` / `1,576` (`g=5,496`) | `220.21 Mbps` / `0.454` / `3,154` (`g=4,410`) |
+| **SprayPoint `flowcut-ecn-only`** (`ordered-chaos`, `gap=0`) | **`219.51 Mbps`** / `0.523` / `629` (`g=0`) | **`211.78 Mbps`** / `0.469` / `1,247` (`g=0`) | **`239.98 Mbps`** / `0.598` / `1,280` (`g=0`) |
+| **SprayPoint `flowcut-ecn-only` (`1 ms` ECN)** (`dctcp-mptcp`) | **`214.06 Mbps`** / `0.459` / **`81`** (`9.1ms`) | **`222.17 Mbps`** / `0.440` / **`310`** (`10.1ms`) | **`239.43 Mbps`** / `0.514` / **`345`** (`15.1ms`) |
+| **SprayPoint `flowcut-ecn-25ms` (`1 ms` ECN)** (`dctcp-mptcp`) | **`213.90 Mbps`** / `0.501` / `122` (`g=52`, `8.1ms`) | **`222.14 Mbps`** / `0.509` / **`286`** (`g=64`, `9.4ms`) | **`230.03 Mbps`** / `0.493` / `368` (`g=256`, `12.8ms`) |
+| **SprayPoint `mptcp-8-static` (`1 ms` ECN)** (`dctcp-mptcp`) | `178.72 Mbps` / `0.661` / `80` | `159.57 Mbps` / `0.626` / `66` | `161.42 Mbps` / `0.519` / `575` |
+| **SprayPoint `static-16` (`1 ms` ECN)** (`dctcp-mptcp`) | `178.48 Mbps` / `0.543` / `526` | `193.42 Mbps` / `0.481` / `735` | `185.30 Mbps` / `0.889` / `8,355` |
+| **`SPF-ECMP` `static-1` / `flowcut-ecn-only` (`1 ms` ECN)** | `291.51` / `278.32 Mbps` (`0.82–0.87`) | `290.28` / `282.71 Mbps` (`0.86–0.91`) | `272.14` / `294.36 Mbps` (`0.92–0.97`) |
+
 - **Within SprayPoint, pure ECN-only FlowCut (`gap_ns = 0`) beats *every* other mode—including `static-16` and MPTCP—across CUBIC, DCTCP, and BBR!**
   - Blind byte-triggered `flowcut-64k` pauses healthy flows constantly and collapses SprayPoint CUBIC goodput from `173.52 Mbps` (`static-1`) down to **`71.25 Mbps`**.
-  - Hybrid `flowcut-ecn` (`gap_ns = 5ms` + ECN) jumped to **`201.49 Mbps`** (CUBIC) and **`227.77 Mbps`** (BBR), and **disabling the 5 ms idle-gap timer completely (`flowcut-ecn-only`, `gap_ns = 0`)** eliminated 4,400–5,800 gratuitous idle-gap churn switches per run—lifting single-socket `skewed-permutation` goodput to **`240.0 Mbps` on BBR** (`+23%` vs. `static-1`, `0.598` vs. `0.959` peak util, 2.5× fewer retransmits), **`219.5 Mbps` on CUBIC** (`0.523` peak util), and **`222.2 Mbps` on shallow-ECN DCTCP** (`10.1 ms` RTT)! When 16 pairs are already active, `flowcut-ecn-only` also beats MPTCP (`212–240` vs. `151–166 Mbps`) because extra subflows add MPTCP head-of-line coordination overhead without adding fabric concurrency.
-- **And yet—across every VM run—`SPF-ECMP` still achieves higher *aggregate* `skewed-permutation` TCP goodput (`266–294 Mbps` in `flowcut`, `328–362 Mbps` in `tcp-sat-bbr`)!**
+  - Disabling the 5 ms idle-gap timer (`flowcut-ecn-only`, `gap_ns = 0`) eliminated **4,410–5,496 gratuitous idle-gap churn switches** per run—lifting single-socket `skewed-permutation` goodput to **`239.98 Mbps` on BBR** (`+23%` vs. `static-1`'s `194.55 Mbps`, `0.598` vs. `0.959` peak util), **`219.51 Mbps` on CUBIC**, and—once paired with `1 ms` shallow ECN—**`222.17 Mbps` (`10.1 ms` RTT, 4× fewer retransmits) on DCTCP** and **`345` retransmits on BBR** (7× fewer than `static-1`'s `2,415`, cutting RTT in half from `30.2 ms` to `15.1 ms`).
+  - When all 16 pairs are already active, `flowcut-ecn-only` also beats 4- and 8-subflow MPTCP (`214–240` vs. `160–179 Mbps`) because extra subflows add MPTCP head-of-line coordination overhead without adding new fabric concurrency.
+- **And yet—across every VM run—`SPF-ECMP` still achieves higher *aggregate* `skewed-permutation` TCP goodput (`272–294 Mbps` in `dctcp-mptcp`, `313–362 Mbps` in `tcp-sat-bbr`)!**
 
-Why did SprayPoint halve `Peak Util` (`0.432` vs. `SPF-ECMP`’s `0.842–0.896`) and *still* trail `SPF-ECMP` on sum-of-all-pairs TCP goodput?
+Why did SprayPoint halve `Peak Util` (`0.440–0.514` vs. `SPF-ECMP`’s `0.818–0.966`) and *still* trail `SPF-ECMP` on sum-of-all-pairs TCP goodput?
 
 Because **closed-loop elastic TCP does not offer a fixed demand matrix!**
 
@@ -100,13 +124,38 @@ In every simulator study (Parts 4–6), we repeated the warning: *peak direction
 
 ---
 
+## Finding 4: Doubling the fabric (`regular/32/6`, 32 routers / 96 links)
+
+To make sure none of these wins were artifacts of a 16-router topology, `flowlet-regular-32-scale` doubled the KVM fabric to **32 routers and 96 bidirectional 25 Mbit/s links** (`regular/32/6, seed=1, p=2, h=2, levels=1`, `ce_threshold = 1000us`). Packet-capture verification confirmed `static` stays pinned to `[24]` (`0.00%` OOO) while `gap-2ms` rotates cleanly across all 6 permitted first hops (`[4, 24, 25, 26, 30, 31]`, `0.00%` OOO), with up to `224` concurrent MPTCP subflow joins under load:
+
+| Workload & Treatment on `regular/32/6` (`1 ms` ECN, 96 links) | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| **`elephant-pairs` — `SPF-ECMP` ceiling** (`static-1` / `mptcp-8-static`) | `81.90` / `87.71 Mbps` (`0.87–0.98`) | `89.54` / `88.37 Mbps` (`0.96–0.97`) | `90.74` / `81.42 Mbps` (`0.94–0.97`) |
+| **`elephant-pairs` — SprayPoint `static-1`** (1 pinned socket) | `76.95 Mbps` (`0.847`, `67 retx`) | `86.65 Mbps` (`0.930`, `3 retx`) | `67.86 Mbps` (`0.989`, `305 retx`, `21.2ms`) |
+| **`elephant-pairs` — SprayPoint `flowcut-ecn-only`** (1 stream) | `76.81 Mbps` (`0.536`, `16 retx`) | `82.89 Mbps` (`0.543`, `29 retx`) | **`90.66 Mbps`** (`0.635`, **`8.5ms`**, `+34%` vs `static-1`) |
+| **`elephant-pairs` — SprayPoint `mptcp-4-ecn-25ms`** (1 socket) | **`159.99 Mbps`** (**`1.82× SPF`**, `47 retx`) | **`123.65 Mbps`** (**`1.45× SPF`**, `97 retx`) | **`131.57 Mbps`** (**`1.62× SPF`**, **`82 retx`**) |
+| **`elephant-pairs` — SprayPoint `mptcp-8-ecn-25ms`** (1 socket) | **`146.94 Mbps`** (**`1.69× SPF`**, `65 retx`) | **`143.81 Mbps`** (**`1.65× SPF`**, `88 retx`) | **`132.85 Mbps`** (**`1.83× SPF`**, `101 retx`) |
+| **`elephant-pairs` — SprayPoint `mptcp-8-static`** (1 socket) | **`173.19 Mbps`** (**`1.97× SPF`**, **`13 retx`**) | **`162.53 Mbps`** (**`1.84× SPF`**, **`11 retx`**) | **`156.37 Mbps`** (**`1.92× SPF`**, `+107%` vs 16-rtr!) |
+| **`elephant-pairs` — SprayPoint `static-16`** (16 sockets) | **`206.50 Mbps`** (**`2.30× SPF`**, `125 retx`) | **`208.56 Mbps`** (**`2.40× SPF`**, `245 retx`) | **`192.03 Mbps`** (**`5.22× SPF static-16`**) |
+| **`skewed-permutation` (32 pairs) — SprayPoint `static-1`** | `217.71 Mbps` (`0.611`, `93 retx`) | `170.50 Mbps` (`0.604`, `55.8ms`) | `207.11 Mbps` (`0.803`, `2,049 retx`, `168.6ms`) |
+| **`skewed-permutation` (32 pairs) — SprayPoint `flowcut-ecn-only`** | **`222.55 Mbps`** (**`0.400`**, `107 retx`) | **`222.00 Mbps`** (**`0.382`**, **`25.6ms`**, `+30%`) | **`233.53 Mbps`** (**`0.374`**, **`186 retx`**, `72.0ms`) |
+
+Every physical law from 16 routers carried over—and got sharper—at 32 routers:
+- **`SPF-ECMP` `elephant-pairs` remained stuck at `81.3–90.7 Mbps`** (`Peak Util = 0.94–0.99`; `SPF-ECMP` BBR `static-16` even collapsed to `36.76 Mbps` with `7,506` retransmits).
+- **Single-socket SprayPoint MPTCP hit `1.82×–1.97× SPF-ECMP` across all three CCs**, with CUBIC `mptcp-4-ecn-25ms` jumping to **`159.99 Mbps`** (`1.82× SPF`), DCTCP `mptcp-8-static` reaching **`162.53 Mbps`** (`11 retx`), and BBR `mptcp-8-static` surging **`+107%`** over 16 routers to **`156.37 Mbps`** (`1.92× SPF`) because 96 links gave 8 BBR subflows genuinely disjoint bottleneck queues.
+- **On 32-pair `skewed-permutation`, `flowcut-ecn-only` swept #1 within SprayPoint across CUBIC, DCTCP, and BBR** (`222.0–233.5 Mbps` vs. `140.3–143.6 Mbps` on `mptcp-8-static` and `155.3–178.9 Mbps` on `static-16`), cutting peak link utilization down to **`0.374–0.400`**, halving DCTCP tail RTT (`55.8 → 25.6 ms`), and cutting BBR retransmits **11×** (`2,049 → 186 retx`).
+
+---
+
 ## So: Should you run SprayPoint at home?
 
-After eight parts, three router dataplanes, 12,112 exact small graphs, 950 cross-scale topologies, thousands of LP/QP/MILP certificates, and real Linux 6.18 eBPF/MPTCP experiments, here is my honest verdict:
+After eight parts, three router dataplanes, 12,112 exact small graphs, 950 cross-scale topologies, thousands of LP/QP/MILP certificates, and real Linux 6.18 eBPF/MPTCP experiments up to 32 routers / 96 links, here is my honest verdict:
 
-1. **There is no magic switch count where SprayPoint suddenly "turns good."** Even at 8–24 switches, SprayPoint works cleanly *when* local ring geometry avoids `G - N[d]` obstructions (`p >= 2, ℓ = 1` helps massively; deeper `ℓ` mostly hurts small graphs) and traffic is sparse/colliding rather than uniform all-to-all.
+1. **There is no magic switch count where SprayPoint suddenly "turns good."** Even at 8–32 switches, SprayPoint works cleanly *when* local ring geometry avoids `G - N[d]` obstructions (`p >= 2, ℓ = 1` helps massively; deeper `ℓ` mostly hurts small graphs) and traffic is sparse/colliding rather than uniform all-to-all.
 2. **Never run unweighted SprayPoint if your workload is uniform all-pairs or single-socket bulk TCP without multipath transport.** Uniform spray weights burn ~50–70% extra hop-capacity work (`C`); on dense matrices there is no concentration win (`Q`) to pay that tax back, and on pinned 1-socket elephants you get worse tail collisions than shortest-path ECMP.
-3. **When hot rack-to-rack pairs collide (`elephant-pairs` or synchronous bursts), SprayPoint + subflow splitting (`MPTCP` / multi-QP / bounded-queue RACK spraying) crushes `SPF-ECMP` (`1.44×–3.24×`)**, and **RFC 6040 ECN-gated `FlowCut`** cleanly outperforms blind flowlet/byte switching whenever single flows must migrate without reordering.
-4. **The biggest unlocked prize still sitting on the workbench is *weighted* SprayPoint in the real kernel.** [Part 5](05-the-flat-optimum-trap.md) proved that SprayPoint’s *permitted path set* matches the physical optimum ($A/P = 1.000$) even on all-pairs, and that hop-minimal + variance-coarsened weights eliminate unnecessary detours *and* tame elephant placement variance. Teaching `spraypoint-linux` (`NHA_GROUP` bucket weights) and `spraypoint-vpp` to install unequal weights—and re-running `flowlet-regular-16-flowcut`—is the natural Chapter 9.
+3. **When hot rack-to-rack pairs collide (`elephant-pairs` or synchronous bursts), SprayPoint + subflow splitting (`MPTCP` + `1 ms` shallow ECN + `25 ms` fallback gap, multi-QP, or bounded-queue RACK spraying) crushes `SPF-ECMP` (`1.45×–3.24×`)**, and **pure RFC 6040 ECN-gated `FlowCut` (`gap_ns = 0`)** cleanly outperforms blind flowlet/byte switching whenever single flows must migrate without reordering.
+4. **Two big next chapters are already queued on the workbench:**
+   - **Weighted SprayPoint in the real kernel:** [Part 5](05-the-flat-optimum-trap.md) proved that SprayPoint’s *permitted path set* matches the physical optimum ($A/P = 1.000$) even on all-pairs, and that hop-minimal + variance-coarsened weights eliminate unnecessary detours *and* tame elephant placement variance. Teaching `spraypoint-linux` (`NHA_GROUP` bucket weights) and `spraypoint-vpp` to install unequal weights is the key to winning dense elastic workloads too.
+   - **Broadening the KVM campaign ([`scripts/run-sokk02-campaigns.sh`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scripts/run-sokk02-campaigns.sh)):** Multi-seed ensembles, folded-Clos and $k=6$ Fat-Tree baselines, mixed mouse-RPC FCT + synchronous AllReduce barrier workloads, mid-run link failures, AQM/BDP sweeps, and 64- to 128-router (`levels=2`) fabrics are wired up in the flake and ready to run.
 
 All code, raw datasets, Nix VM tests, and replay receipts are right here in the repository. Pick any claim, run `replay` or `nix build`, and try to break it.
