@@ -244,7 +244,8 @@ impl Scenario {
                 _ => {}
             }
         }
-        if let Strategy::Spraypoint { params } = s.strategy {
+        if let Some((params, weights)) = s.strategy.spraypoint_params() {
+            weights.validate().map_err(|e| e.to_string())?;
             params
                 .level_count(s.topology.routers.len())
                 .map_err(|e| e.to_string())?;
@@ -827,7 +828,7 @@ pub struct Comparison {
     pub spf_ecmp: SimulationResult,
 }
 pub fn compare(scenario: &Scenario) -> Result<Comparison, String> {
-    if !matches!(scenario.strategy, Strategy::Spraypoint { .. }) {
+    if scenario.strategy.spraypoint_params().is_none() {
         return Err("comparison input must specify SprayPoint parameters".into());
     }
     let spraypoint = run(scenario)?;

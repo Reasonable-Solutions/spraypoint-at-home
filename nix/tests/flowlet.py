@@ -715,6 +715,34 @@ def read_fabric_counters(manifest):
     return out
 
 
+def build_strategy_map(initial):
+    """Build named routing strategies supported on the fixture's design."""
+    strategy_map = {"spf_ecmp": {"kind": "spf_ecmp"}}
+    if initial["strategy"].get("kind") == "spraypoint":
+        sp_params = initial["strategy"]["params"]
+        strategy_map["spraypoint"] = initial["strategy"]
+        strategy_map["spraypoint_d4"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {"mode": "hop_decay", "max_weight": 16, "decay": 4},
+        }
+        strategy_map["spraypoint_w8"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {"mode": "shortest_bias", "shortest": 8, "detour": 1},
+        }
+        strategy_map["spraypoint_w4"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {"mode": "shortest_bias", "shortest": 4, "detour": 1},
+        }
+    elif initial["strategy"].get("kind") == "spraypoint_weighted":
+        sp_params = initial["strategy"]["params"]
+        strategy_map["spraypoint_weighted"] = initial["strategy"]
+        strategy_map["spraypoint"] = {"kind": "spraypoint", "params": sp_params}
+    return strategy_map
+
+
 def apply_strategy(manifest, initial, strategy, stage):
     inp = copy.deepcopy(initial)
     inp["strategy"] = strategy
@@ -729,6 +757,17 @@ def apply_strategy(manifest, initial, strategy, stage):
         observed["routers"].update(ctl(rid, "dump")["state"]["routers"])
         assert ctl(rid, "reconcile")["writes"] == 0, "reconciliation not idempotent"
     assert observed == expected, "observed FIB differs from expected"
+    if (
+        strategy.get("kind") == "spraypoint_weighted"
+        and strategy.get("weights", {}).get("mode") != "uniform"
+        and len(manifest["routers"]) >= 3
+    ):
+        nh_json = json.loads(
+            ip(manifest["routers"][0]["namespace"], "-j", "nexthop", "show").stdout
+        )
+        assert any(
+            m.get("weight", 1) > 1 for nh in nh_json for m in nh.get("group", [])
+        ), f"kernel NHA_GROUP lacked non-unit weights: {nh_json[:4]}"
     return inp, observed
 
 
@@ -1134,13 +1173,27 @@ def _restore_failed_link(manifest, initial, strategy_obj, failed_link, sub, reco
         return
     for end in (failed_link["a"], failed_link["b"]):
         ip(f"r{end['router']}", "link", "set", "dev", end["interface"], "up")
-    if reconverge:
-        restore_inp = copy.deepcopy(initial)
-        restore_inp["strategy"] = strategy_obj
-        restore_path = sub / "restore.json"
-        save(restore_path, restore_inp)
-        for r in manifest["routers"]:
-            ctl(r["router"], "apply", restore_path)
+    # Bringing a veth link down flushes Linux kernel routes/nexthops referencing that
+    # interface even in blackhole mode (reconverge=False), so ALWAYS re-apply the clean
+    # baseline FIB and re-warm /31 ARP before the next cell starts.
+    restore_inp = copy.deepcopy(initial)
+    restore_inp["strategy"] = strategy_obj
+    restore_path = sub / "restore.json"
+    save(restore_path, restore_inp)
+    for r in manifest["routers"]:
+        ctl(r["router"], "apply", restore_path)
+    command(
+        "ip",
+        "netns",
+        "exec",
+        f"r{failed_link['a']['router']}",
+        "ping",
+        "-c",
+        "1",
+        "-W",
+        "1",
+        failed_link["b"]["address"],
+    )
 
 
 def run_cell(
@@ -1982,6 +2035,7 @@ def main():
         "campaign-aqm-sweep",
         "campaign-high-bdp",
         "campaign-smoke-features",
+        "campaign-wcmp",
     )
     flowcut_profiles = ("flowcut",) + mptcp8_profiles
     if profile in flowcut_profiles:
@@ -1991,9 +2045,7 @@ def main():
         )
 
     all_treatments = treatments()
-    strategy_map = {"spf_ecmp": {"kind": "spf_ecmp"}}
-    if initial["strategy"].get("kind") == "spraypoint":
-        strategy_map["spraypoint"] = initial["strategy"]
+    strategy_map = build_strategy_map(initial)
     requested_strats = cfg.get("strategies")
     if requested_strats:
         strategies = [
@@ -2340,6 +2392,33 @@ def main():
             ("elephant-4", "tcp-bulk", ["static-1", "mptcp-4-ecn-25ms"]),
             ("skewed-permutation", "tcp-mixed-fct", ["static-1", "flowcut-ecn-25ms"]),
             ("ring", "tcp-allreduce-ring", ["static-1", "flowcut-ecn-25ms"]),
+        ]
+    elif profile == "campaign-wcmp":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        wcmp_treatments = [
+            "static-1",
+            "flowcut-ecn-only",
+            "flowcut-ecn-25ms",
+            "mptcp-4-ecn-25ms",
+            "mptcp-8-static",
+            "mptcp-8-ecn-25ms",
+            "static-16",
+        ]
+        schedule = [
+            ("elephant-pairs", "tcp-bulk", wcmp_treatments),
+            ("skewed-permutation", "tcp-bulk", wcmp_treatments),
+            (
+                "all-pairs",
+                "tcp-bulk",
+                [
+                    "static-1",
+                    "flowcut-ecn-only",
+                    "mptcp-4-ecn-25ms",
+                    "mptcp-8-ecn-25ms",
+                ],
+            ),
         ]
     elif profile == "full":
         reps = 2

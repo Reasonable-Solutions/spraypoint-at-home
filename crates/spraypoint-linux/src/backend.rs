@@ -122,20 +122,26 @@ fn plan_ingress_diff(
 
 // nexthop_compat_mode adds a redundant expanded view to routes using RTA_NH_ID.
 // Verify this view against the actual nexthop objects instead of ignoring it.
-type ExpandedHop = (u32, Vec<u8>);
-fn compatibility_hops(a: &BTreeMap<u16, Vec<u8>>) -> Result<Option<Vec<ExpandedHop>>> {
-    let mut out = vec![];
+// Single-member groups expand via RTA_OIF + RTA_GATEWAY (no weight field), whereas
+// multipath groups expand via RTA_MULTIPATH with rtnh_hops = weight - 1 in 0..=254.
+#[derive(Debug, PartialEq, Eq)]
+enum CompatibilityView {
+    Single(u32, Vec<u8>),
+    Multipath(Vec<(u32, u32, Vec<u8>)>),
+}
+fn compatibility_hops(a: &BTreeMap<u16, Vec<u8>>) -> Result<Option<CompatibilityView>> {
     if let Some(multipath) = a.get(&9) {
         if a.contains_key(&4) || a.contains_key(&5) {
             return Err("ambiguous expanded nexthops".into());
         }
+        let mut out = vec![];
         let mut b = multipath.as_slice();
         while !b.is_empty() {
             if b.len() < 8 {
                 return Err("truncated expanded nexthop".into());
             }
             let len = u16::from_ne_bytes([b[0], b[1]]) as usize;
-            if len < 8 || len.next_multiple_of(4) > b.len() || b[3] != 0 {
+            if len < 8 || len.next_multiple_of(4) > b.len() || b[3] == 255 {
                 return Err("invalid expanded nexthop length/weight".into());
             }
             let attributes = attrs(&b[8..len])?;
@@ -144,6 +150,7 @@ fn compatibility_hops(a: &BTreeMap<u16, Vec<u8>>) -> Result<Option<Vec<ExpandedH
             }
             out.push((
                 u32n(&b[4..8])?,
+                b[3] as u32 + 1,
                 attributes
                     .get(&5)
                     .ok_or("expanded nexthop lacks gateway")?
@@ -151,13 +158,16 @@ fn compatibility_hops(a: &BTreeMap<u16, Vec<u8>>) -> Result<Option<Vec<ExpandedH
             ));
             b = &b[len.next_multiple_of(4)..];
         }
+        out.sort();
+        Ok(Some(CompatibilityView::Multipath(out)))
     } else if let Some(gateway) = a.get(&5) {
-        out.push((field(a, 4)?, gateway.clone()));
+        Ok(Some(CompatibilityView::Single(
+            field(a, 4)?,
+            gateway.clone(),
+        )))
     } else {
-        return Ok(None);
+        Ok(None)
     }
-    out.sort();
-    Ok(Some(out))
 }
 
 pub struct LinuxBackend {
@@ -229,10 +239,11 @@ impl LinuxBackend {
                     return Err("empty nexthop group".into());
                 }
                 for h in hops {
-                    if h.weight != 1 {
-                        return Err("Linux v1 supports equal unit weights only".into());
+                    if !(1..=255).contains(&h.weight) {
+                        return Err("Linux NHA_GROUP supports weights in 1..=255".into());
                     }
-                    self.expected_hop(h.interface).and_then(|expected| {
+                    self.expected_hop(h.interface).and_then(|mut expected| {
+                        expected.weight = h.weight;
                         if *h == expected {
                             Ok(())
                         } else {
@@ -386,8 +397,10 @@ impl LinuxBackend {
             if present != Some(attrs(&leaf[8..])?) {
                 self.kernel.request(104, REPLACE, leaf)?;
             }
+            let w = u8::try_from(h.weight.checked_sub(1).ok_or("zero nexthop weight")?)
+                .map_err(|_| "Linux NHA_GROUP supports weights in 1..=255")?;
             members.extend_from_slice(&(LEAF_BASE + h.interface).to_ne_bytes());
-            members.extend_from_slice(&[0; 4]); // weight minus one, reserved bytes
+            members.extend_from_slice(&[w, 0, 0, 0]); // weight minus one, reserved bytes
         }
         let mut b = header(0, 8);
         b[2] = PROTOCOL;
@@ -504,7 +517,7 @@ impl ForwardingBackend for LinuxBackend {
             }
             let mut hops = vec![];
             for m in members.chunks_exact(8) {
-                if m[4..] != [0; 4] {
+                if m[5..] != [0; 3] || m[4] == 255 {
                     return Err("unsupported kernel group weight".into());
                 }
                 let leaf_id = u32n(&m[..4])?;
@@ -525,7 +538,9 @@ impl ForwardingBackend for LinuxBackend {
                 {
                     return Err("kernel nexthop differs from interface/gateway binding".into());
                 }
-                hops.push(self.expected_hop(iface)?);
+                let mut hop = self.expected_hop(iface)?;
+                hop.weight = m[4] as u32 + 1;
+                hops.push(hop);
             }
             hops.sort();
             fib.groups.insert((id - GROUP_BASE) as u64, hops.into());
@@ -581,22 +596,45 @@ impl ForwardingBackend for LinuxBackend {
                             .groups
                             .get(&logical)
                             .ok_or("route references absent group")?;
-                        let mut expected: Vec<_> = group
-                            .iter()
-                            .map(|h| {
-                                (
-                                    self.indices[&h.interface],
-                                    self.bindings.interfaces[&h.interface]
+                        match expanded {
+                            CompatibilityView::Single(oif, gw) => {
+                                if group.len() != 1
+                                    || self.indices[&group[0].interface] != oif
+                                    || self.bindings.interfaces[&group[0].interface]
                                         .gateway
                                         .unwrap()
                                         .to_be_bytes()
-                                        .to_vec(),
-                                )
-                            })
-                            .collect();
-                        expected.sort();
-                        if expanded != expected {
-                            return Err("expanded route differs from shared nexthop group".into());
+                                        .as_slice()
+                                        != gw.as_slice()
+                                {
+                                    return Err(
+                                        "expanded single-hop route differs from shared nexthop group"
+                                            .into(),
+                                    );
+                                }
+                            }
+                            CompatibilityView::Multipath(actual) => {
+                                let mut expected: Vec<_> = group
+                                    .iter()
+                                    .map(|h| {
+                                        (
+                                            self.indices[&h.interface],
+                                            h.weight,
+                                            self.bindings.interfaces[&h.interface]
+                                                .gateway
+                                                .unwrap()
+                                                .to_be_bytes()
+                                                .to_vec(),
+                                        )
+                                    })
+                                    .collect();
+                                expected.sort();
+                                if actual != expected {
+                                    return Err(
+                                        "expanded route differs from shared nexthop group".into()
+                                    );
+                                }
+                            }
                         }
                     }
                     Action::Group { id: logical }
@@ -712,12 +750,12 @@ mod wire_tests {
     }
 
     #[test]
-    fn expanded_group_decoding_rejects_malformed_lengths_and_weights() {
+    fn expanded_group_decoding_supports_wcmp_and_rejects_malformed_lengths_and_weights() {
         let gateway = vec![198, 18, 0, 1];
         let single = [(4, 17u32.to_ne_bytes().to_vec()), (5, gateway.clone())].into();
         assert_eq!(
             compatibility_hops(&single).unwrap(),
-            Some(vec![(17, gateway.clone())])
+            Some(CompatibilityView::Single(17, gateway.clone()))
         );
         let mut hop = vec![16, 0, 0, 0];
         hop.extend(17u32.to_ne_bytes());
@@ -725,12 +763,17 @@ mod wire_tests {
         hop[..2].copy_from_slice(&16u16.to_ne_bytes());
         assert_eq!(
             compatibility_hops(&[(9, hop.clone())].into()).unwrap(),
-            Some(vec![(17, gateway)])
+            Some(CompatibilityView::Multipath(vec![(17, 1, gateway.clone())]))
         );
         for len in 1..hop.len() {
             assert!(compatibility_hops(&[(9, hop[..len].to_vec())].into()).is_err());
         }
-        hop[3] = 1;
+        hop[3] = 7; // rtnh_hops = 7 -> weight = 8
+        assert_eq!(
+            compatibility_hops(&[(9, hop.clone())].into()).unwrap(),
+            Some(CompatibilityView::Multipath(vec![(17, 8, gateway)]))
+        );
+        hop[3] = 255; // weight = 256 -> out of 1..=255 contract
         assert!(compatibility_hops(&[(9, hop)].into()).is_err());
     }
 

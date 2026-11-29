@@ -14,6 +14,7 @@ from flowlet import (
     SPFL_HEADER,
     SPFL_MAGIC,
     aggregate_tcp_transport,
+    build_strategy_map,
     extract_bpf_prog_id,
     host_routers,
     link_counter_deltas,
@@ -386,6 +387,38 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertAlmostEqual(got["elephant_goodput_bps"], 4_000_000.0)
         self.assertEqual(len(got["interval_mbps"]), 2)
         self.assertAlmostEqual(got["interval_mbps"][0], 4.52, places=2)
+
+    def test_build_strategy_map_adds_wcmp_variants_only_on_spraypoint_fabrics(self):
+        sp_initial = {
+            "strategy": {
+                "kind": "spraypoint",
+                "params": {"p": 2, "h": 2, "levels": 1, "design_degree": 6},
+            }
+        }
+        smap = build_strategy_map(sp_initial)
+        self.assertEqual(
+            set(smap),
+            {
+                "spf_ecmp",
+                "spraypoint",
+                "spraypoint_d4",
+                "spraypoint_w8",
+                "spraypoint_w4",
+            },
+        )
+        self.assertEqual(smap["spraypoint_d4"]["kind"], "spraypoint_weighted")
+        self.assertEqual(
+            smap["spraypoint_d4"]["weights"],
+            {"mode": "hop_decay", "max_weight": 16, "decay": 4},
+        )
+        self.assertEqual(
+            smap["spraypoint_w8"]["weights"],
+            {"mode": "shortest_bias", "shortest": 8, "detour": 1},
+        )
+        clos_initial = {"strategy": {"kind": "spf_ecmp"}}
+        self.assertEqual(
+            build_strategy_map(clos_initial), {"spf_ecmp": {"kind": "spf_ecmp"}}
+        )
 
 
 if __name__ == "__main__":

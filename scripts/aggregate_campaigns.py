@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Aggregate sokk-02 overnight FlowCut/MPTCP campaign results into one Markdown report."""
 
-from collections import defaultdict
 import json
 import math
-from pathlib import Path
 import sys
+from collections import defaultdict
+from pathlib import Path
 
 
 def mean_std(xs):
@@ -252,6 +252,91 @@ def write_report(out_dir: Path, report_path: Path):
                     f"| {cname} | {cfg['linkRateMbps']} | {ce} | {cc} | {strat} | {pat} | {tr} | "
                     f"{gm:.1f} | {um:.3f} | {rm:.0f} | {tm:.1f} |"
                 )
+        lines.append("")
+
+    # Campaign 8: Weighted SprayPoint (NHA_GROUP WCMP)
+    c8_throughput = [
+        k for k in ["campaign-8-wcmp-16", "campaign-8-wcmp-scale-32"] if k in data
+    ]
+    if c8_throughput:
+        lines += [
+            "## Campaign 8A — Weighted SprayPoint (`NHA_GROUP` WCMP) Throughput & Hop-Tax Showdown",
+            "",
+            "| Campaign | Rate (Mbps) | CC | Strategy | Pattern | Treatment | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) |",
+            "| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in c8_throughput:
+            rate = data[cname]["config"]["linkRateMbps"]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                txm, _ = mean_std(
+                    [r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows]
+                )
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+                tm, _ = mean_std(
+                    [r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows]
+                )
+                cc, strat, pat, tr = key
+                lines.append(
+                    f"| {cname} | {rate} | {cc} | {strat} | {pat} | {tr} | "
+                    f"{gm:.1f} | {txm:.1f} | {um:.3f} | {rm:.0f} | {tm:.1f} |"
+                )
+        lines.append("")
+
+    if "campaign-8-wcmp-fct-16" in data:
+        lines += [
+            "## Campaign 8B — Weighted SprayPoint (`NHA_GROUP` WCMP) Mixed Mice FCT & Ring-AllReduce",
+            "",
+            "| CC | Strategy | Workload | Treatment | Goodput (Mbps) | Mice p50 / p95 / p99 (ms) | Ring Barrier (ms) | Peak Util | Retrans |",
+            "| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: |",
+        ]
+        groups = defaultdict(list)
+        for row in data["campaign-8-wcmp-fct-16"]["measurements"]:
+            if row["label"].startswith("overhead-"):
+                continue
+            key = (
+                row["tcp_cc"],
+                row["strategy"],
+                row["workload"],
+                row["treatment"],
+            )
+            groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+            rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+            cc, strat, wl, tr = key
+            if wl == "tcp-mixed-fct":
+                p50, _ = mean_std(
+                    [r["transport"].get("mice_fct_p50_ms", 0.0) for r in rows]
+                )
+                p95, _ = mean_std(
+                    [r["transport"].get("mice_fct_p95_ms", 0.0) for r in rows]
+                )
+                p99, _ = mean_std(
+                    [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                )
+                mice_col = f"{p50:.1f} / {p95:.1f} / {p99:.1f}"
+                ring_col = "-"
+            else:
+                bm, _ = mean_std(
+                    [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                )
+                mice_col = "-"
+                ring_col = f"{bm:.0f}"
+            lines.append(
+                f"| {cc} | {strat} | {wl} | {tr} | "
+                f"{gm:.1f} | {mice_col} | {ring_col} | {um:.3f} | {rm:.0f} |"
+            )
         lines.append("")
 
     report_path.write_text("\n".join(lines) + "\n")

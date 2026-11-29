@@ -8,7 +8,10 @@ use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpListener, TcpStream, UdpSocket},
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -629,21 +632,47 @@ fn connect_tcp_stream(dst: SocketAddr, mptcp: bool) -> Result<TcpStream, String>
     }
 }
 
+fn read_exact_stoppable(stream: &mut TcpStream, buf: &mut [u8], stop_flag: &AtomicBool) -> bool {
+    let mut off = 0usize;
+    while off < buf.len() {
+        match stream.read(&mut buf[off..]) {
+            Ok(0) => return false,
+            Ok(n) => off += n,
+            Err(e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut
+                    || e.kind() == std::io::ErrorKind::Interrupted =>
+            {
+                if stop_flag.load(Ordering::Relaxed) {
+                    return false;
+                }
+            }
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
 fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Result<(), String> {
     let listener = bind_tcp_listener(bind, mptcp)?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let results: Arc<Mutex<Vec<TcpServerFlowReport>>> = Arc::new(Mutex::new(Vec::new()));
+    let stop_flag = Arc::new(AtomicBool::new(false));
     let mut workers = Vec::new();
     let mut stop_seen_at: Option<Instant> = None;
     loop {
         match listener.accept() {
             Ok((mut stream, _)) => {
                 let results = Arc::clone(&results);
+                let stop_flag = Arc::clone(&stop_flag);
                 workers.push(thread::spawn(move || {
                     let _ = stream.set_nonblocking(false);
-                    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+                    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
                     let mut hdr = [0u8; TCP_HEADER_LEN];
-                    if stream.read_exact(&mut hdr).is_err() || hdr[0..4] != TCP_MAGIC {
+                    if !read_exact_stoppable(&mut stream, &mut hdr, &stop_flag)
+                        || hdr[0..4] != TCP_MAGIC
+                    {
                         return;
                     }
                     let flow_id = u32::from_be_bytes(hdr[4..8].try_into().unwrap());
@@ -669,6 +698,16 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                                         received += n as u64;
                                         rem -= n;
                                     }
+                                    Err(e)
+                                        if e.kind() == std::io::ErrorKind::WouldBlock
+                                            || e.kind() == std::io::ErrorKind::TimedOut
+                                            || e.kind() == std::io::ErrorKind::Interrupted =>
+                                    {
+                                        if stop_flag.load(Ordering::Relaxed) {
+                                            clean_eof = true;
+                                            break;
+                                        }
+                                    }
                                     Err(_) => {
                                         clean_eof = true;
                                         break;
@@ -688,6 +727,15 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                             match stream.read(&mut buf) {
                                 Ok(0) => break,
                                 Ok(n) => received += n as u64,
+                                Err(e)
+                                    if e.kind() == std::io::ErrorKind::WouldBlock
+                                        || e.kind() == std::io::ErrorKind::TimedOut
+                                        || e.kind() == std::io::ErrorKind::Interrupted =>
+                                {
+                                    if stop_flag.load(Ordering::Relaxed) {
+                                        break;
+                                    }
+                                }
                                 Err(_) => break,
                             }
                         }
@@ -718,6 +766,7 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                 if Path::new(stop_file).exists() {
                     let at = *stop_seen_at.get_or_insert_with(Instant::now);
                     if at.elapsed() >= Duration::from_millis(200) {
+                        stop_flag.store(true, Ordering::Relaxed);
                         break;
                     }
                 }
@@ -726,6 +775,7 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
             Err(e) => return Err(format!("tcp accept: {e}")),
         }
     }
+    stop_flag.store(true, Ordering::Relaxed);
     for w in workers {
         let _ = w.join();
     }
@@ -771,6 +821,13 @@ fn write_until_deadline(
             {
                 continue;
             }
+            Err(e)
+                if e.kind() == std::io::ErrorKind::BrokenPipe
+                    || e.kind() == std::io::ErrorKind::ConnectionReset
+                    || e.kind() == std::io::ErrorKind::ConnectionAborted =>
+            {
+                return Ok((off as u64, false));
+            }
             Err(e) => return Err(e.to_string()),
         }
     }
@@ -793,6 +850,13 @@ fn read_ack_until_deadline(stream: &mut TcpStream, deadline: Instant) -> Result<
                     || e.kind() == std::io::ErrorKind::Interrupted =>
             {
                 continue;
+            }
+            Err(e)
+                if e.kind() == std::io::ErrorKind::BrokenPipe
+                    || e.kind() == std::io::ErrorKind::ConnectionReset
+                    || e.kind() == std::io::ErrorKind::ConnectionAborted =>
+            {
+                return Ok(false);
             }
             Err(e) => return Err(e.to_string()),
         }

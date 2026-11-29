@@ -107,10 +107,8 @@ impl Realization {
             return Err("invalid polling interval".into());
         }
         if matches!(
-            source.strategy,
-            Strategy::Spraypoint {
-                params: Params { levels: None, .. }
-            }
+            source.strategy.spraypoint_params(),
+            Some((Params { levels: None, .. }, _))
         ) {
             return Err("learned mode requires explicit fixed SprayPoint levels".into());
         }

@@ -619,6 +619,86 @@
             reps = 2;
             customName = "c7-deg8";
           };
+          campaign-8-wcmp-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_d4"
+              "spraypoint_w8"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-wcmp";
+            customName = "c8-wcmp-16";
+          };
+          campaign-8-wcmp-fct-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_d4"
+              "spraypoint_w8"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-fct";
+            reps = 2;
+            customName = "c8-wcmp-fct-16";
+          };
+          campaign-8-wcmp-scale-32 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_d4"
+              "spraypoint_w8"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-scale";
+            reps = 2;
+            customName = "c8-wcmp-scale-32";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
@@ -709,6 +789,24 @@
             h = 1;
             levels = 1;
             smoke = true;
+          };
+          vm-flowlet-wcmp-smoke = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "cube";
+            routers = 8;
+            degree = 3;
+            seed = 72555;
+            p = 1;
+            h = 1;
+            levels = 1;
+            smoke = true;
+            strategies = [
+              "spraypoint_d4"
+              "spraypoint_w8"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            customName = "wcmp-smoke";
           };
           vm-backend-smoke = self.lib.mkSpraypointVmTest {
             inherit system;

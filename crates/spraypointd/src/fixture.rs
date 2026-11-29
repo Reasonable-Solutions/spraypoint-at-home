@@ -383,6 +383,20 @@ fn run() -> Result<()> {
             let i: RoutingInput = read_json(&config.input_file)?;
             let router = config.bindings.router();
             let desired = local_state(&mut i.calculate()?, router);
+            let weighted_desired = match i.strategy.spraypoint_params() {
+                Some((params, _)) => {
+                    let mut iw = i.clone();
+                    iw.strategy = Strategy::SpraypointWeighted {
+                        params,
+                        weights: SprayWeights::HopDecay {
+                            max_weight: 16,
+                            decay: 4,
+                        },
+                    };
+                    Some(local_state(&mut iw.calculate()?, router))
+                }
+                None => None,
+            };
             let mut backend = LinuxBackend::new(config.bindings.linux()?, i)?;
             backend.preflight(&desired)?;
             let plan = ReconcilePlan::between(&ForwardingState::default(), &desired);
@@ -392,6 +406,17 @@ fn run() -> Result<()> {
                 backend.reconcile(&desired)?;
                 if backend.read()? != desired || backend.reconcile(&desired)? != 0 {
                     return Err(format!("partial-plan recovery failed after {cut} operations"));
+                }
+            }
+            if let Some(w_desired) = weighted_desired {
+                backend.preflight(&w_desired)?;
+                backend.reconcile(&w_desired)?;
+                if backend.read()? != w_desired || backend.reconcile(&w_desired)? != 0 {
+                    return Err("weighted NHA_GROUP read-back or idempotence failed".into());
+                }
+                backend.reconcile(&desired)?;
+                if backend.read()? != desired || backend.reconcile(&desired)? != 0 {
+                    return Err("weighted-to-uniform NHA_GROUP transition failed".into());
                 }
             }
             println!("kernel operation-prefix recovery cases: {}", plan.operations.len() + 1);
