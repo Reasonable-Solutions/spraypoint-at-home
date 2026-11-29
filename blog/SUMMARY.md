@@ -10,3 +10,4 @@
 - [When Lower Prediction Error Lies](06-when-lower-error-lies.md)
 - [Changing Engines in Mid-Air (iGPU vs. CPU)](07-changing-engines-in-mid-air.md)
 - [Ordered Chaos at Home (eBPF, FlowCut, MPTCP)](08-ordered-chaos-at-home.md)
+- [Killing the Hop Tax (128 Routers & NHA_GROUP WCMP)](09-killing-the-hop-tax.md)

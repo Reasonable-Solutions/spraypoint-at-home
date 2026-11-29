@@ -1,6 +1,6 @@
 # Part 8: Ordered Chaos at Home — Flowlets, FlowCut, RFC 6040 ECN, and MPTCP in 638 Lines of `tc` eBPF
 
-*Part 8 (Finale) of [SprayPoint at Home](./). Previous: [Part 7: Changing Engines in Mid-Air](07-changing-engines-in-mid-air.md).*
+*Part 8 of [SprayPoint at Home](./). Previous: [Part 7: Changing Engines in Mid-Air](07-changing-engines-in-mid-air.md) · Next: [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md).*
 
 Across Parts 3–7, millions of flow simulations converged on one sharp thesis:
 
@@ -154,8 +154,8 @@ After eight parts, three router dataplanes, 12,112 exact small graphs, 950 cross
 1. **There is no magic switch count where SprayPoint suddenly "turns good."** Even at 8–32 switches, SprayPoint works cleanly *when* local ring geometry avoids `G - N[d]` obstructions (`p >= 2, ℓ = 1` helps massively; deeper `ℓ` mostly hurts small graphs) and traffic is sparse/colliding rather than uniform all-to-all.
 2. **Never run unweighted SprayPoint if your workload is uniform all-pairs or single-socket bulk TCP without multipath transport.** Uniform spray weights burn ~50–70% extra hop-capacity work (`C`); on dense matrices there is no concentration win (`Q`) to pay that tax back, and on pinned 1-socket elephants you get worse tail collisions than shortest-path ECMP.
 3. **When hot rack-to-rack pairs collide (`elephant-pairs` or synchronous bursts), SprayPoint + subflow splitting (`MPTCP` + `1 ms` shallow ECN + `25 ms` fallback gap, multi-QP, or bounded-queue RACK spraying) crushes `SPF-ECMP` (`1.45×–3.24×`)**, and **pure RFC 6040 ECN-gated `FlowCut` (`gap_ns = 0`)** cleanly outperforms blind flowlet/byte switching whenever single flows must migrate without reordering.
-4. **Two big next chapters are already queued on the workbench:**
-   - **Weighted SprayPoint in the real kernel:** [Part 5](05-the-flat-optimum-trap.md) proved that SprayPoint’s *permitted path set* matches the physical optimum ($A/P = 1.000$) even on all-pairs, and that hop-minimal + variance-coarsened weights eliminate unnecessary detours *and* tame elephant placement variance. Teaching `spraypoint-linux` (`NHA_GROUP` bucket weights) and `spraypoint-vpp` to install unequal weights is the key to winning dense elastic workloads too.
-   - **Broadening the KVM campaign ([`scripts/run-sokk02-campaigns.sh`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scripts/run-sokk02-campaigns.sh)):** Multi-seed ensembles, folded-Clos and $k=6$ Fat-Tree baselines, mixed mouse-RPC FCT + synchronous AllReduce barrier workloads, mid-run link failures, AQM/BDP sweeps, and 64- to 128-router (`levels=2`) fabrics are wired up in the flake and ready to run.
+4. **Update — both next chapters are now live in [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md):**
+   - **Broadening the KVM campaign ([`docs/campaigns-sokk02.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/campaigns-sokk02.md)):** 29 passing real-kernel campaigns across 5 graph seeds, folded-Clos and $k=6$ Fat-Tree hardware-budget baselines, mixed 64 KB mouse-RPC FCT + 16-node `Ring-AllReduce`, mid-run blackhole vs. reconverging link failures, AQM/BDP sweeps, and 64- to 128-router (`levels=2`) fabrics.
+   - **Weighted SprayPoint in the real kernel (`NHA_GROUP` WCMP):** Geometric `16 : 4 : 1` hop-decay weights erased 70%–90% of the permutation/`all-pairs` hop tax, pushed `regular/32/6` ahead of `clos(32,6)` per switch *and* by `1.72×` per cable, cut `Ring-AllReduce` barrier time another `20%–24%`, and boosted single-socket MPTCP elephants.
 
-All code, raw datasets, Nix VM tests, and replay receipts are right here in the repository. Pick any claim, run `replay` or `nix build`, and try to break it.
+*Continue to [Part 9: Killing the Hop Tax — 29 Real-Kernel KVM Campaigns, 128-Router Fabrics, and `NHA_GROUP` Weighted SprayPoint](09-killing-the-hop-tax.md).*

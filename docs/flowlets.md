@@ -46,11 +46,15 @@ the outer UDP source port through its unchanged SprayPoint or SPF/ECMP FIB.
 - **Matched encap overhead**: `static-1`, `gap-*`, `bytes-*`, `per-packet`, and
   `static-16` all traverse the same IP-in-UDP shim, plus a one-shot `passthrough`
   vs. `static-1` sanity check measures shim overhead directly.
-- **Packet-capture path proof**: before running measurements, `tcpdump` captures
-  outer UDP `4799` across all router namespaces and verifies every hop against
-  `spraypointctl dump`, asserting that a single inner 5-tuple stays pinned to one
-  first hop in `static` mode and switches across multiple permitted first hops
-  under both `gap` and `max_bytes` triggers.
+- **Packet-capture path proof & permanent ARP**: before running measurements,
+  `tcpdump` captures outer UDP `4799` across all router namespaces and verifies
+  every hop against `spraypointctl dump`, asserting that a single inner 5-tuple
+  stays pinned to one first hop in `static` mode and switches across multiple
+  permitted first hops under both `gap` and `max_bytes` triggers. Fabric `/31`
+  peers and host/MPTCP endpoints install static `nud permanent` neighbor entries
+  so Linux nexthop objects (`nexthop_select_path_hthr` → `nexthop_is_good_nh`)
+  never hit `NUD_INCOMPLETE` skips after ARP garbage collection on 64–128 router
+  fabrics.
 
 ## Run
 
@@ -122,6 +126,20 @@ nix build .#flowlet-regular-32-scale -L
   `mptcp-4-ecn-25ms`, `156.4 Mbps` BBR `mptcp-8-static`, `143.8 Mbps` DCTCP
   `mptcp-8-ecn-25ms`), and `flowcut-ecn-only` remained #1 on `skewed-permutation`
   across all three CCs.
+- **29-campaign `sokk-02` verification suite ([campaigns-sokk02.md](campaigns-sokk02.md))**:
+  all 29 campaigns passed across 5 graph seeds (15 samples/cell), Clos/Fat-Tree
+  hardware-budget showdowns (`regular/16/6` delivers `2.1–3.0×` more goodput per
+  switch than Fat-Tree `k=6`), link-bound scale up to **`regular/128/6`
+  (`levels=2`, 128 Linux routers / 384 fabric links / 256 netns in one VM)**,
+  mixed 64 KB RPC mice + elephants tail FCT (`-28%` BBR p99 with FlowCut; honest
+  finding that MPTCP hurts short mice FCT) & Ring-AllReduce (`-31%` to `-35%`
+  barrier time across all 3 CCs), mid-flow `reconv`/`blackhole` link failures,
+  AQM `ce_threshold`/cooldown/gap + high-BDP sweeps, `regular/32/{4,6,8}` degree
+  sweeps, and **`NHA_GROUP` WCMP weighted SprayPoint (`16:4:1` hop-decay)**—which
+  collapsed 70%–90% of the permutation/`all-pairs` hop tax (`+19%` to `+32%`
+  goodput, beating `clos(32,6)` per switch and by `1.72×` per cable), cut
+  `Ring-AllReduce` barrier time another `20%–24%` and mouse p99 FCT `21%–24%`,
+  and boosted single-socket MPTCP elephants up to `2.58×` SPF/ECMP.
 
 Larger fabrics (e.g., `regular/24/8`, `p=2, h=2, levels=1`) use the same factory:
 

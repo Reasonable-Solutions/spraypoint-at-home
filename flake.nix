@@ -389,6 +389,7 @@
             p = 2;
             h = 2;
             levels = 1;
+            flowsPerPair = 2;
             linkRateMbps = 10;
             linkDelayMs = 1;
             queueLimitBytes = 64000;
@@ -410,6 +411,7 @@
             p = 2;
             h = 2;
             levels = 2;
+            flowsPerPair = 2;
             linkRateMbps = 10;
             linkDelayMs = 1;
             queueLimitBytes = 64000;
@@ -878,7 +880,14 @@
             cargo-audit
             taplo
             nixfmt
-            python3
+            nauty
+            (python3.withPackages (ps: [
+              ps.networkx
+              ps.scipy
+              ps.blake3
+              ps.clarabel
+              ps.pyarrow
+            ]))
             ruff
           ];
         };
@@ -888,6 +897,7 @@
             packages = with pkgs; [
               cargo-hakari
               cargo-nextest
+              nauty
               python3
               ruff
             ];
