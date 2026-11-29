@@ -791,6 +791,21 @@ def build_strategy_map(initial):
             "params": sp_params,
             "weights": {"mode": "hop_decay", "max_weight": 16, "decay": 4},
         }
+        strategy_map["spraypoint_u252_d4"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {"mode": "hop_decay", "max_weight": 252, "decay": 4},
+        }
+        for decay in (2, 3, 4, 6, 8, 16):
+            strategy_map[f"spraypoint_nd{decay}"] = {
+                "kind": "spraypoint_weighted",
+                "params": sp_params,
+                "weights": {
+                    "mode": "normalized_hop_decay",
+                    "max_weight": 252,
+                    "decay": decay,
+                },
+            }
         strategy_map["spraypoint_w8"] = {
             "kind": "spraypoint_weighted",
             "params": sp_params,
@@ -2133,6 +2148,7 @@ def main():
         "campaign-high-bdp",
         "campaign-smoke-features",
         "campaign-wcmp",
+        "campaign-decay-sweep",
     )
     flowcut_profiles = ("flowcut",) + mptcp8_profiles
     if profile in flowcut_profiles:
@@ -2517,6 +2533,24 @@ def main():
                 ],
             ),
         ]
+    elif profile == "campaign-decay-sweep":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        schedule = [
+            (
+                "elephant-pairs",
+                "tcp-bulk",
+                ["static-1", "mptcp-8-static", "mptcp-8-ecn-25ms", "static-16"],
+            ),
+            (
+                "skewed-permutation",
+                "tcp-bulk",
+                ["static-1", "flowcut-ecn-only", "mptcp-4-ecn-25ms"],
+            ),
+        ]
+        if len(host_routers(manifest)) <= 16:
+            schedule.append(("all-pairs", "tcp-bulk", ["static-1", "flowcut-ecn-only"]))
     elif profile == "full":
         reps = 2
         duration_ms = 3000

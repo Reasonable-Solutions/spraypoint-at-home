@@ -383,19 +383,26 @@ fn run() -> Result<()> {
             let i: RoutingInput = read_json(&config.input_file)?;
             let router = config.bindings.router();
             let desired = local_state(&mut i.calculate()?, router);
-            let weighted_desired = match i.strategy.spraypoint_params() {
+            let weighted_states = match i.strategy.spraypoint_params() {
                 Some((params, _)) => {
-                    let mut iw = i.clone();
-                    iw.strategy = Strategy::SpraypointWeighted {
-                        params,
-                        weights: SprayWeights::HopDecay {
+                    let mut out = vec![];
+                    for weights in [
+                        SprayWeights::HopDecay {
                             max_weight: 16,
                             decay: 4,
                         },
-                    };
-                    Some(local_state(&mut iw.calculate()?, router))
+                        SprayWeights::NormalizedHopDecay {
+                            max_weight: 252,
+                            decay: 4,
+                        },
+                    ] {
+                        let mut iw = i.clone();
+                        iw.strategy = Strategy::SpraypointWeighted { params, weights };
+                        out.push(local_state(&mut iw.calculate()?, router));
+                    }
+                    out
                 }
-                None => None,
+                None => vec![],
             };
             let mut backend = LinuxBackend::new(config.bindings.linux()?, i)?;
             backend.preflight(&desired)?;
@@ -408,12 +415,14 @@ fn run() -> Result<()> {
                     return Err(format!("partial-plan recovery failed after {cut} operations"));
                 }
             }
-            if let Some(w_desired) = weighted_desired {
-                backend.preflight(&w_desired)?;
-                backend.reconcile(&w_desired)?;
-                if backend.read()? != w_desired || backend.reconcile(&w_desired)? != 0 {
+            for w_desired in &weighted_states {
+                backend.preflight(w_desired)?;
+                backend.reconcile(w_desired)?;
+                if backend.read()? != *w_desired || backend.reconcile(w_desired)? != 0 {
                     return Err("weighted NHA_GROUP read-back or idempotence failed".into());
                 }
+            }
+            if !weighted_states.is_empty() {
                 backend.reconcile(&desired)?;
                 if backend.read()? != desired || backend.reconcile(&desired)? != 0 {
                     return Err("weighted-to-uniform NHA_GROUP transition failed".into());

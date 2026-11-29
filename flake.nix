@@ -701,6 +701,269 @@
             reps = 2;
             customName = "c8-wcmp-scale-32";
           };
+          campaign-9-sweep-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd2"
+              "spraypoint_nd3"
+              "spraypoint_nd6"
+              "spraypoint_nd8"
+              "spraypoint_nd16"
+              "spraypoint_u252_d4"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c9-sweep-16-d6";
+          };
+          campaign-9-sweep-32-d4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 4;
+            seed = 1;
+            p = 1;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd2"
+              "spraypoint_nd3"
+              "spraypoint_nd6"
+              "spraypoint_nd8"
+              "spraypoint_nd16"
+              "spraypoint_u252_d4"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c9-sweep-32-d4";
+          };
+          campaign-9-sweep-32-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd2"
+              "spraypoint_nd3"
+              "spraypoint_nd6"
+              "spraypoint_nd8"
+              "spraypoint_nd16"
+              "spraypoint_u252_d4"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c9-sweep-32-d6";
+          };
+          campaign-9-sweep-32-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd2"
+              "spraypoint_nd3"
+              "spraypoint_nd6"
+              "spraypoint_nd8"
+              "spraypoint_nd16"
+              "spraypoint_u252_d4"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-decay-sweep";
+            customName = "c9-sweep-32-d8";
+          };
+          campaign-9-fct-norm-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd3"
+              "spraypoint_nd6"
+              "spraypoint_nd8"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-fct";
+            reps = 2;
+            customName = "c9-fct-norm-16";
+          };
+          campaign-9-seed1 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            seed = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd6"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-multiseed";
+            customName = "c9-seed1";
+          };
+          campaign-9-seed3 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            seed = 3;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd6"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-multiseed";
+            customName = "c9-seed3";
+          };
+          campaign-9-seed4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            seed = 4;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd6"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-multiseed";
+            customName = "c9-seed4";
+          };
+          campaign-9-seed5 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            seed = 5;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd6"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-multiseed";
+            customName = "c9-seed5";
+          };
+          campaign-9-seed6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            seed = 6;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_nd4"
+              "spraypoint_nd6"
+              "spraypoint_d4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-multiseed";
+            customName = "c9-seed6";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
@@ -803,6 +1066,7 @@
             levels = 1;
             smoke = true;
             strategies = [
+              "spraypoint_nd4"
               "spraypoint_d4"
               "spraypoint_w8"
               "spraypoint"

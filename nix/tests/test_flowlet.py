@@ -402,6 +402,13 @@ class FlowletHarnessTests(unittest.TestCase):
                 "spf_ecmp",
                 "spraypoint",
                 "spraypoint_d4",
+                "spraypoint_u252_d4",
+                "spraypoint_nd2",
+                "spraypoint_nd3",
+                "spraypoint_nd4",
+                "spraypoint_nd6",
+                "spraypoint_nd8",
+                "spraypoint_nd16",
                 "spraypoint_w8",
                 "spraypoint_w4",
             },
@@ -410,6 +417,10 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertEqual(
             smap["spraypoint_d4"]["weights"],
             {"mode": "hop_decay", "max_weight": 16, "decay": 4},
+        )
+        self.assertEqual(
+            smap["spraypoint_nd4"]["weights"],
+            {"mode": "normalized_hop_decay", "max_weight": 252, "decay": 4},
         )
         self.assertEqual(
             smap["spraypoint_w8"]["weights"],

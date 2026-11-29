@@ -56,6 +56,14 @@ pub enum SprayWeights {
         max_weight: u8,
         decay: u8,
     },
+    /// Hop-class multiplicity-normalized geometric decay: allocates class mass
+    /// proportional to `decay^(-excess)` and divides equally across the `c_excess`
+    /// ports in that hop class, quantized into `1..=max_weight` via exact `u128`
+    /// integer arithmetic so high-radix detour multiplicity never swamps shortest paths.
+    NormalizedHopDecay {
+        max_weight: u8,
+        decay: u8,
+    },
 }
 impl SprayWeights {
     pub fn validate(self) -> Result<(), CalculationError> {
@@ -68,7 +76,8 @@ impl SprayWeights {
                     Ok(())
                 }
             }
-            Self::HopDecay { max_weight, decay } => {
+            Self::HopDecay { max_weight, decay }
+            | Self::NormalizedHopDecay { max_weight, decay } => {
                 if max_weight == 0 || decay < 2 {
                     Err(invalid(
                         "hop_decay requires max_weight in 1..=255 and decay >= 2",
@@ -90,7 +99,8 @@ impl SprayWeights {
                     detour as u32
                 }
             }
-            Self::HopDecay { max_weight, decay } => {
+            Self::HopDecay { max_weight, decay }
+            | Self::NormalizedHopDecay { max_weight, decay } => {
                 let mut w = max_weight as u32;
                 let d = decay as u32;
                 for _ in 0..excess_hops {
@@ -101,6 +111,45 @@ impl SprayWeights {
                 }
                 w.max(1)
             }
+        }
+    }
+
+    pub fn weights_for_excesses(self, excesses: &[usize]) -> Vec<u32> {
+        match self {
+            Self::NormalizedHopDecay { max_weight, decay } => {
+                if excesses.is_empty() {
+                    return vec![];
+                }
+                // Clamp exponent at 8: even for decay=2, 2^8 = 256 > 255 (floors to 1),
+                // and for decay=255, 255^8 * c_delta << u128::MAX.
+                let mut counts = [0usize; 9];
+                for &ex in excesses {
+                    counts[ex.min(8)] += 1;
+                }
+                let mut denoms = [u128::MAX; 9];
+                let mut pow = 1u128;
+                let d = decay as u128;
+                for (delta, &c) in counts.iter().enumerate() {
+                    if c > 0 {
+                        denoms[delta] = pow.saturating_mul(c as u128);
+                    }
+                    pow = pow.saturating_mul(d);
+                }
+                let min_denom = denoms.into_iter().min().unwrap_or(1).max(1);
+                let mw = max_weight as u128;
+                excesses
+                    .iter()
+                    .map(|&ex| {
+                        let denom = denoms[ex.min(8)];
+                        let num = mw.saturating_mul(min_denom).saturating_add(denom / 2);
+                        (num / denom).clamp(1, mw) as u32
+                    })
+                    .collect()
+            }
+            other => excesses
+                .iter()
+                .map(|&ex| other.weight_for_excess(ex))
+                .collect(),
         }
     }
 }
@@ -495,23 +544,25 @@ pub fn calculate(
                         } else {
                             let id = *weighted_spray_id.get_or_insert_with(|| {
                                 let adj = &g.adj[&router];
-                                let min_hops = adj
+                                let hop_lens: Vec<usize> = adj
                                     .iter()
                                     .map(|hop| {
                                         workspace.point_hops[graph.indices[&hop.neighbor]]
                                             .saturating_add(1)
                                     })
-                                    .min()
-                                    .unwrap_or(1);
+                                    .collect();
+                                let min_hops = hop_lens.iter().copied().min().unwrap_or(1);
+                                let excesses: Vec<usize> = hop_lens
+                                    .into_iter()
+                                    .map(|len| len.saturating_sub(min_hops))
+                                    .collect();
+                                let computed = spray_weights.weights_for_excesses(&excesses);
                                 let mut weighted: Vec<Nexthop> = adj
                                     .iter()
-                                    .map(|hop| {
-                                        let len = workspace.point_hops
-                                            [graph.indices[&hop.neighbor]]
-                                            .saturating_add(1);
+                                    .zip(computed)
+                                    .map(|(hop, w)| {
                                         let mut h = hop.clone();
-                                        h.weight = spray_weights
-                                            .weight_for_excess(len.saturating_sub(min_hops));
+                                        h.weight = w;
                                         h
                                     })
                                     .collect();
@@ -807,6 +858,14 @@ mod selection_tests {
                 max_weight: 16,
                 decay: 1,
             },
+            SprayWeights::NormalizedHopDecay {
+                max_weight: 0,
+                decay: 4,
+            },
+            SprayWeights::NormalizedHopDecay {
+                max_weight: 252,
+                decay: 1,
+            },
         ] {
             assert!(calculate(
                 &topology,
@@ -819,5 +878,57 @@ mod selection_tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn class_normalized_hop_decay_resolves_sweep_and_prevents_high_radix_detour_swamping() {
+        // Degree-6 adjacent case: c_0=1, c_1=2, c_2=3.
+        let d6 = [0, 1, 1, 2, 2, 2];
+        let expected_sweep = [
+            (2u8, [252, 63, 63, 21, 21, 21]),
+            (3u8, [252, 42, 42, 9, 9, 9]),
+            (4u8, [252, 32, 32, 5, 5, 5]),
+            (6u8, [252, 21, 21, 2, 2, 2]),
+            (8u8, [252, 16, 16, 1, 1, 1]),
+            (16u8, [252, 8, 8, 1, 1, 1]),
+        ];
+        for (decay, want) in expected_sweep {
+            let got = SprayWeights::NormalizedHopDecay {
+                max_weight: 252,
+                decay,
+            }
+            .weights_for_excesses(&d6);
+            assert_eq!(got.as_slice(), want, "decay={decay}");
+        }
+
+        // Case where c_0=3 shortest paths share class mass 1.0 while c_1=1 detour gets 1/2:
+        // per-port r(0)=1/3 < r(1)=1/2, so lone detour gets 252 and each shortest gets 168,
+        // giving exact 504 : 252 = 2 : 1 class-mass ratio!
+        let got_multi_short = SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 2,
+        }
+        .weights_for_excesses(&[0, 0, 0, 1]);
+        assert_eq!(got_multi_short, vec![168, 168, 168, 252]);
+
+        // High-radix d=16 (c_0=1, c_1=4, c_2=11): unnormalized 16:4:1 drops shortest share
+        // to 16/(16+16+11)=37.2%, whereas class-normalized decay=4 maintains 252/327=77.1%.
+        let mut d16 = vec![0];
+        d16.extend(std::iter::repeat_n(1, 4));
+        d16.extend(std::iter::repeat_n(2, 11));
+        let unnorm = SprayWeights::HopDecay {
+            max_weight: 16,
+            decay: 4,
+        }
+        .weights_for_excesses(&d16);
+        let norm = SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 4,
+        }
+        .weights_for_excesses(&d16);
+        let unnorm_short_share = unnorm[0] as f64 / unnorm.iter().sum::<u32>() as f64;
+        let norm_short_share = norm[0] as f64 / norm.iter().sum::<u32>() as f64;
+        assert!(unnorm_short_share < 0.40);
+        assert!(norm_short_share > 0.75);
     }
 }
