@@ -118,6 +118,10 @@ pkgs.testers.runNixOSTest {
         "sch_fq"
         "sch_fq_codel"
       ];
+      boot.kernel.sysctl = {
+        "fs.inotify.max_user_instances" = 2048;
+        "fs.inotify.max_user_watches" = 65536;
+      };
       virtualisation = {
         inherit memorySize cores diskSize;
       };

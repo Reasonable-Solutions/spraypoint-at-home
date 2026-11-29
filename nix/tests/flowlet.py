@@ -259,33 +259,83 @@ def host_routers(manifest):
 
 
 def warm_arp(manifest):
-    """Populate fabric /31 and host-gateway ARP caches before measurements."""
+    """Install permanent fabric /31 and host-gateway ARP entries.
+
+    Linux nexthop objects (`nexthop_select_path_hthr`) always consult
+    `nexthop_is_good_nh()`, ignoring `fib_multipath_use_neigh=0`. On large
+    fabrics (64-128 routers), dynamic ARP entries can be garbage-collected
+    before traffic starts and briefly enter `NUD_INCOMPLETE` on packet #1,
+    causing packet #2 of a static flow to skip the chosen nexthop. Permanent
+    veth neighbor entries keep all UP links deterministically `NUD_VALID`.
+    """
+    router_macs = {}
+    for r in manifest["routers"]:
+        rid, ns = r["router"], r["namespace"]
+        for item in json.loads(ip(ns, "-j", "link", "show").stdout):
+            if "address" in item:
+                router_macs[(rid, item["ifname"])] = item["address"]
+    host_macs = {}
+    for r in host_routers(manifest):
+        rid, hns = r["router"], r["host_namespace"]
+        for item in json.loads(ip(hns, "-j", "link", "show", "dev", "eth0").stdout):
+            if "address" in item:
+                host_macs[rid] = item["address"]
+
     for link in manifest["links"]:
         a, b = link["a"], link["b"]
-        command(
-            "ip",
-            "netns",
-            "exec",
+        mac_a = router_macs[(a["router"], a["interface"])]
+        mac_b = router_macs[(b["router"], b["interface"])]
+        ip(
             f"r{a['router']}",
-            "ping",
-            "-c",
-            "1",
-            "-W",
-            "1",
+            "neigh",
+            "replace",
             b["address"],
+            "lladdr",
+            mac_b,
+            "dev",
+            a["interface"],
+            "nud",
+            "permanent",
+        )
+        ip(
+            f"r{b['router']}",
+            "neigh",
+            "replace",
+            a["address"],
+            "lladdr",
+            mac_a,
+            "dev",
+            b["interface"],
+            "nud",
+            "permanent",
         )
     for r in host_routers(manifest):
-        command(
-            "ip",
-            "netns",
-            "exec",
+        rid = r["router"]
+        r_mac = router_macs[(rid, r["host_interface"])]
+        h_mac = host_macs[rid]
+        ip(
             r["host_namespace"],
-            "ping",
-            "-c",
-            "1",
-            "-W",
-            "1",
+            "neigh",
+            "replace",
             r["router_address"],
+            "lladdr",
+            r_mac,
+            "dev",
+            "eth0",
+            "nud",
+            "permanent",
+        )
+        ip(
+            r["namespace"],
+            "neigh",
+            "replace",
+            r["host_address"],
+            "lladdr",
+            h_mac,
+            "dev",
+            r["host_interface"],
+            "nud",
+            "permanent",
         )
 
 
@@ -565,6 +615,9 @@ def configure_host_mptcp(manifest, max_subflows=8):
     """Enable Linux MPTCP and register extra /24 host subflow endpoints."""
     for r in host_routers(manifest):
         hns = r["host_namespace"]
+        h_mac = json.loads(ip(hns, "-j", "link", "show", "dev", "eth0").stdout)[0][
+            "address"
+        ]
         command("ip", "netns", "exec", hns, "sysctl", "-qw", "net.mptcp.enabled=1")
         command("ip", "netns", "exec", hns, "ip", "mptcp", "endpoint", "flush")
         octets = r["host_address"].split(".")
@@ -574,6 +627,18 @@ def configure_host_mptcp(manifest, max_subflows=8):
         for idx in range(1, max_subflows):
             extra_ip = f"{base_prefix}.{10 + idx}"
             ip(hns, "address", "replace", f"{extra_ip}/{plen}", "dev", "eth0")
+            ip(
+                r["namespace"],
+                "neigh",
+                "replace",
+                extra_ip,
+                "lladdr",
+                h_mac,
+                "dev",
+                r["host_interface"],
+                "nud",
+                "permanent",
+            )
             command(
                 "ip",
                 "netns",
@@ -899,23 +964,55 @@ def verify_flowlet_switching(
         )
 
         first_hops = set()
+        first_hop_counts = {}
+        first_hop_samples = {}
         outer_sports = set()
         validated = 0
-        for (_fid, _seq), hops in found.items():
+        for (_fid, seq), hops in sorted(found.items()):
             # Verify every hop of this packet uses one consistent outer_sport and valid FIB hops.
             sports = {h[3] for h in hops}
             assert len(sports) == 1, f"outer_sport changed mid-flight: {hops}"
             outer_sports.update(sports)
             records = [(h[0], h[1], h[2]) for h in hops]
             path, _revisit = validate_path(records, src["host"], dst["host"], fib, inp)
-            first_hops.add(path[0]["neighbor"])
+            nh = path[0]["neighbor"]
+            first_hops.add(nh)
+            first_hop_counts[nh] = first_hop_counts.get(nh, 0) + 1
+            if len(first_hop_samples.get(nh, [])) < 5:
+                first_hop_samples.setdefault(nh, []).append((seq, hops))
             validated += 1
         assert validated == srv_report["received_packets"], (
             f"validated {validated} != received {srv_report['received_packets']}"
         )
         if name == "static":
+            if len(outer_sports) != 1 or len(first_hops) != 1:
+                src_ns = src["namespace"]
+                diag_sys = command(
+                    "ip",
+                    "netns",
+                    "exec",
+                    src_ns,
+                    "sysctl",
+                    "net.ipv4.fib_multipath_hash_policy",
+                    "net.ipv4.fib_multipath_hash_seed",
+                    "net.ipv4.fib_multipath_use_neigh",
+                    check=False,
+                ).stdout.strip()
+                diag_nh = ip(src_ns, "nexthop", "show", check=False).stdout.strip()
+                diag_rt = ip(
+                    src_ns, "route", "show", "table", "10000", check=False
+                ).stdout.strip()
+                diag_neigh = ip(src_ns, "neigh", "show", check=False).stdout.strip()
+                print(
+                    f"STATIC_DIAG counts={first_hop_counts} samples={first_hop_samples}\n"
+                    f"SYSCTL:\n{diag_sys}\nNEIGH:\n{diag_neigh}\n"
+                    f"NEXTHOP:\n{diag_nh[:2000]}\nROUTE_10000:\n{diag_rt[:2000]}",
+                    file=sys.stderr,
+                    flush=True,
+                )
             assert len(outer_sports) == 1 and len(first_hops) == 1, (
-                f"static mode must stay pinned: sports={outer_sports}, hops={first_hops}"
+                f"static mode must stay pinned: sports={outer_sports}, hops={first_hops}, "
+                f"counts={first_hop_counts}"
             )
         else:
             assert len(outer_sports) >= 2, (

@@ -86,6 +86,14 @@
         packages = {
           inherit spraypoint-sim;
           spraypointd = spraypoint-sim;
+          spraypoint-experiments = pkgs.writeShellApplication {
+            name = "spraypoint-experiments";
+            runtimeInputs = [
+              pkgs.nauty
+              pkgs.jujutsu
+            ];
+            text = ''exec ${spraypoint-sim}/bin/spraypoint-experiments "$@"'';
+          };
           default = spraypoint-sim;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -367,6 +375,7 @@
             p = 2;
             h = 2;
             levels = 1;
+            flowsPerPair = 2;
             linkRateMbps = 10;
             linkDelayMs = 1;
             queueLimitBytes = 64000;
@@ -388,6 +397,7 @@
             p = 2;
             h = 2;
             levels = 2;
+            flowsPerPair = 2;
             linkRateMbps = 10;
             linkDelayMs = 1;
             queueLimitBytes = 64000;
@@ -623,11 +633,172 @@
           );
         };
         apps.default = flake-utils.lib.mkApp { drv = spraypoint-sim; };
+        apps.experiments = flake-utils.lib.mkApp { drv = self.packages.${system}.spraypoint-experiments; };
         formatter = pkgs.nixfmt-tree;
         checks = {
           inherit spraypoint-sim;
+          regime =
+            pkgs.runCommand "spraypoint-regime"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                    ps.blake3
+                    ps.pyarrow
+                  ]))
+                ];
+              }
+              ''
+                export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_regime.py
+                touch "$out"
+              '';
+          failure-transfer =
+            pkgs.runCommand "spraypoint-failure-transfer"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                    ps.blake3
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p 'test_failure_*.py'
+                touch "$out"
+              '';
+          training-uncertainty =
+            pkgs.runCommand "spraypoint-training-uncertainty"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_training_uncertainty.py
+                touch "$out"
+              '';
+          maximum-calibration =
+            pkgs.runCommand "spraypoint-maximum-calibration"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.scipy
+                    ps.networkx
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_maximum_calibration.py
+                touch "$out"
+              '';
+          joint-maximum =
+            pkgs.runCommand "spraypoint-joint-maximum" { nativeBuildInputs = [ pkgs.python3 ]; }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_joint_maximum.py
+                touch "$out"
+              '';
+          allocation-oracle =
+            pkgs.runCommand "spraypoint-allocation-oracle"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_bound.py
+                touch "$out"
+              '';
+          allocation-weights =
+            pkgs.runCommand "spraypoint-allocation-weights"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_weights.py
+                touch "$out"
+              '';
+          allocation-variance =
+            pkgs.runCommand "spraypoint-allocation-variance"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_variance.py
+                touch "$out"
+              '';
+          allocation-selective =
+            pkgs.runCommand "spraypoint-allocation-selective"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_selective.py
+                touch "$out"
+              '';
+          allocation-iterated =
+            pkgs.runCommand "spraypoint-allocation-iterated"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.networkx
+                    ps.scipy
+                    ps.blake3
+                    ps.clarabel
+                  ]))
+                ];
+              }
+              ''
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_iterated.py
+                touch "$out"
+              '';
+          graph-reference =
+            pkgs.runCommand "spraypoint-graph-reference"
+              {
+                nativeBuildInputs = [
+                  pkgs.nauty
+                  (pkgs.python3.withPackages (ps: [ ps.networkx ]))
+                ];
+              }
+              ''
+                python ${./scripts/check-graph-reference.py} --binary ${spraypoint-sim}/bin/spraypoint-experiments > "$out"
+              '';
           tests = craneLib.cargoNextest (
-            withArtifacts // nativeVpp // { cargoExtraArgs = "--all-features"; }
+            withArtifacts
+            // nativeVpp
+            // {
+              cargoExtraArgs = "--all-features";
+              nativeBuildInputs = [ pkgs.nauty ];
+            }
           );
           clippy = craneLib.cargoClippy (
             withArtifacts
@@ -756,7 +927,14 @@
             cargo-audit
             taplo
             nixfmt
-            python3
+            nauty
+            (python3.withPackages (ps: [
+              ps.networkx
+              ps.scipy
+              ps.blake3
+              ps.clarabel
+              ps.pyarrow
+            ]))
             ruff
           ];
         };
@@ -766,6 +944,7 @@
             packages = with pkgs; [
               cargo-hakari
               cargo-nextest
+              nauty
               python3
               ruff
             ];
