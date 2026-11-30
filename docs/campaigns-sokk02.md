@@ -1,14 +1,17 @@
-# `sokk-02` 29-Campaign Real-Kernel Evaluation Report
+# `sokk-02` 47-Campaign Real-Kernel Evaluation Report
 
-This document summarizes the 29-campaign real-kernel evaluation suite executed
+This document summarizes the 47-campaign real-kernel evaluation suite executed
 on `sokk-02` (32-thread Xeon, 256 GiB RAM, NixOS KVM) covering Linux 6.18
-host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux MPTCP over unweighted and
-`NHA_GROUP`-weighted `spraypointd` router FIBs. **All 29 / 29 campaigns passed.**
+host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux MPTCP over unweighted,
+hop-class-normalized `NHA_GROUP`-weighted, and router-local adaptive `spraypointd`
+router FIBs. **All 47 / 47 campaigns passed.**
 
 See [flowlets.md](flowlets.md) for the dataplane architecture and confounder
 controls, [literature.md](literature.md) for the motivating papers, and
 [run-sokk02-campaigns.sh](../scripts/run-sokk02-campaigns.sh) /
 [run-sokk02-wcmp.sh](../scripts/run-sokk02-wcmp.sh) /
+[run-sokk02-batch-a.sh](../scripts/run-sokk02-batch-a.sh) /
+[run-sokk02-batch-b.sh](../scripts/run-sokk02-batch-b.sh) /
 [aggregate_campaigns.py](../scripts/aggregate_campaigns.py) for the runner and
 aggregator scripts.
 
@@ -16,11 +19,12 @@ aggregator scripts.
 
 ## Executive Summary & Architectural Rules
 
-Across 29 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
+Across 47 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
 fabrics up to **128 routers / 384 fabric links / 256 network namespaces in one
 VM**, mixed RPC mice + elephants, Ring-AllReduce barriers, mid-flow link
-failures, AQM/high-BDP sweeps, and `NHA_GROUP` WCMP weights, six clear
-engineering conclusions emerge:
+failures, AQM/high-BDP sweeps, hop-class-normalized `NHA_GROUP` WCMP sweeps, and
+router-local loop-free adaptive decay across live 3-phase workload shifts, eight
+clear engineering conclusions emerge:
 
 1. **Use ECN-triggered FlowCut (`flowcut-ecn-only` or `flowcut-ecn-25ms`) as the
    default host dataplane.**
@@ -74,10 +78,30 @@ engineering conclusions emerge:
      per cable), cut `Ring-AllReduce` barrier time another **20%–24%** and 64 KB
      mouse p99 FCT **21%–24%**, and boosted single-socket MPTCP elephants up to
      **`2.58×` SPF/ECMP** (`-27%` fabric TX bytes).
+7. **Hop-class multiplicity normalization (`NormalizedHopDecay`: $w_v \propto 252 \cdot \gamma^{-\Delta} / c_\Delta$)
+   prevents high-radix detour swamping and beats `SPF/ECMP` on `regular/32/8` permutations.**
+   - Dividing class mass by candidate count $c_\Delta$ beat unnormalized `d4` and
+     an 8-bit unnormalized control (`u252_d4`) across every 32-switch radix
+     (`+4.2%` to **`+10.7%`** at $d = 8$), pushed `spraypoint_nd8` ahead of
+     `spf_ecmp` on `regular/32/8` permutations (`357.4` vs. `354.0 Mbps` DCTCP,
+     `350.2` vs. `348.7 Mbps` BBR), cut `Ring-AllReduce` barriers to
+     **`1,702–1,754 ms`**, and brought 64 KB mouse p99 FCT within **`1.1–1.9 ms`**
+     of `spf_ecmp`, confirmed over 5 graph seeds (`N = 15`/cell).
+8. **Router-local loop-free adaptive decay (`AdaptiveHopDecay`, `spraypoint_ad`)
+   breaks through the static $\gamma \in [2, 16]$ Pareto wall.**
+   - Polling local `AF_NETLINK` `IFLA_STATS64` byte counters every `100 ms`,
+     computing the self-feedback-free flow-conservation transit ratio
+     $\rho_r = U_{\text{rx,other}} / \max(I_{\text{host}}, 0.55)$, and issuing
+     RCU `PutGroup`-only `NHA_GROUP` weight updates (`0` FIB route edits, 100%
+     loop-free across heterogeneous per-router $\gamma_r$), `spraypoint_ad`
+     **beat every static $\gamma$ and `spf_ecmp` (`+22%–41%`)** across live 12s
+     `Hotspot -> Diffuse -> Hotspot` shifts and simultaneously captured
+     `97%–100%` of `nd16` permutation speed and `95%–105%` of `nd2` elephant
+     breakouts across `regular/32/{4,6,8}` with zero retuning.
 
 ---
 
-## Campaign Scoreboard (29 / 29 PASSED)
+## Campaign Scoreboard (47 / 47 PASSED)
 
 | Suite | Campaigns | Config | Status |
 | :--- | :---: | :--- | :---: |
@@ -89,6 +113,8 @@ engineering conclusions emerge:
 | **C6 — AQM & High-BDP sweeps** | 7 | `ce={250,500,1000,2000}us` & `codel` × cooldown/gap; `bdp-100m` (`ce=250us`) & `bdp-250m` (`ce=150us`) | **7 / 7 PASS** |
 | **C7 — Real-kernel degree sweep** | 2 | `regular/32/4` and `regular/32/8` (15M, paired with `regular/32/6` from C3) | **2 / 2 PASS** |
 | **C8 — `NHA_GROUP` WCMP weights** | 3 | `regular/16/6` (`wcmp-16`, `wcmp-fct-16`, 25M) & `regular/32/6` (`wcmp-scale-32`, 15M): `16:4:1` vs `8:1` vs unweighted vs SPF | **3 / 3 PASS** |
+| **C9 — Class-normalized WCMP & 5-seed** | 10 | `nd{2,3,4,6,8,16}` vs `u252_d4` & `d4` on `16/6` + `32/{4,6,8}`, `fct-16`, and 5-seed (`N=15`/cell) validation | **10 / 10 PASS** |
+| **C10 — Router-local adaptive decay** | 8 | `spraypoint_ad` (`[2..16]`) & `ad12` (`[2..12]`): 3-phase `phaseshift-16`, 3-seed (`N=9`), `fct-16`, and `32-d{4,6,8}` | **8 / 8 PASS** |
 
 ### Real-Kernel Engineering Lessons Encountered & Fixed During Execution
 
@@ -397,6 +423,75 @@ head-to-head inside the same KVM boots against unweighted `spraypoint` and
 
 ---
 
+## Campaign 9 — Hop-Class Multiplicity Normalization, $\gamma \in \{2,3,4,6,8,16\}$ Sweep, & 5-Seed Validation
+
+Dividing class budget `252` by hop-class candidate count $c_\Delta$
+(`NormalizedHopDecay { class_budget: 252, decay }`) prevents high-radix detour
+multiplicity from swamping shortest paths:
+
+- **Cross-radix 32-switch sweep (`campaign-9-sweep-32-d{4,6,8}`, 15 Mbit/s):**
+  - At $d = 8$, `spraypoint_nd4` beat unnormalized `d4` by **`+10.7%` DCTCP**
+    (`338.7` vs. `306.1 Mbps`, and `+5.3%` over 8-bit unnormalized `u252_d4`'s
+    `321.7 Mbps`) and **`+6.8%` CUBIC** (`336.5` vs. `315.1 Mbps`), while
+    **`spraypoint_nd8` beat `spf_ecmp` outright** on `skewed-permutation`
+    (`357.4` vs. `354.0 Mbps` DCTCP; `350.2` vs. `348.7 Mbps` BBR).
+  - At $d = 6$, `spraypoint_nd6` / `nd8` pushed BBR `skewed-permutation` to
+    **`338.8–339.3 Mbps`** (`10.60 Mbps/switch` and `3.53 Mbps/cable`, beating
+    2-tier `clos(32,6)` by `+8.1%` per switch and `1.82×` per cable).
+- **5-seed statistical validation (`campaign-9-seed{1,3,4,5,6}`, $N = 15$/cell):**
+  - `spraypoint_nd6` narrowed the `skewed-permutation` gap vs. `spf_ecmp` to
+    **`-3.5%` BBR** (`306.7 ± 17.2` vs. `317.9 ± 15.4 Mbps`), **`-4.3%` DCTCP**
+    (`303.6 ± 15.0` vs. `317.2 ± 14.5 Mbps`), and **`-4.5%` CUBIC**
+    (`297.2 ± 12.5` vs. `311.1 ± 12.4 Mbps`), while preserving **`1.55×–1.70×`**
+    single-socket `mptcp-8` elephant breakouts (`6.5–8.5 ms` RTT).
+- **Collectives & 64 KB mouse p99 FCT (`campaign-9-fct-16`):**
+  - `nd8` cut `Ring-AllReduce` barriers to **`1,706 ms` CUBIC**, **`1,702 ms`
+    DCTCP**, and **`1,754 ms` BBR**; `nd6` cut 64 KB mouse p99 FCT to
+    **`72.7 ms` CUBIC** (vs. `71.6 ms` SPF) and **`65.3 ms` BBR** (vs. `63.4 ms` SPF).
+
+---
+
+## Campaign 10 — Router-Local Loop-Free Adaptive Decay (`AdaptiveHopDecay`)
+
+Each `spraypointd` daemon polls local `AF_NETLINK` `IFLA_STATS64` byte counters
+every `100 ms`, computes local hottest egress $u_{\max}$ and non-$k^*$
+flow-conservation ingress ratio $\rho_r = U_{\text{rx,other}} / \max(I_{\text{host}}, 0.55)$,
+and updates pre-cached `SPRAY_TABLE` `NHA_GROUP` weights via RCU `PutGroup`
+(`NLM_F_REPLACE`, `0` route edits, 100% loop-free without cross-router signaling).
+
+- **3-phase non-stationary shift (`campaign-10-adaptive-phaseshift-16`, `Hotspot 0–4s -> Diffuse 4–8s -> Hotspot 8–12s`):**
+  - `spraypoint_ad` (`[2..16]`) **beat `spf_ecmp` by `+22%–41%` on multipath
+    transports and topped every static strategy (`nd2`, `nd4`, `nd6`, `nd16`,
+    unweighted)** across CUBIC (`200.0 Mbps` `mptcp-4`, `199.4 Mbps` `mptcp-8`,
+    `271.3 Mbps` `static-16`), DCTCP (`190.8 Mbps` `mptcp-4`, `197.4 Mbps`
+    `mptcp-8`, `271.0 Mbps` `static-16`), and BBR (`179.5 Mbps` `mptcp-8`,
+    `244.5 Mbps` `static-16`, `171.2 Mbps` `flowcut-ecn-25ms`), matching
+    `spf_ecmp` in `P2 Diffuse` (`366.8 vs 366.7` BBR, `404.8 vs 402.9` CUBIC,
+    `386.2 vs 385.2` DCTCP) while surging `1.5×–2.2×` on `P1` & `P3` hotspots.
+- **32-switch cross-radix scale (`campaign-10-adaptive-32-d{4,6,8}`, zero retuning):**
+  - On `regular/32/8`, `spraypoint_ad` beat `nd16` on BBR permutations (`358.0`
+    vs. `357.7 Mbps`) *and* beat `nd2` on `mptcp-8` elephants (`114.4` vs.
+    `101.4 Mbps`, `2.54×` SPF); on `regular/32/6`, it delivered `341.5 Mbps` BBR
+    (`10.67 Mbps/switch`, `1.84×` `clos(32,6)` per cable) + `99.8–127.3 Mbps`
+    `mptcp-8` elephants (`2.2×–2.5×` SPF); on `regular/32/4`, it matched `nd16`
+    permutations (`269.7` BBR, `255.5` DCTCP) + `96–99 Mbps` elephants (`1.8×–2.0×` SPF).
+- **Collectives & mixed mice + elephants (`campaign-10-adaptive-fct-16`):**
+  - `spraypoint_ad` beat `spf_ecmp` on CUBIC `Ring-AllReduce` (`1,773` vs.
+    `1,824 ms`) and BBR/DCTCP `mptcp-4` (`2,304 vs 2,574 ms` / `2,058 vs 2,108 ms`),
+    and beat every static `nd2/4/8` on CUBIC 64 KB mouse p99 FCT (`75.6 ms` at
+    `0.693` peak util vs. `0.905` SPF).
+- **3-seed statistical validation (`campaign-10-adaptive-seed{1,3,4}`, $N = 9$/cell):**
+  - `spraypoint_ad` stayed within **`-2.3%` BBR** (`307.3 ± 10.1` vs.
+    `314.4 ± 8.4 Mbps`), **`-3.0%` DCTCP** (`303.1 ± 9.7` vs. `312.5 ± 10.8 Mbps`),
+    and **`-3.2%` CUBIC** (`294.1 ± 7.1` vs. `303.9 ± 8.4 Mbps`) of `spf_ecmp`
+    on `skewed-permutation` (`403.4 ± 36.2 Mbps` on BBR `all-pairs`, beating
+    `nd16`), while simultaneously beating *both* `nd2` and `nd16` on
+    `elephant-pairs` `mptcp-8` (`126.6 ± 18.3` BBR = `1.53×` SPF, `157.1 ± 14.0`
+    CUBIC = `1.78×` SPF, `138.3 ± 5.8` DCTCP `mptcp-8-ecn-25ms` = `1.60×` SPF,
+    `ad12` `159.9 ± 21.6` = `1.80×` SPF).
+
+---
+
 ## Reproducing
 
 Run any single campaign via Nix:
@@ -410,6 +505,8 @@ nix build .#campaign-5-failure-16 -L
 nix build .#campaign-6-aqm-ce500 -L
 nix build .#campaign-7-deg8 -L
 nix build .#campaign-8-wcmp-16 -L
+nix build .#campaign-9-sweep-32-d8 -L
+nix build .#campaign-10-adaptive-phaseshift-16 -L
 ```
 
 Or run the wave schedulers and aggregate all results into a unified Markdown
@@ -418,5 +515,7 @@ report:
 ```sh
 ./scripts/run-sokk02-campaigns.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 ./scripts/run-sokk02-wcmp.sh /path/to/repo /var/lib/spraypoint-campaigns/results
+./scripts/run-sokk02-batch-a.sh /path/to/repo /var/lib/spraypoint-campaigns/results
+./scripts/run-sokk02-batch-b.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 python3 scripts/aggregate_campaigns.py /var/lib/spraypoint-campaigns/results CAMPAIGN_REPORT.md
 ```

@@ -1,6 +1,6 @@
 # Part 9: Killing the Hop Tax — 29 Real-Kernel KVM Campaigns, 128-Router Fabrics, and `NHA_GROUP` Weighted SprayPoint
 
-*Part 9 (Finale) of [SprayPoint at Home](./). Previous: [Part 8: Ordered Chaos at Home](08-ordered-chaos-at-home.md).*
+*Part 9 of [SprayPoint at Home](./). Previous: [Part 8: Ordered Chaos at Home](08-ordered-chaos-at-home.md). Next: [Part 10: Breaking the Static WCMP Pareto Wall](10-adaptive-wcmp.md).*
 
 [Part 8](08-ordered-chaos-at-home.md) ended on a split verdict:
 
@@ -210,4 +210,4 @@ Across nine posts—from a 400-line two-context calculator and an exhaustive 12,
    - Run **pure ECN-triggered `FlowCut` (`gap_ns = 0` or `25 ms` fallback, `cooldown = 15 ms`)** by default for RPC mice, collectives (`Ring-AllReduce`), and dense permutations—turning uncongested detours into absorbing states and self-healing mid-flow link blackholes without control-plane reconvergence.
    - Opt in to **4–8 MPTCP subflows** (or multi-QP RDMA) selectively for long-lived elephant transfers, unlocking **`1.6×–3.1×`** single-pair throughput over `SPF-ECMP` at half the cabling of a folded Clos.
 
-All code, NixOS VM derivations (`campaign-1-*` through `campaign-8-*`), and raw artifacts live in this repository. Clone it, run `nix build`, and break something new.
+All code, NixOS VM derivations (`campaign-1-*` through `campaign-8-*`), and raw artifacts live in this repository. In [Part 10](10-adaptive-wcmp.md), we tackle what happens when high switch radix swamps fixed per-port weights—and build a loop-free, router-local adaptive `NHA_GROUP` controller that breaks through the static WCMP Pareto frontier.

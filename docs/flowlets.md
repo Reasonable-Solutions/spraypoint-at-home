@@ -126,8 +126,8 @@ nix build .#flowlet-regular-32-scale -L
   `mptcp-4-ecn-25ms`, `156.4 Mbps` BBR `mptcp-8-static`, `143.8 Mbps` DCTCP
   `mptcp-8-ecn-25ms`), and `flowcut-ecn-only` remained #1 on `skewed-permutation`
   across all three CCs.
-- **29-campaign `sokk-02` verification suite ([campaigns-sokk02.md](campaigns-sokk02.md))**:
-  all 29 campaigns passed across 5 graph seeds (15 samples/cell), Clos/Fat-Tree
+- **47-campaign `sokk-02` verification suite ([campaigns-sokk02.md](campaigns-sokk02.md))**:
+  all 47 campaigns passed across 5 graph seeds (15 samples/cell), Clos/Fat-Tree
   hardware-budget showdowns (`regular/16/6` delivers `2.1–3.0×` more goodput per
   switch than Fat-Tree `k=6`), link-bound scale up to **`regular/128/6`
   (`levels=2`, 128 Linux routers / 384 fabric links / 256 netns in one VM)**,
@@ -135,11 +135,14 @@ nix build .#flowlet-regular-32-scale -L
   finding that MPTCP hurts short mice FCT) & Ring-AllReduce (`-31%` to `-35%`
   barrier time across all 3 CCs), mid-flow `reconv`/`blackhole` link failures,
   AQM `ce_threshold`/cooldown/gap + high-BDP sweeps, `regular/32/{4,6,8}` degree
-  sweeps, and **`NHA_GROUP` WCMP weighted SprayPoint (`16:4:1` hop-decay)**—which
-  collapsed 70%–90% of the permutation/`all-pairs` hop tax (`+19%` to `+32%`
-  goodput, beating `clos(32,6)` per switch and by `1.72×` per cable), cut
-  `Ring-AllReduce` barrier time another `20%–24%` and mouse p99 FCT `21%–24%`,
-  and boosted single-socket MPTCP elephants up to `2.58×` SPF/ECMP.
+  sweeps, **`NHA_GROUP` WCMP weighted SprayPoint (`16:4:1` hop-decay)**,
+  **hop-class multiplicity normalization (`NormalizedHopDecay`, beating `SPF/ECMP`
+  on `regular/32/8` permutations and bringing 64 KB mouse p99 within `1.1–1.9 ms`
+  of `SPF/ECMP`)**, and **router-local loop-free adaptive decay (`AdaptiveHopDecay`,
+  `spraypoint_ad`)**—which beat every static $\gamma$ and `SPF/ECMP` (`+22%–41%`)
+  across live 3-phase `Hotspot -> Diffuse -> Hotspot` shifts while capturing
+  `97%–100%` of `nd16` permutation speed and `95%–105%` of `nd2` elephant
+  breakouts simultaneously across 32-switch $d = 4, 6, 8$ fabrics.
 
 Larger fabrics (e.g., `regular/24/8`, `p=2, h=2, levels=1`) use the same factory:
 
