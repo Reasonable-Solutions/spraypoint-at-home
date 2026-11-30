@@ -138,6 +138,8 @@ struct TcpFlowSpec {
     #[serde(default)]
     start_delay_ms: u64,
     #[serde(default)]
+    active_ms: u64,
+    #[serde(default)]
     role: Option<String>,
 }
 
@@ -635,6 +637,9 @@ fn connect_tcp_stream(dst: SocketAddr, mptcp: bool) -> Result<TcpStream, String>
 fn read_exact_stoppable(stream: &mut TcpStream, buf: &mut [u8], stop_flag: &AtomicBool) -> bool {
     let mut off = 0usize;
     while off < buf.len() {
+        if stop_flag.load(Ordering::Relaxed) {
+            return false;
+        }
         match stream.read(&mut buf[off..]) {
             Ok(0) => return false,
             Ok(n) => off += n,
@@ -659,10 +664,14 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
     let results: Arc<Mutex<Vec<TcpServerFlowReport>>> = Arc::new(Mutex::new(Vec::new()));
     let stop_flag = Arc::new(AtomicBool::new(false));
     let mut workers = Vec::new();
+    let mut shutdown_handles = Vec::new();
     let mut stop_seen_at: Option<Instant> = None;
     loop {
         match listener.accept() {
             Ok((mut stream, _)) => {
+                if let Ok(clone) = stream.try_clone() {
+                    shutdown_handles.push(clone);
+                }
                 let results = Arc::clone(&results);
                 let stop_flag = Arc::clone(&stop_flag);
                 workers.push(thread::spawn(move || {
@@ -685,9 +694,16 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                     if (flags & TCP_FLAG_ACK_CHUNK) != 0 && chunk_bytes > 0 {
                         let _ = stream.set_nodelay(true);
                         loop {
+                            if stop_flag.load(Ordering::Relaxed) {
+                                break;
+                            }
                             let mut rem = chunk_bytes;
                             let mut clean_eof = false;
                             while rem > 0 {
+                                if stop_flag.load(Ordering::Relaxed) {
+                                    clean_eof = true;
+                                    break;
+                                }
                                 let want = rem.min(buf.len());
                                 match stream.read(&mut buf[..want]) {
                                     Ok(0) => {
@@ -724,6 +740,9 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
                         }
                     } else {
                         loop {
+                            if stop_flag.load(Ordering::Relaxed) {
+                                break;
+                            }
                             match stream.read(&mut buf) {
                                 Ok(0) => break,
                                 Ok(n) => received += n as u64,
@@ -776,6 +795,9 @@ fn run_tcp_server(bind: &str, stop_file: &str, output: &str, mptcp: bool) -> Res
         }
     }
     stop_flag.store(true, Ordering::Relaxed);
+    for s in &shutdown_handles {
+        let _ = s.shutdown(std::net::Shutdown::Both);
+    }
     for w in workers {
         let _ = w.join();
     }
@@ -879,8 +901,32 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                 if spec.chunk_bytes < 16 {
                     return Err(format!("chunk_bytes too small: {}", spec.chunk_bytes));
                 }
+                let flow_deadline = if spec.active_ms > 0 {
+                    (started
+                        + Duration::from_millis(spec.start_delay_ms.saturating_add(spec.active_ms)))
+                    .min(deadline)
+                } else {
+                    deadline
+                };
                 if spec.start_delay_ms > 0 {
                     sleep_until(started + Duration::from_millis(spec.start_delay_ms));
+                }
+                if Instant::now() >= flow_deadline {
+                    return Ok(TcpClientFlowReport {
+                        flow_id: spec.flow_id,
+                        dst_host: spec.dst_host,
+                        role: spec.role,
+                        sent_bytes: 0,
+                        chunks_sent: 0,
+                        elapsed_ms: 0,
+                        sent_bps: 0.0,
+                        chunk_p50_us: 0,
+                        chunk_p95_us: 0,
+                        chunk_p99_us: 0,
+                        sample_latencies_us: Vec::new(),
+                        interval_bytes: Vec::new(),
+                        tcp_info: None,
+                    });
                 }
                 let dst: SocketAddr = spec.dst.parse().map_err(|e| format!("{}: {e}", spec.dst))?;
                 let mode = spec.mode.as_deref().unwrap_or("bulk");
@@ -901,13 +947,13 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                         hdr[4..8].copy_from_slice(&spec.flow_id.to_be_bytes());
                         hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
                         hdr[12..16].copy_from_slice(&TCP_FLAG_ACK_CHUNK.to_be_bytes());
-                        while Instant::now() < deadline {
+                        while Instant::now() < flow_deadline {
                             if spec.rounds > 0 && chunks_sent >= spec.rounds {
                                 break;
                             }
                             let t0 = Instant::now();
                             let Ok(mut stream) = connect_tcp_stream(dst, use_mptcp) else {
-                                if Instant::now() >= deadline {
+                                if Instant::now() >= flow_deadline {
                                     break;
                                 }
                                 thread::sleep(Duration::from_millis(5));
@@ -919,7 +965,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             let (_, ok_hdr) = write_until_deadline(
                                 &mut stream,
                                 &hdr,
-                                deadline,
+                                flow_deadline,
                                 started,
                                 &mut interval_bytes,
                             )?;
@@ -929,7 +975,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             let (written, ok_body) = write_until_deadline(
                                 &mut stream,
                                 &payload,
-                                deadline,
+                                flow_deadline,
                                 started,
                                 &mut interval_bytes,
                             )?;
@@ -937,7 +983,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             if !ok_body {
                                 break;
                             }
-                            if !read_ack_until_deadline(&mut stream, deadline)? {
+                            if !read_ack_until_deadline(&mut stream, flow_deadline)? {
                                 break;
                             }
                             chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
@@ -954,7 +1000,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             let _ = stream.shutdown(std::net::Shutdown::Write);
                             if spec.think_us > 0 {
                                 let wake = Instant::now() + Duration::from_micros(spec.think_us);
-                                if wake >= deadline {
+                                if wake >= flow_deadline {
                                     break;
                                 }
                                 sleep_until(wake);
@@ -980,12 +1026,12 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                         hdr[12..16].copy_from_slice(&TCP_FLAG_ACK_CHUNK.to_be_bytes());
                         stream.write_all(&hdr).map_err(|e| e.to_string())?;
                         let target_rounds = if spec.rounds > 0 { spec.rounds } else { 1 };
-                        while chunks_sent < target_rounds && Instant::now() < deadline {
+                        while chunks_sent < target_rounds && Instant::now() < flow_deadline {
                             let t0 = Instant::now();
                             let (written, ok_body) = write_until_deadline(
                                 &mut stream,
                                 &payload,
-                                deadline,
+                                flow_deadline,
                                 started,
                                 &mut interval_bytes,
                             )?;
@@ -993,14 +1039,14 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             if !ok_body {
                                 break;
                             }
-                            if !read_ack_until_deadline(&mut stream, deadline)? {
+                            if !read_ack_until_deadline(&mut stream, flow_deadline)? {
                                 break;
                             }
                             chunk_latencies_us.push(t0.elapsed().as_micros() as u64);
                             chunks_sent += 1;
                             if spec.think_us > 0 {
                                 let wake = Instant::now() + Duration::from_micros(spec.think_us);
-                                if wake >= deadline {
+                                if wake >= flow_deadline {
                                     break;
                                 }
                                 sleep_until(wake);
@@ -1021,12 +1067,12 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                         hdr[8..12].copy_from_slice(&(spec.chunk_bytes as u32).to_be_bytes());
                         stream.write_all(&hdr).map_err(|e| e.to_string())?;
 
-                        while Instant::now() < deadline {
+                        while Instant::now() < flow_deadline {
                             let t0 = Instant::now();
                             let (written, completed) = write_until_deadline(
                                 &mut stream,
                                 &payload,
-                                deadline,
+                                flow_deadline,
                                 started,
                                 &mut interval_bytes,
                             )?;
@@ -1038,7 +1084,7 @@ fn run_tcp_client(job_path: &str, output: &str) -> Result<(), String> {
                             chunks_sent += 1;
                             if spec.think_us > 0 {
                                 let wake = Instant::now() + Duration::from_micros(spec.think_us);
-                                if wake >= deadline {
+                                if wake >= flow_deadline {
                                     break;
                                 }
                                 sleep_until(wake);

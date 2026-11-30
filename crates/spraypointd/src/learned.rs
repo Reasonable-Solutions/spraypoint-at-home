@@ -480,6 +480,7 @@ pub fn run(config: Config) -> Result<()> {
                     Ok(Request::Reconcile) => {
                         last_error = backend.reconcile(&desired).err();
                     }
+                    Ok(Request::ResetAdaptive) => {}
                     Ok(Request::Dump) => dump = true,
                     Ok(Request::Status) => {}
                     Err(e) => request_error = Some(e),
@@ -507,6 +508,7 @@ pub fn run(config: Config) -> Result<()> {
                     converged,
                     state: if dump { actual.ok() } else { None },
                     learning: Some(status.clone()),
+                    adaptive: None,
                 };
                 if let Err(e) = write_canonical(&reply, &stream) {
                     eprintln!("control response: {e}");

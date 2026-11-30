@@ -13,6 +13,12 @@ pub use backend::LinuxBackend;
 pub type Result<T> = std::result::Result<T, String>;
 pub use spraypoint_core::{local_state, RoutingInput};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InterfaceByteCounters {
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InterfaceBinding {

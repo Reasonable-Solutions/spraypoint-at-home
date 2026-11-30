@@ -5,7 +5,7 @@ fn main() {
         let args: Vec<_> = std::env::args().collect();
         if args.len() < 4 || args[1] != "--socket" {
             return Err(
-                "usage: spraypointctl --socket PATH apply FILE | reconcile | status | dump"
+                "usage: spraypointctl --socket PATH apply FILE | reconcile | reset-adaptive | status | dump"
                     .to_string(),
             );
         }
@@ -14,6 +14,7 @@ fn main() {
                 input: read_json(&args[4])?,
             },
             "reconcile" if args.len() == 4 => Request::Reconcile,
+            "reset-adaptive" if args.len() == 4 => Request::ResetAdaptive,
             "status" if args.len() == 4 => Request::Status,
             "dump" if args.len() == 4 => Request::Dump,
             _ => return Err("invalid control command".into()),

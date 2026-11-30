@@ -806,6 +806,28 @@ def build_strategy_map(initial):
                     "decay": decay,
                 },
             }
+        strategy_map["spraypoint_ad"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {
+                "mode": "adaptive_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 8,
+                "max_decay": 16,
+            },
+        }
+        strategy_map["spraypoint_ad12"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {
+                "mode": "adaptive_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 6,
+                "max_decay": 12,
+            },
+        }
         strategy_map["spraypoint_w8"] = {
             "kind": "spraypoint_weighted",
             "params": sp_params,
@@ -821,6 +843,44 @@ def build_strategy_map(initial):
         strategy_map["spraypoint_weighted"] = initial["strategy"]
         strategy_map["spraypoint"] = {"kind": "spraypoint", "params": sp_params}
     return strategy_map
+
+
+def is_adaptive_strategy(strategy_obj):
+    return bool(
+        strategy_obj
+        and strategy_obj.get("kind") == "spraypoint_weighted"
+        and strategy_obj.get("weights", {}).get("mode") == "adaptive_hop_decay"
+    )
+
+
+def reset_adaptive_routers(manifest):
+    for r in manifest["routers"]:
+        ctl(r["router"], "reset-adaptive")
+
+
+def snapshot_adaptive_status(manifest):
+    items = {}
+    for r in manifest["routers"]:
+        rid = r["router"]
+        st = ctl(rid, "status").get("adaptive")
+        if st:
+            items[rid] = st
+    if not items:
+        return None
+    decays = [s["current_decay"] for s in items.values()]
+    return {
+        "updates_total": sum(s["updates"] for s in items.values()),
+        "min_decay_seen": min(s["min_decay_seen"] for s in items.values()),
+        "max_decay_seen": max(s["max_decay_seen"] for s in items.values()),
+        "current_min_decay": min(decays),
+        "current_max_decay": max(decays),
+        "current_mean_decay": round(sum(decays) / len(decays), 2),
+        "current_decays": {
+            str(rid): s["current_decay"] for rid, s in sorted(items.items())
+        },
+        "peak_hotspot": max((s["last_hotspot"] for s in items.values()), default=0.0),
+        "peak_diffuse": max((s["last_diffuse"] for s in items.values()), default=0.0),
+    }
 
 
 def apply_strategy(manifest, initial, strategy, stage):
@@ -1199,6 +1259,21 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
         out["ring_step_p95_ms"] = _percentile(ring_samples, 95) / 1000.0
         out["ring_step_p99_ms"] = _percentile(ring_samples, 99) / 1000.0
 
+    p1_bytes = sum(
+        f["sent_bytes"] for f in all_cli_flows if f.get("role") == "phase1_hotspot"
+    )
+    p2_bytes = sum(
+        f["sent_bytes"] for f in all_cli_flows if f.get("role") == "phase2_diffuse"
+    )
+    p3_bytes = sum(
+        f["sent_bytes"] for f in all_cli_flows if f.get("role") == "phase3_hotspot"
+    )
+    if p1_bytes or p2_bytes or p3_bytes:
+        phase_s = elapsed_s / 3.0 if elapsed_s > 0 else 1.0
+        out["phase1_hotspot_bps"] = (p1_bytes * 8.0) / phase_s
+        out["phase2_diffuse_bps"] = (p2_bytes * 8.0) / phase_s
+        out["phase3_hotspot_bps"] = (p3_bytes * 8.0) / phase_s
+
     max_secs = max((len(f.get("interval_bytes", [])) for f in all_cli_flows), default=0)
     if max_secs > 0:
         buckets = [0] * max_secs
@@ -1329,6 +1404,9 @@ def run_cell(
     sub = stage / label
     sub.mkdir()
     print(f"starting cell {label}", file=sys.stderr, flush=True)
+    adaptive_active = is_adaptive_strategy(strategy_obj)
+    if adaptive_active:
+        reset_adaptive_routers(manifest)
     set_bpf_mode(
         host_maps,
         mode=treatment["mode"],
@@ -1363,10 +1441,20 @@ def run_cell(
     )
     cli_cmd = "udp-client" if is_udp else "tcp-client"
 
-    # For mixed FCT, every host can receive RPC mice even if not an elephant dst.
-    if workload == "tcp-mixed-fct":
+    # For mixed FCT and 3-phase shift, every host participates across the schedule.
+    if workload in ("tcp-mixed-fct", "tcp-phase-shift"):
         dst_routers = sorted({r["router"] for r in routers})
         src_routers = sorted({r["router"] for r in routers})
+    hotspot_pairs = (
+        traffic_pairs(routers, "elephant-pairs", manifest["links"])
+        if workload == "tcp-phase-shift"
+        else []
+    )
+    diffuse_pairs = (
+        traffic_pairs(routers, "skewed-permutation", manifest["links"])
+        if workload == "tcp-phase-shift"
+        else []
+    )
 
     servers = []
     for rid in dst_routers:
@@ -1453,6 +1541,58 @@ def run_cell(
                     }
                 )
                 next_flow_id += 1
+        elif workload == "tcp-phase-shift":
+            phase_ms = max(1000, duration_ms // 3)
+            my_hot = [dst for s, dst, _ in hotspot_pairs if s["router"] == rid]
+            my_diff = [dst for s, dst, _ in diffuse_pairs if s["router"] == rid]
+            for dst in my_hot:
+                for _ in range(flows_per_pair):
+                    flow_specs.append(
+                        {
+                            "flow_id": next_flow_id,
+                            "dst": f"{dst['host_address']}:{port}",
+                            "dst_host": dst["host"],
+                            "chunk_bytes": 262144,
+                            "think_us": 0,
+                            "mode": "bulk",
+                            "start_delay_ms": 0,
+                            "active_ms": phase_ms,
+                            "role": "phase1_hotspot",
+                        }
+                    )
+                    next_flow_id += 1
+            for dst in my_diff:
+                for _ in range(flows_per_pair):
+                    flow_specs.append(
+                        {
+                            "flow_id": next_flow_id,
+                            "dst": f"{dst['host_address']}:{port}",
+                            "dst_host": dst["host"],
+                            "chunk_bytes": 262144,
+                            "think_us": 0,
+                            "mode": "bulk",
+                            "start_delay_ms": phase_ms,
+                            "active_ms": phase_ms,
+                            "role": "phase2_diffuse",
+                        }
+                    )
+                    next_flow_id += 1
+            for dst in my_hot:
+                for _ in range(flows_per_pair):
+                    flow_specs.append(
+                        {
+                            "flow_id": next_flow_id,
+                            "dst": f"{dst['host_address']}:{port}",
+                            "dst_host": dst["host"],
+                            "chunk_bytes": 262144,
+                            "think_us": 0,
+                            "mode": "bulk",
+                            "start_delay_ms": 2 * phase_ms,
+                            "active_ms": phase_ms,
+                            "role": "phase3_hotspot",
+                        }
+                    )
+                    next_flow_id += 1
         else:
             for dst, heavy in my_pairs:
                 for _ in range(flows_per_pair):
@@ -1538,6 +1678,7 @@ def run_cell(
     barrier.touch()
 
     failed_link = None
+    phase_snapshots = []
     try:
         if (
             failure_at_ms is not None
@@ -1553,6 +1694,16 @@ def run_cell(
                 sub,
                 reconverge=bool(failure_reconverge),
             )
+        elif adaptive_active and workload == "tcp-phase-shift":
+            phase_ms = max(1000, duration_ms // 3)
+            for p_idx in range(3):
+                target_s = ((p_idx + 0.85) * phase_ms) / 1000.0
+                rem_s = target_s - (time.monotonic() - t0)
+                if rem_s > 0:
+                    time.sleep(rem_s)
+                snap = snapshot_adaptive_status(manifest)
+                if snap is not None:
+                    phase_snapshots.append(snap)
         for rid, proc, log, _ in clients:
             code = proc.wait(timeout=max(60, duration_ms // 1000 + 30))
             log.close()
@@ -1561,7 +1712,7 @@ def run_cell(
             )
         stop_file.touch()
         for rid, proc, log, _ in servers:
-            code = proc.wait(timeout=30)
+            code = proc.wait(timeout=60)
             log.close()
             assert code == 0, (
                 f"server r{rid} failed in {label}: {(sub / f'srv-r{rid}.log').read_text()}"
@@ -1584,6 +1735,9 @@ def run_cell(
                 log.close()
 
     elapsed_s = time.monotonic() - t0
+    adaptive_summary = snapshot_adaptive_status(manifest) if adaptive_active else None
+    if adaptive_summary is not None and phase_snapshots:
+        adaptive_summary["phases"] = phase_snapshots
     links_after = read_fabric_counters(manifest)
     bpf_delta = diff_bpf_stats(bpf_before, read_bpf_stats(host_maps))
     mptcp_joins = (read_mptcp_joins(manifest) - mptcp_before) if use_mptcp else 0
@@ -1643,14 +1797,23 @@ def run_cell(
         "links": {k: v for k, v in link_metrics.items() if k != "links"},
         "transport": transport,
     }
+    if adaptive_summary is not None:
+        result["adaptive"] = adaptive_summary
     save(sub / "result.json", result)
+    ad_tag = ""
+    if adaptive_summary is not None:
+        ad_tag = (
+            f" ad_upd={adaptive_summary['updates_total']}"
+            f"[{adaptive_summary['min_decay_seen']}..{adaptive_summary['max_decay_seen']}]"
+        )
     print(
         f"cell {label}: rx={transport['received_bps'] / 1e6:.1f} Mbps "
         f"peak_util={link_metrics['peak_utilization']:.3f} "
         f"gap={bpf_delta['gap_switches']} byte={bpf_delta['byte_switches']} "
         f"cut={bpf_delta['cut_armed']}/{bpf_delta['cut_ack_drained']} "
         f"ecn={bpf_delta['ecn_ce_rx']} cong={bpf_delta['cong_triggers']}"
-        + (f" joins={mptcp_joins}" if use_mptcp else ""),
+        + (f" joins={mptcp_joins}" if use_mptcp else "")
+        + ad_tag,
         file=sys.stderr,
         flush=True,
     )
@@ -2130,7 +2293,14 @@ def main():
     save(ROOT / "manifest.json", manifest)
     save(ROOT / "config.json", cfg)
 
-    setup(manifest, initial)
+    setup(
+        manifest,
+        initial,
+        adaptive={
+            "link_rate_mbps": int(cfg["linkRateMbps"]),
+            "poll_ms": int(cfg.get("adaptivePollMs", 100)),
+        },
+    )
     host_maps = configure_fabric_shaping_and_bpf(manifest, initial, cfg)
     warm_arp(manifest)
 
@@ -2149,6 +2319,7 @@ def main():
         "campaign-smoke-features",
         "campaign-wcmp",
         "campaign-decay-sweep",
+        "campaign-phase-shift",
     )
     flowcut_profiles = ("flowcut",) + mptcp8_profiles
     if profile in flowcut_profiles:
@@ -2202,6 +2373,7 @@ def main():
             all_treatments["flowcut-64k"],
             generation,
             duration_ms=2000,
+            strategy_obj=verify_strat_obj,
         )
         assert (
             fc_row["bpf"]["cut_armed"] > 0 and fc_row["bpf"]["cut_ack_drained"] > 0
@@ -2224,6 +2396,7 @@ def main():
             all_treatments[mp_tname],
             generation,
             duration_ms=2000,
+            strategy_obj=verify_strat_obj,
         )
         h_count = len(host_routers(manifest))
         min_joins = (
@@ -2260,6 +2433,7 @@ def main():
             all_treatments[tname],
             generation,
             duration_ms=1500 if cfg["smoke"] else 2500,
+            strategy_obj=verify_strat_obj,
         )
         overhead_rows.append(row)
     passthrough_bps = overhead_rows[0]["transport"]["received_bps"]
@@ -2551,6 +2725,22 @@ def main():
         ]
         if len(host_routers(manifest)) <= 16:
             schedule.append(("all-pairs", "tcp-bulk", ["static-1", "flowcut-ecn-only"]))
+    elif profile == "campaign-phase-shift":
+        reps = 3
+        duration_ms = 12000
+        tcp_ccs = ["cubic", "dctcp", "bbr"]
+        schedule = [
+            (
+                "skewed-permutation",
+                "tcp-phase-shift",
+                [
+                    "flowcut-ecn-25ms",
+                    "mptcp-4-ecn-25ms",
+                    "mptcp-8-ecn-25ms",
+                    "static-16",
+                ],
+            ),
+        ]
     elif profile == "full":
         reps = 2
         duration_ms = 3000

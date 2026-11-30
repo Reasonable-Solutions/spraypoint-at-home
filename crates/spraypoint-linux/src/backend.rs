@@ -221,6 +221,35 @@ impl LinuxBackend {
     pub fn writes(&self) -> u64 {
         self.kernel.writes.get()
     }
+    pub fn interface_counters(&self) -> Result<BTreeMap<Id, InterfaceByteCounters>> {
+        let links = self.kernel.request(18, DUMP, header(0, 16))?;
+        let mut by_index = BTreeMap::new();
+        for b in links {
+            if b.len() < 16 {
+                return Err("truncated link message".into());
+            }
+            let index = u32n(&b[4..8])?;
+            let a = attrs(&b[16..])?;
+            if let Some(stats) = a.get(&23) {
+                if stats.len() < 32 {
+                    return Err("truncated IFLA_STATS64".into());
+                }
+                let rx_bytes = u64::from_ne_bytes(stats[16..24].try_into().unwrap());
+                let tx_bytes = u64::from_ne_bytes(stats[24..32].try_into().unwrap());
+                by_index.insert(index, InterfaceByteCounters { rx_bytes, tx_bytes });
+            }
+        }
+        self.indices
+            .iter()
+            .map(|(&id, &idx)| {
+                by_index
+                    .get(&idx)
+                    .copied()
+                    .map(|c| (id, c))
+                    .ok_or_else(|| format!("missing IFLA_STATS64 for interface {id}"))
+            })
+            .collect()
+    }
     pub fn extend_catalog(&mut self, catalog: &ForwardingCatalog) -> Result<()> {
         let mut next = self.catalog.clone();
         next.extend(catalog)?;

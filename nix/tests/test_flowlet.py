@@ -17,6 +17,7 @@ from flowlet import (
     build_strategy_map,
     extract_bpf_prog_id,
     host_routers,
+    is_adaptive_strategy,
     link_counter_deltas,
     pack_bpf_config,
     parse_bpftool_percpu_stats,
@@ -409,10 +410,16 @@ class FlowletHarnessTests(unittest.TestCase):
                 "spraypoint_nd6",
                 "spraypoint_nd8",
                 "spraypoint_nd16",
+                "spraypoint_ad",
+                "spraypoint_ad12",
                 "spraypoint_w8",
                 "spraypoint_w4",
             },
         )
+        self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad"]))
+        self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad12"]))
+        self.assertFalse(is_adaptive_strategy(smap["spraypoint_nd4"]))
+        self.assertFalse(is_adaptive_strategy(smap["spf_ecmp"]))
         self.assertEqual(smap["spraypoint_d4"]["kind"], "spraypoint_weighted")
         self.assertEqual(
             smap["spraypoint_d4"]["weights"],
@@ -430,6 +437,39 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertEqual(
             build_strategy_map(clos_initial), {"spf_ecmp": {"kind": "spf_ecmp"}}
         )
+
+    def test_aggregate_tcp_transport_phase_shift_breakdown(self):
+        cli = [
+            {
+                "flows": [
+                    {
+                        "role": "phase1_hotspot",
+                        "sent_bytes": 100_000_000,
+                        "sent_bps": 200_000_000.0,
+                        "tcp_info": None,
+                    },
+                    {
+                        "role": "phase2_diffuse",
+                        "sent_bytes": 150_000_000,
+                        "sent_bps": 300_000_000.0,
+                        "tcp_info": None,
+                    },
+                    {
+                        "role": "phase3_hotspot",
+                        "sent_bytes": 110_000_000,
+                        "sent_bps": 220_000_000.0,
+                        "tcp_info": None,
+                    },
+                ]
+            }
+        ]
+        srv = [
+            {"received_bytes": 360_000_000, "goodput_bps": 240_000_000.0, "flows": []}
+        ]
+        got = aggregate_tcp_transport(cli, srv, elapsed_s=12.0)
+        self.assertAlmostEqual(got["phase1_hotspot_bps"], 200_000_000.0)
+        self.assertAlmostEqual(got["phase2_diffuse_bps"], 300_000_000.0)
+        self.assertAlmostEqual(got["phase3_hotspot_bps"], 220_000_000.0)
 
 
 if __name__ == "__main__":

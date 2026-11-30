@@ -395,6 +395,16 @@ fn run() -> Result<()> {
                             max_weight: 252,
                             decay: 4,
                         },
+                        SprayWeights::NormalizedHopDecay {
+                            max_weight: 252,
+                            decay: 16,
+                        },
+                        SprayWeights::AdaptiveHopDecay {
+                            max_weight: 252,
+                            min_decay: 2,
+                            base_decay: 8,
+                            max_decay: 16,
+                        },
                     ] {
                         let mut iw = i.clone();
                         iw.strategy = Strategy::SpraypointWeighted { params, weights };
@@ -404,7 +414,15 @@ fn run() -> Result<()> {
                 }
                 None => vec![],
             };
+            let expected_ifaces = match &config.bindings {
+                spraypointd::BackendBindings::Linux(b) => b.interfaces.len(),
+                spraypointd::BackendBindings::Vpp(b) => b.interfaces.len(),
+            };
             let mut backend = LinuxBackend::new(config.bindings.linux()?, i)?;
+            let counters = backend.interface_counters()?;
+            if counters.len() != expected_ifaces {
+                return Err("interface_counters missed bound interfaces".into());
+            }
             backend.preflight(&desired)?;
             let plan = ReconcilePlan::between(&ForwardingState::default(), &desired);
             for cut in 0..=plan.operations.len() {

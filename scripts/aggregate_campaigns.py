@@ -402,9 +402,7 @@ def write_report(out_dir: Path, report_path: Path):
         for key in sorted(groups):
             rows = groups[key]
             gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
-            txm, _ = mean_std(
-                [r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows]
-            )
+            txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
             um, us = mean_std([r["links"]["peak_utilization"] for r in rows])
             rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
             tm, _ = mean_std([r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows])
@@ -461,6 +459,188 @@ def write_report(out_dir: Path, report_path: Path):
             lines.append(
                 f"| {cc} | {strat} | {wl} | {tr} | "
                 f"{gm:.1f} | {mice_col} | {ring_col} | {um:.3f} | {rm:.0f} |"
+            )
+        lines.append("")
+
+    def fmt_adaptive(rows):
+        ads = [r["adaptive"] for r in rows if r.get("adaptive")]
+        if not ads:
+            return "-"
+        lo = min(a["min_decay_seen"] for a in ads)
+        hi = max(a["max_decay_seen"] for a in ads)
+        c_lo = min(a.get("current_min_decay", lo) for a in ads)
+        c_hi = max(a.get("current_max_decay", hi) for a in ads)
+        upd = sum(a["updates_total"] for a in ads) / len(ads)
+        return f"`[{lo}..{hi}]` end `{c_lo}..{c_hi}` ({upd:.1f} upd)"
+
+    # Campaign 10A: 3-Phase Live Non-Stationary Adaptation (Hotspot -> Diffuse -> Hotspot)
+    if "campaign-10-adaptive-phaseshift-16" in data:
+        lines += [
+            "## Campaign 10A — 3-Phase Non-Stationary Adaptation (`Hotspot 0-4s -> Diffuse 4-8s -> Hotspot 8-12s`)",
+            "",
+            "| CC | Strategy | Treatment | Total Goodput (Mbps) | P1 Hotspot (Mbps) | P2 Diffuse (Mbps) | P3 Hotspot (Mbps) | Phase Decay Trajectory (`P1 -> P2 -> P3`) |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+        ]
+        groups = defaultdict(list)
+        for row in data["campaign-10-adaptive-phaseshift-16"]["measurements"]:
+            if row["label"].startswith("overhead-"):
+                continue
+            key = (row["tcp_cc"], row["strategy"], row["treatment"])
+            groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            p1, _ = mean_std(
+                [r["transport"].get("phase1_hotspot_bps", 0.0) / 1e6 for r in rows]
+            )
+            p2, _ = mean_std(
+                [r["transport"].get("phase2_diffuse_bps", 0.0) / 1e6 for r in rows]
+            )
+            p3, _ = mean_std(
+                [r["transport"].get("phase3_hotspot_bps", 0.0) / 1e6 for r in rows]
+            )
+            ph_rows = [
+                r["adaptive"]["phases"]
+                for r in rows
+                if r.get("adaptive") and len(r["adaptive"].get("phases", [])) == 3
+            ]
+            if ph_rows:
+                parts = []
+                for idx in range(3):
+                    lo = min(p[idx]["current_min_decay"] for p in ph_rows)
+                    hi = max(p[idx]["current_max_decay"] for p in ph_rows)
+                    parts.append(f"{lo}..{hi}")
+                upd = sum(r["adaptive"]["updates_total"] for r in rows) / len(rows)
+                traj = f"`{' -> '.join(parts)}` ({upd:.1f} upd)"
+            else:
+                traj = "-"
+            cc, strat, tr = key
+            lines.append(
+                f"| {cc} | {strat} | {tr} | {gm:.1f} ± {gs:.1f} | "
+                f"{p1:.1f} | {p2:.1f} | {p3:.1f} | {traj} |"
+            )
+        lines.append("")
+
+    # Campaign 10B: Multi-Seed Router-Local Adaptive Decay Validation
+    c10_seeds = [k for k in sorted(data) if k.startswith("campaign-10-adaptive-seed")]
+    if c10_seeds:
+        lines += [
+            f"## Campaign 10B — Multi-Seed Router-Local Adaptive Decay ({len(c10_seeds)} seeds)",
+            "",
+            "| CC | Strategy | Pattern | Treatment | N | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) | Adaptive Decay |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ]
+        groups = defaultdict(list)
+        for cname in c10_seeds:
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
+            um, us = mean_std([r["links"]["peak_utilization"] for r in rows])
+            rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+            tm, _ = mean_std([r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows])
+            cc, strat, pat, tr = key
+            lines.append(
+                f"| {cc} | {strat} | {pat} | {tr} | {len(rows)} | "
+                f"{gm:.1f} ± {gs:.1f} | {txm:.1f} | {um:.3f} ± {us:.3f} | "
+                f"{rm:.0f} | {tm:.1f} | {fmt_adaptive(rows)} |"
+            )
+        lines.append("")
+
+    # Campaign 10C: 32-Switch Cross-Radix Adaptive Scale (d=4/6/8)
+    c10_scale = [
+        k
+        for k in [
+            "campaign-10-adaptive-32-d4",
+            "campaign-10-adaptive-32-d6",
+            "campaign-10-adaptive-32-d8",
+        ]
+        if k in data
+    ]
+    if c10_scale:
+        lines += [
+            "## Campaign 10C — 32-Switch Cross-Radix Adaptive Scale (`d=4/6/8`)",
+            "",
+            "| Campaign | Rate (Mbps) | CC | Strategy | Pattern | Treatment | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) | Adaptive Decay |",
+            "| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
+        ]
+        for cname in c10_scale:
+            rate = data[cname]["config"]["linkRateMbps"]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                txm, _ = mean_std(
+                    [r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows]
+                )
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+                tm, _ = mean_std(
+                    [r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows]
+                )
+                cc, strat, pat, tr = key
+                lines.append(
+                    f"| {cname} | {rate} | {cc} | {strat} | {pat} | {tr} | "
+                    f"{gm:.1f} | {txm:.1f} | {um:.3f} | {rm:.0f} | {tm:.1f} | {fmt_adaptive(rows)} |"
+                )
+        lines.append("")
+
+    # Campaign 10D: Adaptive Decay on Mixed Mice FCT & Ring-AllReduce
+    if "campaign-10-adaptive-fct-16" in data:
+        lines += [
+            "## Campaign 10D — Router-Local Adaptive Decay on Mixed Mice FCT & Ring-AllReduce",
+            "",
+            "| CC | Strategy | Workload | Treatment | Goodput (Mbps) | Mice p50 / p95 / p99 (ms) | Ring Barrier (ms) | Peak Util | Retrans | Adaptive Decay |",
+            "| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | --- |",
+        ]
+        groups = defaultdict(list)
+        for row in data["campaign-10-adaptive-fct-16"]["measurements"]:
+            if row["label"].startswith("overhead-"):
+                continue
+            key = (
+                row["tcp_cc"],
+                row["strategy"],
+                row["workload"],
+                row["treatment"],
+            )
+            groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+            rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
+            cc, strat, wl, tr = key
+            if wl == "tcp-mixed-fct":
+                p50, _ = mean_std(
+                    [r["transport"].get("mice_fct_p50_ms", 0.0) for r in rows]
+                )
+                p95, _ = mean_std(
+                    [r["transport"].get("mice_fct_p95_ms", 0.0) for r in rows]
+                )
+                p99, _ = mean_std(
+                    [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                )
+                mice_col = f"{p50:.1f} / {p95:.1f} / {p99:.1f}"
+                ring_col = "-"
+            else:
+                bm, _ = mean_std(
+                    [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                )
+                mice_col = "-"
+                ring_col = f"{bm:.0f}"
+            lines.append(
+                f"| {cc} | {strat} | {wl} | {tr} | "
+                f"{gm:.1f} | {mice_col} | {ring_col} | {um:.3f} | {rm:.0f} | {fmt_adaptive(rows)} |"
             )
         lines.append("")
 

@@ -77,7 +77,7 @@ def pair(ns_a, if_a, ns_b, if_b):
     ip(ns_b, "link", "set", "sp-b", "name", if_b)
 
 
-def setup(manifest, initial, start_daemons=True):
+def setup(manifest, initial, start_daemons=True, adaptive=None):
     for r in manifest["routers"]:
         namespaces = [r["namespace"]]
         if r.get("host_namespace"):
@@ -124,15 +124,15 @@ def setup(manifest, initial, start_daemons=True):
             for setting in ["rp_filter", "send_redirects", "accept_redirects"]:
                 keys.append(f"net.ipv4.conf.{name}.{setting}=0")
         command("ip", "netns", "exec", r["namespace"], "sysctl", "-qw", *keys)
-        save(
-            f"/etc/spraypoint-r{rid}.json",
-            {
-                "input_file": "/etc/spraypoint-fixture/input.json",
-                "bindings": r["bindings"],
-                "socket": f"/run/spraypoint-r{rid}/control.sock",
-                "state_file": f"/var/lib/spraypoint-r{rid}/desired.json",
-            },
-        )
+        daemon_cfg = {
+            "input_file": "/etc/spraypoint-fixture/input.json",
+            "bindings": r["bindings"],
+            "socket": f"/run/spraypoint-r{rid}/control.sock",
+            "state_file": f"/var/lib/spraypoint-r{rid}/desired.json",
+        }
+        if adaptive is not None:
+            daemon_cfg["adaptive"] = adaptive
+        save(f"/etc/spraypoint-r{rid}.json", daemon_cfg)
     if not start_daemons:
         return
     for r in manifest["routers"]:

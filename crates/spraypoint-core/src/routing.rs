@@ -64,6 +64,16 @@ pub enum SprayWeights {
         max_weight: u8,
         decay: u8,
     },
+    /// Router-local adaptive class-normalized decay: pure `calculate` realizes
+    /// the resting `base_decay` deterministically, while `spraypointd` adjusts
+    /// each router's local `decay` within `min_decay..=max_decay` in place via
+    /// `NHA_GROUP` replacements without altering `Pointing` DAGs.
+    AdaptiveHopDecay {
+        max_weight: u8,
+        min_decay: u8,
+        base_decay: u8,
+        max_decay: u8,
+    },
 }
 impl SprayWeights {
     pub fn validate(self) -> Result<(), CalculationError> {
@@ -86,6 +96,48 @@ impl SprayWeights {
                     Ok(())
                 }
             }
+            Self::AdaptiveHopDecay {
+                max_weight,
+                min_decay,
+                base_decay,
+                max_decay,
+            } => {
+                if max_weight == 0
+                    || min_decay < 2
+                    || min_decay > base_decay
+                    || base_decay > max_decay
+                {
+                    Err(invalid(
+                        "adaptive_hop_decay requires max_weight in 1..=255 and 2 <= min_decay <= base_decay <= max_decay",
+                    ))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    pub const fn with_active_decay(self, decay: u8) -> Self {
+        match self {
+            Self::AdaptiveHopDecay {
+                max_weight,
+                min_decay,
+                max_decay,
+                ..
+            } => {
+                let clamped = if decay < min_decay {
+                    min_decay
+                } else if decay > max_decay {
+                    max_decay
+                } else {
+                    decay
+                };
+                Self::NormalizedHopDecay {
+                    max_weight,
+                    decay: clamped,
+                }
+            }
+            other => other,
         }
     }
 
@@ -100,7 +152,12 @@ impl SprayWeights {
                 }
             }
             Self::HopDecay { max_weight, decay }
-            | Self::NormalizedHopDecay { max_weight, decay } => {
+            | Self::NormalizedHopDecay { max_weight, decay }
+            | Self::AdaptiveHopDecay {
+                max_weight,
+                base_decay: decay,
+                ..
+            } => {
                 let mut w = max_weight as u32;
                 let d = decay as u32;
                 for _ in 0..excess_hops {
@@ -116,7 +173,12 @@ impl SprayWeights {
 
     pub fn weights_for_excesses(self, excesses: &[usize]) -> Vec<u32> {
         match self {
-            Self::NormalizedHopDecay { max_weight, decay } => {
+            Self::NormalizedHopDecay { max_weight, decay }
+            | Self::AdaptiveHopDecay {
+                max_weight,
+                base_decay: decay,
+                ..
+            } => {
                 if excesses.is_empty() {
                     return vec![];
                 }
@@ -151,6 +213,110 @@ impl SprayWeights {
                 .map(|&ex| other.weight_for_excess(ex))
                 .collect(),
         }
+    }
+}
+
+/// Pure router-local log-convex adaptive decay observation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AdaptiveObservation {
+    pub hotspot: f64,
+    pub diffuse: f64,
+    pub peak_tx_util: f64,
+    pub other_tx_util: f64,
+    pub other_rx_load: f64,
+    pub ln_target: f64,
+    pub target_decay: u8,
+}
+
+/// Evaluates the router-local adaptive decay law from dimensionless EWMA utilizations:
+/// - `host_rx_util`: local host ingress rate divided by per-link capacity `C` (`>= 0.0`).
+/// - `fabric_tx_rx_utils`: `(tx_util, rx_util)` in `[0.0, 1.0]` for each active fabric port.
+///
+/// By flow conservation, `sum_{k != k*} u_rx[k] / max(host_rx_util, 0.55) ~ f * L_bar`
+/// is radix- and rate-invariant, separating sparse hotspot workloads (`<= 0.5`) from
+/// global permutations and collectives (`>= 1.4`) without cross-router coordination.
+pub fn evaluate_adaptive_decay(
+    min_decay: u8,
+    base_decay: u8,
+    max_decay: u8,
+    host_rx_util: f64,
+    fabric_tx_rx_utils: &[(f64, f64)],
+) -> AdaptiveObservation {
+    let d = fabric_tx_rx_utils.len();
+    if d < 2 {
+        let ln_target = (base_decay as f64).ln();
+        return AdaptiveObservation {
+            hotspot: 0.0,
+            diffuse: 0.0,
+            peak_tx_util: fabric_tx_rx_utils
+                .first()
+                .map_or(0.0, |&(tx, _)| tx.clamp(0.0, 1.0)),
+            other_tx_util: 0.0,
+            other_rx_load: 0.0,
+            ln_target,
+            target_decay: base_decay,
+        };
+    }
+    let mut k_star = 0usize;
+    let mut peak_tx = fabric_tx_rx_utils[0].0.clamp(0.0, 1.0);
+    for (idx, &(tx, _)) in fabric_tx_rx_utils.iter().enumerate().skip(1) {
+        let clamped = tx.clamp(0.0, 1.0);
+        if clamped > peak_tx {
+            peak_tx = clamped;
+            k_star = idx;
+        }
+    }
+    let mut sum_other_tx = 0.0f64;
+    let mut other_rx_load = 0.0f64;
+    for (idx, &(tx, rx)) in fabric_tx_rx_utils.iter().enumerate() {
+        if idx != k_star {
+            sum_other_tx += tx.clamp(0.0, 1.0);
+            other_rx_load += rx.clamp(0.0, 1.0);
+        }
+    }
+    let other_tx = sum_other_tx / (d - 1) as f64;
+    let h_hot = ((peak_tx - 0.65) / 0.25).clamp(0.0, 1.0);
+    let h_skew = ((peak_tx - other_tx - 0.15) / 0.45).clamp(0.0, 1.0);
+    let hotspot = h_hot * h_skew;
+
+    let denom = host_rx_util.max(0.55);
+    let rho = other_rx_load / denom;
+    let diffuse = ((rho - 0.60) / 0.75).clamp(0.0, 1.0);
+
+    let w_min = hotspot * (1.0 - diffuse);
+    let w_base = (1.0 - hotspot) * (1.0 - diffuse);
+    let w_max = diffuse;
+    let ln_target = w_min * (min_decay as f64).ln()
+        + w_base * (base_decay as f64).ln()
+        + w_max * (max_decay as f64).ln();
+    let target_decay = ln_target
+        .exp()
+        .round()
+        .clamp(min_decay as f64, max_decay as f64) as u8;
+    AdaptiveObservation {
+        hotspot,
+        diffuse,
+        peak_tx_util: peak_tx,
+        other_tx_util: other_tx,
+        other_rx_load,
+        ln_target,
+        target_decay,
+    }
+}
+
+/// Applies scale-invariant log-space hysteresis (`deadband_ln`, e.g. `0.20`) so
+/// small telemetry noise never causes `NHA_GROUP` churn.
+pub fn next_decay_with_deadband(
+    current_decay: u8,
+    obs: &AdaptiveObservation,
+    deadband_ln: f64,
+) -> u8 {
+    if obs.target_decay != current_decay
+        && (obs.ln_target - (current_decay as f64).ln()).abs() >= deadband_ln
+    {
+        obs.target_decay
+    } else {
+        current_decay
     }
 }
 
@@ -493,7 +659,10 @@ pub fn calculate(
     {
         let graph = crate::index::DenseGraph::new(&g);
         let mut workspace = RoutingWorkspace::new(graph.ids.len());
-        let mut spray_dedup: Vec<BTreeMap<Vec<Nexthop>, u64>> =
+        // Deduplicate by structural hop-excess signature (clamped at 8, matching
+        // `weights_for_excesses`) so group IDs in `SPRAY_TABLE` remain invariant
+        // across live `decay` updates and `ReconcilePlan` emits only `PutGroup`.
+        let mut spray_dedup: Vec<BTreeMap<Vec<usize>, u64>> =
             vec![BTreeMap::new(); graph.ids.len()];
         let mut next_spray_id = vec![spray_id_base; graph.ids.len()];
         // Process destinations in external ID order, including deterministic errors.
@@ -554,27 +723,27 @@ pub fn calculate(
                                 let min_hops = hop_lens.iter().copied().min().unwrap_or(1);
                                 let excesses: Vec<usize> = hop_lens
                                     .into_iter()
-                                    .map(|len| len.saturating_sub(min_hops))
+                                    .map(|len| len.saturating_sub(min_hops).min(8))
                                     .collect();
-                                let computed = spray_weights.weights_for_excesses(&excesses);
-                                let mut weighted: Vec<Nexthop> = adj
-                                    .iter()
-                                    .zip(computed)
-                                    .map(|(hop, w)| {
-                                        let mut h = hop.clone();
-                                        h.weight = w;
-                                        h
-                                    })
-                                    .collect();
-                                weighted.sort();
-                                if let Some(&existing) = spray_dedup[u].get(&weighted) {
+                                if let Some(&existing) = spray_dedup[u].get(&excesses) {
                                     existing
                                 } else {
+                                    let computed = spray_weights.weights_for_excesses(&excesses);
+                                    let mut weighted: Vec<Nexthop> = adj
+                                        .iter()
+                                        .zip(computed)
+                                        .map(|(hop, w)| {
+                                            let mut h = hop.clone();
+                                            h.weight = w;
+                                            h
+                                        })
+                                        .collect();
+                                    weighted.sort();
                                     let alloc = next_spray_id[u];
                                     next_spray_id[u] += 1;
                                     let slice: SharedSlice<Nexthop> = weighted.as_slice().into();
                                     fib.groups.insert(alloc, slice);
-                                    spray_dedup[u].insert(weighted, alloc);
+                                    spray_dedup[u].insert(excesses, alloc);
                                     alloc
                                 }
                             });
@@ -866,6 +1035,30 @@ mod selection_tests {
                 max_weight: 252,
                 decay: 1,
             },
+            SprayWeights::AdaptiveHopDecay {
+                max_weight: 0,
+                min_decay: 2,
+                base_decay: 8,
+                max_decay: 16,
+            },
+            SprayWeights::AdaptiveHopDecay {
+                max_weight: 252,
+                min_decay: 1,
+                base_decay: 8,
+                max_decay: 16,
+            },
+            SprayWeights::AdaptiveHopDecay {
+                max_weight: 252,
+                min_decay: 6,
+                base_decay: 4,
+                max_decay: 16,
+            },
+            SprayWeights::AdaptiveHopDecay {
+                max_weight: 252,
+                min_decay: 2,
+                base_decay: 12,
+                max_decay: 8,
+            },
         ] {
             assert!(calculate(
                 &topology,
@@ -878,6 +1071,182 @@ mod selection_tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn adaptive_decay_law_separates_hotspot_diffuse_and_preserves_put_group_only_invariants() {
+        // 1. Idle & moderate 58% probe remain at base_decay = 8.
+        let idle = evaluate_adaptive_decay(2, 8, 16, 0.0, &[(0.0, 0.0); 6]);
+        assert_eq!(idle.target_decay, 8);
+        let probe = evaluate_adaptive_decay(
+            2,
+            8,
+            16,
+            0.55,
+            &[
+                (0.58, 0.02),
+                (0.02, 0.02),
+                (0.01, 0.01),
+                (0.0, 0.0),
+                (0.0, 0.0),
+                (0.0, 0.0),
+            ],
+        );
+        assert_eq!(probe.target_decay, 8);
+
+        // 2. Unidirectional and bidirectional elephant-pairs drop to min_decay = 2,
+        // even when 2 neighbors route 0.45C detours through the sender at I_host = 2.1.
+        let hotspot_uni = evaluate_adaptive_decay(
+            2,
+            8,
+            16,
+            1.4,
+            &[
+                (0.96, 0.03),
+                (0.22, 0.04),
+                (0.20, 0.03),
+                (0.12, 0.02),
+                (0.10, 0.02),
+                (0.10, 0.02),
+            ],
+        );
+        assert_eq!(hotspot_uni.target_decay, 2);
+
+        let hotspot_bidir_transit = evaluate_adaptive_decay(
+            2,
+            8,
+            16,
+            2.1,
+            &[
+                (0.98, 0.97),
+                (0.28, 0.48),
+                (0.25, 0.45),
+                (0.18, 0.02),
+                (0.18, 0.02),
+                (0.18, 0.01),
+            ],
+        );
+        assert_eq!(hotspot_bidir_transit.target_decay, 2);
+
+        // 3. Diffuse skewed-permutation across d=4, 6, 8 and all-pairs climb to max_decay = 16.
+        let perm_d4 = evaluate_adaptive_decay(
+            2,
+            8,
+            16,
+            0.65,
+            &[(0.90, 0.40), (0.30, 0.45), (0.25, 0.45), (0.20, 0.40)],
+        );
+        assert_eq!(perm_d4.target_decay, 16);
+
+        let perm_d8 = evaluate_adaptive_decay(
+            2,
+            8,
+            16,
+            0.70,
+            &[
+                (0.88, 0.22),
+                (0.18, 0.22),
+                (0.16, 0.22),
+                (0.15, 0.22),
+                (0.14, 0.22),
+                (0.12, 0.22),
+                (0.10, 0.22),
+                (0.10, 0.20),
+            ],
+        );
+        assert_eq!(perm_d8.target_decay, 16);
+
+        let all_pairs = evaluate_adaptive_decay(2, 8, 16, 0.95, &[(0.50, 0.38); 6]);
+        assert_eq!(all_pairs.target_decay, 16);
+
+        // 4. Deadband suppresses sub-20% log-jitter while passing genuine regime transitions.
+        let mut slight = idle;
+        slight.ln_target = (8.0f64).ln() + 0.12;
+        slight.target_decay = 9;
+        assert_eq!(next_decay_with_deadband(8, &slight, 0.20), 8);
+        assert_eq!(next_decay_with_deadband(8, &hotspot_uni, 0.20), 2);
+        assert_eq!(next_decay_with_deadband(2, &perm_d8, 0.20), 16);
+
+        // 5. Reconciling across decay levels emits ONLY PutGroup operations, and arbitrary
+        // uncoordinated per-router decay assignments remain 100% loop-free!
+        let (topology, hosts, params) = cube_fixture();
+        let adaptive_base = calculate(
+            &topology,
+            &hosts,
+            72555,
+            &Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::AdaptiveHopDecay {
+                    max_weight: 252,
+                    min_decay: 2,
+                    base_decay: 8,
+                    max_decay: 16,
+                },
+            },
+        )
+        .unwrap();
+        let calc_d2 = calculate(
+            &topology,
+            &hosts,
+            72555,
+            &Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::NormalizedHopDecay {
+                    max_weight: 252,
+                    decay: 2,
+                },
+            },
+        )
+        .unwrap();
+        let calc_d8 = calculate(
+            &topology,
+            &hosts,
+            72555,
+            &Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::NormalizedHopDecay {
+                    max_weight: 252,
+                    decay: 8,
+                },
+            },
+        )
+        .unwrap();
+        let calc_d16 = calculate(
+            &topology,
+            &hosts,
+            72555,
+            &Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::NormalizedHopDecay {
+                    max_weight: 252,
+                    decay: 16,
+                },
+            },
+        )
+        .unwrap();
+        assert_eq!(adaptive_base.forwarding, calc_d8.forwarding);
+
+        let plan = ReconcilePlan::between(&calc_d16.forwarding, &calc_d2.forwarding);
+        assert!(!plan.operations.is_empty());
+        assert!(
+            plan.operations
+                .iter()
+                .all(|op| matches!(op, ForwardingOperation::PutGroup { .. })),
+            "decay transition touched routes or deleted groups: {:?}",
+            plan.operations
+        );
+
+        let mut heterogeneous = ForwardingState::default();
+        for (&r, fib) in &calc_d8.forwarding.routers {
+            let src = match r % 3 {
+                0 => &calc_d2.forwarding,
+                1 => &calc_d8.forwarding,
+                _ => &calc_d16.forwarding,
+            };
+            heterogeneous.routers.insert(r, src.routers[&r].clone());
+            let _ = fib;
+        }
+        validate_forwarding(&topology, &hosts, &heterogeneous).unwrap();
     }
 
     #[test]
