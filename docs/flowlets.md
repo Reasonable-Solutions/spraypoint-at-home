@@ -127,7 +127,7 @@ nix build .#flowlet-regular-32-scale -L
   `mptcp-8-ecn-25ms`), and `flowcut-ecn-only` remained #1 on `skewed-permutation`
   across all three CCs.
 - **47-campaign `sokk-02` verification suite ([campaigns-sokk02.md](campaigns-sokk02.md))**:
-  all 47 campaigns passed across 5 graph seeds (15 samples/cell), Clos/Fat-Tree
+  all 47 campaigns passed across 5 graph seeds (3 within-seed reps each = 15 runs/cell), Clos/Fat-Tree
   hardware-budget showdowns (`regular/16/6` delivers `2.1–3.0×` more goodput per
   switch than Fat-Tree `k=6`), link-bound scale up to **`regular/128/6`
   (`levels=2`, 128 Linux routers / 384 fabric links / 256 netns in one VM)**,

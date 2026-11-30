@@ -387,28 +387,37 @@ def write_report(out_dir: Path, report_path: Path):
     c9_seeds = [k for k in sorted(data) if k.startswith("campaign-9-seed")]
     if c9_seeds:
         lines += [
-            f"## Campaign 9B — Multi-Seed WCMP Statistical Validation ({len(c9_seeds)} seeds)",
+            f"## Campaign 9B — Multi-Seed WCMP Validation ({len(c9_seeds)} independent graph seeds; mean ± between-seed SD)",
             "",
-            "| CC | Strategy | Pattern | Treatment | N | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) |",
-            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| CC | Strategy | Pattern | Treatment | Seeds (Runs) | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) |",
+            "| --- | --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: |",
         ]
-        groups = defaultdict(list)
+        groups = defaultdict(lambda: defaultdict(list))
         for cname in c9_seeds:
             for row in data[cname]["measurements"]:
                 if row["label"].startswith("overhead-"):
                     continue
                 key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
-                groups[key].append(row)
+                groups[key][cname].append(row)
         for key in sorted(groups):
-            rows = groups[key]
-            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            by_seed = groups[key]
+            rows = [r for srows in by_seed.values() for r in srows]
+            seed_g = [
+                mean_std([r["transport"]["received_bps"] / 1e6 for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            seed_u = [
+                mean_std([r["links"]["peak_utilization"] for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            gm, gs = mean_std(seed_g)
             txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
-            um, us = mean_std([r["links"]["peak_utilization"] for r in rows])
+            um, us = mean_std(seed_u)
             rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
             tm, _ = mean_std([r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows])
             cc, strat, pat, tr = key
             lines.append(
-                f"| {cc} | {strat} | {pat} | {tr} | {len(rows)} | "
+                f"| {cc} | {strat} | {pat} | {tr} | {len(by_seed)} ({len(rows)}) | "
                 f"{gm:.1f} ± {gs:.1f} | {txm:.1f} | {um:.3f} ± {us:.3f} | {rm:.0f} | {tm:.1f} |"
             )
         lines.append("")
@@ -525,28 +534,37 @@ def write_report(out_dir: Path, report_path: Path):
     c10_seeds = [k for k in sorted(data) if k.startswith("campaign-10-adaptive-seed")]
     if c10_seeds:
         lines += [
-            f"## Campaign 10B — Multi-Seed Router-Local Adaptive Decay ({len(c10_seeds)} seeds)",
+            f"## Campaign 10B — Multi-Seed Router-Local Adaptive Decay ({len(c10_seeds)} independent graph seeds; mean ± between-seed SD)",
             "",
-            "| CC | Strategy | Pattern | Treatment | N | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) | Adaptive Decay |",
-            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+            "| CC | Strategy | Pattern | Treatment | Seeds (Runs) | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Retrans | RTT (ms) | Adaptive Decay |",
+            "| --- | --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | --- |",
         ]
-        groups = defaultdict(list)
+        groups = defaultdict(lambda: defaultdict(list))
         for cname in c10_seeds:
             for row in data[cname]["measurements"]:
                 if row["label"].startswith("overhead-"):
                     continue
                 key = (row["tcp_cc"], row["strategy"], row["pattern"], row["treatment"])
-                groups[key].append(row)
+                groups[key][cname].append(row)
         for key in sorted(groups):
-            rows = groups[key]
-            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            by_seed = groups[key]
+            rows = [r for srows in by_seed.values() for r in srows]
+            seed_g = [
+                mean_std([r["transport"]["received_bps"] / 1e6 for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            seed_u = [
+                mean_std([r["links"]["peak_utilization"] for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            gm, gs = mean_std(seed_g)
             txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
-            um, us = mean_std([r["links"]["peak_utilization"] for r in rows])
+            um, us = mean_std(seed_u)
             rm, _ = mean_std([r["transport"]["tcp_total_retrans"] for r in rows])
             tm, _ = mean_std([r["transport"]["tcp_mean_rtt_us"] / 1000.0 for r in rows])
             cc, strat, pat, tr = key
             lines.append(
-                f"| {cc} | {strat} | {pat} | {tr} | {len(rows)} | "
+                f"| {cc} | {strat} | {pat} | {tr} | {len(by_seed)} ({len(rows)}) | "
                 f"{gm:.1f} ± {gs:.1f} | {txm:.1f} | {um:.3f} ± {us:.3f} | "
                 f"{rm:.0f} | {tm:.1f} | {fmt_adaptive(rows)} |"
             )
