@@ -28,9 +28,10 @@ clear engineering conclusions emerge:
 
 1. **Use ECN-triggered FlowCut (`flowcut-ecn-only` or `flowcut-ecn-25ms`) as the
    default host dataplane.**
-   - On SprayPoint Ring-AllReduce (`regular/16/6`), FlowCut slashed collective
-     barrier time by **31%–35% across all three CCs** (`3,945 → 2,549 ms` BBR,
-     `3,887 → 2,677 ms` CUBIC, `3,561 → 2,643 ms` DCTCP) while halving peak link
+   - On SprayPoint Ring-AllReduce (`regular/16/6`), `flowcut-ecn-25ms` slashed
+     collective barrier time by **26%–35% across all three CCs** (`3,945 → 2,549 ms`
+     BBR, `3,887 → 2,677 ms` CUBIC, `3,561 → 2,643 ms` DCTCP; `2,575 / 2,698 /
+     2,723 ms` or **24%–35%** on pure `flowcut-ecn-only`) while halving peak link
      utilization (`0.82–0.92 → 0.44–0.48`).
    - On mixed 64 KB RPC mice + 4 background elephants, FlowCut cut BBR mice
      **p99 FCT by 28%** on SprayPoint (`106.1 → 76.3 ms`, 2× fewer retransmits)
@@ -51,33 +52,42 @@ clear engineering conclusions emerge:
      reordering add latency to short messages. Similarly, at 128 active hosts in
      `skewed-permutation`, single-flow FlowCut cleanly beat MPTCP (`435–473` vs.
      `248–345 Mbps`).
-3. **Expander fabrics win dramatically on goodput per switch and per cable.**
-   - On 25 Mbit/s links, `regular/16/6` (16 switches, 48 links) delivered
-     **2.1–3.0× more goodput per switch** and **1.7–2.4× more per cable** than
-     a 3-tier Fat-Tree `k=6` (45 switches, 108 links), and matched 2-tier
-     `clos(16,4)` (20 switches, 64 links) per cable while using 20% fewer
-     switches and 25% fewer cables.
-   - At 32 hosts (15 Mbit/s), `regular/32/6` (32 switches, 96 links) beat
-     `clos(32,6)` (38 switches, 192 links) by **1.2–1.8× per cable**.
+3. **Expander fabrics win cleanly on goodput per cable / fabric port.**
+   - On 25 Mbit/s links at **1-host-per-edge-switch (`16–18` host) density**,
+     unweighted `regular/16/6` (16 7-port switches, 48 links) delivered
+     **2.1–2.2× more goodput per switch** and **1.7–1.8× more per cable** (`2.7–3.0×`
+     and `2.3–2.4×` under `spf_ecmp`) than a 3-tier Fat-Tree `k=6` (45 6-port
+     switches, 108 links, populated with 18 hosts rather than 54), and came
+     within 8% of 2-tier `clos(16,4)` (20 switches, 64 links) per cable while
+     using 20% fewer switches and 25% fewer cables.
+   - At 32 hosts (15 Mbit/s), `regular/32/6` (32 uniform 7-port switches, 96
+     links) beat `clos(32,6)` (32 7-port leaves + 6 **32-port** spines, 192
+     links) by **1.20–1.31× per cable** unweighted and **1.72–1.84× per cable**
+     with WCMP weights (`Mbps / cable` is radix-normalized, whereas `Mbps / switch`
+     counts 32-port spines and 7-port ToRs as 1 box each).
 4. **SprayPoint's `all-pairs` hop-work boundary holds across all seeds.**
-   - Confirmed over 15 runs/cell (5 graph seeds): on uniform `all-pairs`,
-     SPF/ECMP (`357–370 Mbps`) beats SprayPoint (`247–293 Mbps`) by ~1.3–1.5×
-     due to SprayPoint's longer average hop count, although FlowCut still cuts
-     SprayPoint peak util (`0.623 → 0.437`) and boosts BBR SprayPoint +23%.
+   - Confirmed over $K = 5$ independent graph seeds (`3` within-seed reps = `15`
+     runs/cell): on uniform `all-pairs`, SPF/ECMP (`357–370 Mbps`) beats
+     unweighted SprayPoint (`247–287 Mbps`) by ~1.3–1.5× due to SprayPoint's
+     longer average hop count, although FlowCut still cuts SprayPoint peak util
+     (`0.623 → 0.437`) and boosts BBR SprayPoint +23%.
 5. **Shallow instantaneous ECN (`ce_threshold = 250–1000 us`) + `cooldown = 15–50 ms`
    is the AQM sweet spot.**
    - Compared to plain CoDel, shallow `ce_threshold` cut DCTCP FlowCut
      retransmits **3×–6×** (`183–251` vs. `1,129`) and eliminated `mptcp-8`
      HoL RTT stalls (`134.4 → 23–32 ms`). Aggressive `5 ms` cooldown
      over-switched and lost throughput (`200–219` vs. `236–250 Mbps`).
-6. **`NHA_GROUP` WCMP geometric hop-decay (`spraypoint_d4`: `16 : 4 : 1`) kills
-   70%–90% of the hop tax without sacrificing elephant breakouts.**
+6. **`NHA_GROUP` WCMP geometric hop-decay (`spraypoint_d4`: `16 : 4 : 1`) erases
+   61%–86% of the `skewed-permutation` hop tax (47%–74% on `all-pairs`) while
+   preserving `1.5×–3.1×` elephant breakouts (`seed = 1, reps = 2`).**
    - On `regular/16/6` and `regular/32/6`, `spraypoint_d4` lifted
      `skewed-permutation` and `all-pairs` goodput by **`+19%` to `+32%`**
-     (pushing `regular/32/6` ahead of `clos(32,6)` per switch and `1.72×` ahead
-     per cable), cut `Ring-AllReduce` barrier time another **20%–24%** and 64 KB
-     mouse p99 FCT **21%–24%**, and boosted single-socket MPTCP elephants up to
-     **`2.58×` SPF/ECMP** (`-27%` fabric TX bytes).
+     (`1.72×` `clos(32,6)` per cable, and per-box parity at `10.03` vs. `9.81
+     Mbps/switch`), cut `Ring-AllReduce` barrier time another **20%–24%** (`57%–67%`
+     of the post-FlowCut gap erased) and 64 KB mouse p99 FCT **14%–24%**, and
+     boosted 16-switch single-socket MPTCP elephants across all CCs (while
+     trading `14.5%–23.7%` on 32-switch CUBIC/DCTCP `mptcp-8-static` for `40%–41%`
+     lower fabric TX bytes).
 7. **Hop-class multiplicity normalization (`NormalizedHopDecay`: $w_v \propto 252 \cdot \gamma^{-\Delta} / c_\Delta$)
    prevents high-radix detour swamping across $d \in \{4, 6, 8\}$ and beats `SPF/ECMP` on `regular/32/8` permutations.**
    - Dividing class mass by candidate count $c_\Delta$ (approximately radix-invariant
@@ -148,53 +158,58 @@ were fixed in the harness and committed to the repository:
 
 ---
 
-## Campaign 1 — Multi-Seed Statistical Confidence (`regular/16/6`, 5 seeds × 3 reps = 15 samples/cell)
+## Campaign 1 — Multi-Seed Statistical Confidence (`regular/16/6`, $K = 5$ seeds × 3 reps = 15 runs/cell)
 
 25 Mbit/s links, `1 ms` hop delay, `fq_codel ce_threshold=1000us`, 8 vCPUs. Values
-are mean ± standard deviation across all 15 runs per cell.
+report mean ± **between-seed standard deviation across the $K = 5$ independent
+graph-seed means** (`df = 4`; 3 within-seed repetitions averaged per seed first).
 
 ### `elephant-pairs` (4 directly-connected pairs; SPF/ECMP ceiling ≈ 82–90 Mbps)
 
 | CC | Strategy | Treatment | Goodput (Mbps) | Peak Util | Retrans | RTT (ms) |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| CUBIC | `spf_ecmp` | `static-1` | 82.4 ± 0.9 | 0.885 ± 0.008 | 1 | 3.4 |
-| CUBIC | `spf_ecmp` | `mptcp-8-static` | 88.2 ± 1.2 | 0.985 ± 0.006 | 18 | 7.6 |
-| CUBIC | `spraypoint` | `static-1` | 71.4 ± 9.2 | 0.860 ± 0.014 | 8 | 7.0 |
-| CUBIC | `spraypoint` | `flowcut-ecn-only` | 74.6 ± 2.9 | 0.441 ± 0.053 | 40 | 7.7 |
-| CUBIC | `spraypoint` | `mptcp-4-ecn-25ms` | **119.2 ± 12.2** | 0.568 ± 0.057 | 56 | 9.6 |
-| CUBIC | `spraypoint` | `mptcp-8-static` | **139.6 ± 18.2** | 0.765 ± 0.063 | 74 | 15.5 |
-| CUBIC | `spraypoint` | `static-16` (ceiling) | **242.4 ± 15.1** | 0.911 ± 0.044 | 272 | 9.7 |
-| DCTCP | `spf_ecmp` | `static-1` | 89.5 ± 0.2 | 0.955 ± 0.002 | 1 | 3.8 |
-| DCTCP | `spraypoint` | `static-1` | 86.2 ± 5.6 | 0.951 ± 0.006 | 4 | 7.9 |
-| DCTCP | `spraypoint` | `mptcp-8-static` | **126.5 ± 19.8** | 0.799 ± 0.093 | 101 | 24.0 |
-| DCTCP | `spraypoint` | `static-16` (ceiling) | **237.7 ± 11.3** | 0.926 ± 0.027 | 447 | 14.3 |
-| BBR | `spf_ecmp` | `static-1` | 89.5 ± 0.8 | 0.982 ± 0.013 | 254 | 8.5 |
-| BBR | `spraypoint` | `static-1` | 84.3 ± 10.8 | 0.979 ± 0.006 | 445 | 15.6 |
-| BBR | `spraypoint` | `mptcp-4-ecn-25ms` | **101.0 ± 19.3** | 0.512 ± 0.100 | 129 | 21.3 |
-| BBR | `spraypoint` | `mptcp-8-static` | **117.1 ± 20.3** | 0.772 ± 0.078 | 377 | 34.1 |
-| BBR | `spraypoint` | `static-16` (ceiling) | **197.2 ± 32.8** | 0.919 ± 0.094 | 8,573 | 40.1 |
+| CUBIC | `spf_ecmp` | `static-1` | 82.4 ± 0.5 | 0.885 ± 0.005 | 1 | 3.4 |
+| CUBIC | `spf_ecmp` | `mptcp-8-static` | 88.2 ± 0.6 | 0.985 ± 0.003 | 18 | 7.6 |
+| CUBIC | `spraypoint` | `static-1` | 71.4 ± 6.4 | 0.860 ± 0.006 | 8 | 7.0 |
+| CUBIC | `spraypoint` | `flowcut-ecn-only` | 74.6 ± 2.5 | 0.441 ± 0.025 | 40 | 7.7 |
+| CUBIC | `spraypoint` | `mptcp-4-ecn-25ms` | **119.2 ± 6.0** | 0.568 ± 0.031 | 56 | 9.6 |
+| CUBIC | `spraypoint` | `mptcp-8-static` | **139.6 ± 6.7** | 0.765 ± 0.036 | 74 | 15.5 |
+| CUBIC | `spraypoint` | `static-16` (ceiling) | **242.4 ± 10.8** | 0.911 ± 0.031 | 272 | 9.7 |
+| DCTCP | `spf_ecmp` | `static-1` | 89.5 ± 0.1 | 0.955 ± 0.001 | 1 | 3.8 |
+| DCTCP | `spraypoint` | `static-1` | 86.2 ± 3.5 | 0.951 ± 0.005 | 4 | 7.9 |
+| DCTCP | `spraypoint` | `mptcp-8-static` | **126.5 ± 6.4** | 0.799 ± 0.027 | 101 | 24.0 |
+| DCTCP | `spraypoint` | `static-16` (ceiling) | **237.7 ± 6.5** | 0.926 ± 0.021 | 447 | 14.3 |
+| BBR | `spf_ecmp` | `static-1` | 89.5 ± 0.5 | 0.982 ± 0.011 | 254 | 8.5 |
+| BBR | `spraypoint` | `static-1` | 84.3 ± 4.8 | 0.979 ± 0.004 | 445 | 15.6 |
+| BBR | `spraypoint` | `mptcp-4-ecn-25ms` | **101.0 ± 9.9** | 0.512 ± 0.073 | 129 | 21.3 |
+| BBR | `spraypoint` | `mptcp-8-static` | **117.1 ± 10.6** | 0.772 ± 0.049 | 377 | 34.1 |
+| BBR | `spraypoint` | `static-16` (ceiling) | **197.2 ± 18.0** | 0.919 ± 0.051 | 8,573 | 40.1 |
 
 ### `skewed-permutation` & `all-pairs` (negative control)
 
 | Pattern | CC | Strategy | Treatment | Goodput (Mbps) | Peak Util | Retrans | RTT (ms) |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| `skewed-perm` | CUBIC | `spraypoint` | `static-1` | 218.1 ± 18.0 | 0.870 ± 0.019 | 48 | 7.6 |
-| `skewed-perm` | CUBIC | `spraypoint` | `flowcut-ecn-25ms` | **225.1 ± 5.6** | **0.481 ± 0.038** | 147 | 8.1 |
-| `skewed-perm` | CUBIC | `spraypoint` | `mptcp-8-static` | **245.7 ± 14.6** | 0.685 ± 0.060 | 176 | 20.9 |
-| `skewed-perm` | DCTCP | `spraypoint` | `static-1` | 236.7 ± 16.5 | 0.947 ± 0.013 | 54 | 9.5 |
-| `skewed-perm` | DCTCP | `spraypoint` | `flowcut-ecn-only` | **232.1 ± 5.8** | **0.482 ± 0.030** | 277 | 9.6 |
-| `skewed-perm` | DCTCP | `spraypoint` | `mptcp-8-static` | **244.9 ± 13.4** | 0.713 ± 0.055 | 175 | 22.0 |
-| `skewed-perm` | BBR | `spraypoint` | `static-1` | 247.1 ± 25.3 | 0.978 ± 0.013 | 2,395 | 18.9 |
-| `skewed-perm` | BBR | `spraypoint` | `flowcut-ecn-25ms` | **236.6 ± 5.2** | **0.485 ± 0.032** | **1,068** | **11.3** |
-| `all-pairs` | CUBIC | `spf_ecmp` | `flowcut-ecn-only` | **369.8 ± 26.1** | 0.451 ± 0.035 | 2,585 | 38.8 |
-| `all-pairs` | CUBIC | `spraypoint` | `flowcut-ecn-only` | 247.1 ± 24.6 | **0.437 ± 0.037** | 1,781 | 55.8 |
-| `all-pairs` | BBR | `spf_ecmp` | `flowcut-ecn-only` | **368.0 ± 40.0** | 0.482 ± 0.060 | 3,843 | 132.4 |
-| `all-pairs` | BBR | `spraypoint` | `static-1` | 233.8 ± 42.4 | 0.630 ± 0.114 | 7,065 | 168.6 |
-| `all-pairs` | BBR | `spraypoint` | `flowcut-ecn-only` | **286.7 ± 14.0** | **0.525 ± 0.031** | **3,119** | 138.7 |
+| `skewed-perm` | CUBIC | `spraypoint` | `static-1` | 218.1 ± 12.0 | 0.870 ± 0.013 | 48 | 7.6 |
+| `skewed-perm` | CUBIC | `spraypoint` | `flowcut-ecn-only` | **224.1 ± 2.9** | **0.490 ± 0.019** | 132 | 8.0 |
+| `skewed-perm` | CUBIC | `spraypoint` | `flowcut-ecn-25ms` | **225.1 ± 4.1** | **0.481 ± 0.025** | 147 | 8.1 |
+| `skewed-perm` | CUBIC | `spraypoint` | `mptcp-8-static` | **245.7 ± 9.4** | 0.685 ± 0.032 | 176 | 20.9 |
+| `skewed-perm` | DCTCP | `spraypoint` | `static-1` | 236.7 ± 7.6 | 0.947 ± 0.011 | 54 | 9.5 |
+| `skewed-perm` | DCTCP | `spraypoint` | `flowcut-ecn-only` | **232.1 ± 4.9** | **0.482 ± 0.021** | 277 | 9.6 |
+| `skewed-perm` | DCTCP | `spraypoint` | `mptcp-8-static` | **244.9 ± 12.2** | 0.713 ± 0.035 | 175 | 22.0 |
+| `skewed-perm` | BBR | `spraypoint` | `static-1` | 247.1 ± 12.3 | 0.978 ± 0.005 | 2,395 | 18.9 |
+| `skewed-perm` | BBR | `spraypoint` | `flowcut-ecn-only` | **236.2 ± 1.8** | **0.492 ± 0.024** | 1,129 | 11.9 |
+| `skewed-perm` | BBR | `spraypoint` | `flowcut-ecn-25ms` | **236.6 ± 4.6** | **0.485 ± 0.024** | **1,068** | **11.3** |
+| `all-pairs` | CUBIC | `spf_ecmp` | `flowcut-ecn-only` | **369.8 ± 7.3** | 0.451 ± 0.024 | 2,585 | 38.8 |
+| `all-pairs` | CUBIC | `spraypoint` | `flowcut-ecn-only` | 247.1 ± 18.3 | **0.437 ± 0.026** | 1,781 | 55.8 |
+| `all-pairs` | BBR | `spf_ecmp` | `flowcut-ecn-only` | **368.0 ± 5.7** | 0.482 ± 0.039 | 3,843 | 132.4 |
+| `all-pairs` | BBR | `spraypoint` | `static-1` | 233.8 ± 10.0 | 0.630 ± 0.047 | 7,065 | 168.6 |
+| `all-pairs` | BBR | `spraypoint` | `flowcut-ecn-only` | **286.7 ± 8.1** | **0.525 ± 0.006** | **3,119** | 138.7 |
 
-FlowCut's standard deviation across 5 independent graphs drops 3×–5× relative to
-`static-1` (`±3.0–5.8 Mbps` vs. `±16.5–25.3 Mbps`), proving it removes hash
-polarization across graph seeds.
+Across the $K = 5$ independent graph-seed means, `flowcut-ecn-only` cuts
+`skewed-permutation` between-seed SD to **`±1.8–4.9 Mbps` vs. `±7.6–12.3 Mbps`
+on `static-1`** (`1.6×–6.8×` lower—and `±3.0–5.8` vs. `±16.5–25.3 Mbps` pooled
+across all 15 ephemeral-port runs), removing hash-polarization variance both
+across topology draws and within seeds.
 
 ---
 
@@ -202,34 +217,43 @@ polarization across graph seeds.
 
 Comparing flat regular expanders against 2-tier Clos and 3-tier Fat-Tree fabrics
 on identical per-link rates (`25 Mbit/s` for 16/18 hosts; `15 Mbit/s` for 32
-hosts), normalized by total switch count and total fabric cable count.
+hosts), normalized by total switch count and total fabric cable count (`seed = 1`,
+`reps = 2–3`). **Caveats:** `fat-tree k=6` (`45` 6-port switches, `108` internal
+links) is populated at **1 host per edge switch (`18` hosts)** rather than a full
+54-host pod (`3` hosts/ToR) to match the 16-host traffic scale; and `clos(32,6)`
+requires **6 32-port spines** alongside 32 7-port leaves (`384` fabric ports),
+whereas `regular/32/6` uses 32 uniform **7-port** switches (`192` fabric ports),
+making **`Mbps / Cable` (equivalently `Mbps / fabric port`)** the radix-fair
+hardware metric.
 
-### 16–18 Host Fabrics (25 Mbit/s links, `skewed-permutation`, `flowcut-ecn-only` / best single-socket)
+### 16–18 Host Fabrics (25 Mbit/s links, `skewed-permutation`, `flowcut-ecn-only` unless noted)
 
 | Fabric | Switches | Cables | Strategy | CC | Goodput (Mbps) | Mbps / Switch | Mbps / Cable | Peak Util |
 | :--- | ---: | ---: | :--- | :--- | ---: | ---: | ---: | ---: |
-| **`regular/16/6`** | **16** | **48** | `spraypoint` | BBR | 239.8 | **14.99** | **5.00** | 0.517 |
-| **`regular/16/6`** | **16** | **48** | `spraypoint` | DCTCP (`mptcp-8-ecn-25ms`) | 253.1 | **15.82** | **5.27** | 0.631 |
-| **`regular/16/6`** | **16** | **48** | `spf_ecmp` | DCTCP | 308.6 | **19.29** | **6.43** | 0.920 |
-| `clos(16,4)` | 20 (+25%) | 64 (+33%) | `spf_ecmp` | BBR | 346.9 | 17.34 | 5.42 | 0.348 |
-| `clos(16,4)` | 20 (+25%) | 64 (+33%) | `spf_ecmp` | DCTCP | 341.7 | 17.09 | 5.34 | 0.319 |
-| `clos(16,6)` | 22 (+38%) | 96 (2.0×) | `spf_ecmp` | DCTCP | 349.8 | 15.90 | 3.64 | 0.239 |
-| `fat-tree k=6` (18h) | 45 (2.8×) | 108 (2.25×) | `spf_ecmp` | BBR | 324.4 | **7.21** | **3.00** | 0.454 |
-| `fat-tree k=6` (18h) | 45 (2.8×) | 108 (2.25×) | `spf_ecmp` | CUBIC | 289.8 | **6.44** | **2.68** | 0.499 |
+| **`regular/16/6`** | **16** (7p) | **48** | `spraypoint` | BBR / DCTCP | 239.8 / 238.8 | **14.99 / 14.93** | **5.00 / 4.98** | 0.517 / 0.471 |
+| **`regular/16/6`** | **16** (7p) | **48** | `spraypoint` | DCTCP (`mptcp-8-ecn-25ms`) | 253.1 | **15.82** | **5.27** | 0.631 |
+| **`regular/16/6`** | **16** (7p) | **48** | `spf_ecmp` | DCTCP | 308.6 | **19.29** | **6.43** | 0.920 |
+| `clos(16,4)` | 20 (16×5p+4×16p) | 64 (+33%) | `spf_ecmp` | BBR | 346.9 | 17.34 | 5.42 | 0.348 |
+| `clos(16,4)` | 20 (16×5p+4×16p) | 64 (+33%) | `spf_ecmp` | DCTCP | 341.7 | 17.09 | 5.34 | 0.319 |
+| `clos(16,6)` | 22 (16×7p+6×16p) | 96 (2.0×) | `spf_ecmp` | DCTCP | 349.8 | 15.90 | 3.64 | 0.239 |
+| `fat-tree k=6` (**18h = 1/ToR**) | 45 (6p) | 108 (2.25×) | `spf_ecmp` | BBR | 324.4 | **7.21** | **3.00** | 0.454 |
+| `fat-tree k=6` (**18h = 1/ToR**) | 45 (6p) | 108 (2.25×) | `spf_ecmp` | CUBIC | 289.8 | **6.44** | **2.68** | 0.499 |
 
 ### 32 Host Fabrics (15 Mbit/s links, `skewed-permutation`, `flowcut-ecn-only`)
 
 | Fabric | Switches | Cables | Strategy | CC | Goodput (Mbps) | Mbps / Switch | Mbps / Cable | Peak Util |
 | :--- | ---: | ---: | :--- | :--- | ---: | ---: | ---: | ---: |
-| **`regular/32/6`** | **32** | **96** | `spraypoint` | BBR | 244.5 | 7.64 | **2.55** | 0.636 |
-| **`regular/32/6`** | **32** | **96** | `spraypoint` | CUBIC | 227.4 | 7.11 | **2.37** | 0.563 |
-| **`regular/32/6`** | **32** | **96** | `spf_ecmp` | BBR | 338.8 | **10.59** | **3.53** | 0.966 |
-| `clos(32,6)` | 38 | 192 (2.0×) | `spf_ecmp` | BBR | 372.7 | 9.81 | 1.94 | 0.290 |
-| `clos(32,6)` | 38 | 192 (2.0×) | `spf_ecmp` | DCTCP | 379.4 | 9.99 | 1.98 | 0.261 |
+| **`regular/32/6`** | **32** (7p) | **96** | `spraypoint` | BBR | 244.5 | 7.64 | **2.55** | 0.636 |
+| **`regular/32/6`** | **32** (7p) | **96** | `spraypoint` | CUBIC | 227.4 | 7.11 | **2.37** | 0.563 |
+| **`regular/32/6`** | **32** (32×7p) | **96** | `spf_ecmp` | BBR | 338.8 | **10.59** | **3.53** | 0.966 |
+| `clos(32,6)` | 38 (32×7p+6×**32p**) | 192 (2.0×) | `spf_ecmp` | BBR | 372.7 | 9.81 | 1.94 | 0.290 |
+| `clos(32,6)` | 38 (32×7p+6×**32p**) | 192 (2.0×) | `spf_ecmp` | DCTCP | 379.4 | 9.99 | 1.98 | 0.261 |
 
-- `regular/16/6` delivers **2.1–3.0× higher goodput per switch** and
-  **1.7–2.4× higher goodput per cable** than 3-tier Fat-Tree `k=6`, and matches
-  `clos(16,4)` per cable with 20% fewer switches and 25% fewer cables.
+- At 1-host-per-ToR (`16–18` host) density, unweighted `regular/16/6` delivers
+  **2.1–2.2× higher goodput per switch** and **1.7–1.8× higher per cable** than
+  `fat-tree k=6` (`2.7–3.0×` per switch and `2.3–2.4×` per cable under `spf_ecmp`),
+  and comes within 8% of `clos(16,4)` per cable with 20% fewer switches and 25%
+  fewer cables.
 - Adding 2 extra spines (`clos(16,4) → clos(16,6)`) doubles cables relative to
   `regular/16/6` with minimal throughput gain (`342 → 350 Mbps`), cutting
   Mbps/cable to `3.3–3.6`.
@@ -309,25 +333,29 @@ subflow setup (`MP_JOIN`) and cross-subflow HoL reordering.
 
 ## Campaign 5 — Mid-Flow Link Failures (`failure-16` & `failure-32`)
 
-9-second flows; the busiest link is brought down at `t = 3 s` in two modes:
-- **`reconv`**: control plane (`spraypointd`) recalculates and reconciles FIBs immediately.
-- **`blackhole`**: link dies with **no control-plane reconvergence**, testing pure dataplane survivability.
+9-second flows (`seed = 1`, `reps = 2`); the busiest link is brought down via
+`ip link set down` at `t = 3 s` in two modes:
+- **`reconv`**: control plane (`spraypointd`) recalculates and reconciles FIBs across all routers immediately.
+- **`blackhole`**: link goes down with **no `spraypointd` control-plane reconvergence**—Linux `NETDEV_DOWN` automatically prunes dead local `NHA_OIF` entries on the **two incident switches**, while all **upstream/remote routers remain unreconverged** (creating remote `Pointing` blackholes when an upstream router still forwards toward an incident switch whose table `10001` lost its sole parent for a destination).
 
 | Campaign | CC | Pattern | Treatment | Mode | Avg (Mbps) | 1s Goodput Timeline (Mbps, cut at `t=3s`) |
 | :--- | :--- | :--- | :--- | :--- | ---: | :--- |
-| `failure-16` (25M) | CUBIC | `elephant-pairs` | `static-1` | `blackhole` | 65.4 | `84,82,84,86, 63,63,65,63,65` (-25% permanent drop) |
-| `failure-16` (25M) | CUBIC | `elephant-pairs` | `flowcut-ecn-only` | `blackhole` | **72.7** | `80,76,82,82, 76,78,82,78,76` (flat around dead link) |
+| `failure-16` (25M) | CUBIC | `elephant-pairs` | `static-1` | `blackhole` | 65.4 | `84,82,84,86, 63,63,65,63,65` (-25% drop on affected pair) |
+| `failure-16` (25M) | CUBIC | `elephant-pairs` | `flowcut-ecn-only` | `blackhole` | **72.7** | `80,76,82,82, 76,78,82,78,76` (+11% vs `static-1`) |
 | `failure-16` (25M) | CUBIC | `elephant-pairs` | `mptcp-4-ecn-25ms` | `blackhole` | **114.9** | `120,136,107,124, 124,136,143,138,153` (**1.76× `static-1`**) |
 | `failure-16` (25M) | CUBIC | `skewed-perm` | `flowcut-ecn-only` | `reconv` | **224.9** | `252,245,260, 229,237,243,237,243,243` (1s blip only) |
 | `failure-16` (25M) | DCTCP | `skewed-perm` | `static-1` | `blackhole` | 166.5 | `203,214,214,218, 174,168,168,159,170` |
 | `failure-16` (25M) | DCTCP | `skewed-perm` | `flowcut-ecn-25ms` | `blackhole` | **214.0** | `226,245,241,245, 241,240,237,233,233` (+29% vs `static-1`) |
 | `failure-32` (15M) | CUBIC | `elephant-pairs` | `static-1` | `blackhole` | 34.9 | `50,52,50,48, 45,40,36,38,36` |
-| `failure-32` (15M) | CUBIC | `elephant-pairs` | `flowcut-ecn-25ms` | `blackhole` | **46.6** | `52,59,52,55, 55,52,55,55,55` (+34%, flat) |
+| `failure-32` (15M) | CUBIC | `elephant-pairs` | `flowcut-ecn-25ms` | `blackhole` | **46.6** | `52,59,52,55, 55,52,55,55,55` (+34%, flat; +48% in `reconv`) |
 | `failure-32` (15M) | CUBIC | `elephant-pairs` | `mptcp-4-ecn-25ms` | `blackhole` | **96.5** | `113,124,111,126, 122,117,113,96,107` (**2.77× `static-1`**) |
-| `failure-32` (15M) | BBR | `skewed-perm` | `flowcut-ecn-only` | `blackhole` | **222.1** | `277,273,271,283, 258,262,266,262,279` (vs `195.8` `static-1`) |
+| `failure-32` (15M) | BBR | `skewed-perm` | `flowcut-ecn-only` | `blackhole` | **222.1** | `277,273,271,283, 258,262,266,262,279` (+13% vs `195.8` `static-1`) |
 
-Even without control-plane reconvergence, FlowCut + MPTCP route around dead
-links purely in the dataplane via ECN/gap re-hashing and active subflow shift.
+Without `spraypointd` reconvergence across upstream routers, FlowCut recovers
+`+11%–34%` where `static-1` hits an unreconverged remote path (and stays within
+`-8%` to `+3%` where `static-1` misses it), while CUBIC `mptcp-4-ecn-25ms` hits
+`1.76×–2.77×` `static-1` (`mptcp-8` dipped `-29%` on BBR `failure-16`
+`elephant-pairs`).
 
 ---
 
@@ -383,7 +411,8 @@ with ≤12 retransmits.
 Unweighted SprayPoint (`1:1:1:1:1:1`) sends ~83% of first-hop packets on
 adjacent pairs onto 2–3 hop detours (`2.33 hops/byte` vs. `1.0`), creating the
 `20%–30%` gap on dense `skewed-permutation` / `all-pairs` and `Ring-AllReduce`.
-Campaign 8 installs zero-traffic-matrix Linux `NHA_GROUP` WCMP weights derived
+Campaign 8 (`seed = 1`, `reps = 2`; multi-seed $K = 5$ WCMP validation follows in
+Campaign 9) installs zero-traffic-matrix Linux `NHA_GROUP` WCMP weights derived
 directly from exact `Pointing`-DAG path lengths (`spraypoint_d4`: geometric
 `HopDecay { max_weight: 16, decay: 4 }` = `16 : 4 : 1` for `0 / +1 / +2+` extra
 hops; `spraypoint_w8`: `ShortestBias { shortest: 8, detour: 1 }`), tested
@@ -394,36 +423,40 @@ head-to-head inside the same KVM boots against unweighted `spraypoint` and
 
 | Fabric & Pattern | CC (Treatment) | Unweighted `spraypoint` | **`spraypoint_d4` (`16:4:1`)** | `spraypoint_w8` (`8:1`) | `spf_ecmp` |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| `regular/16/6` `skewed-perm` | CUBIC (`flowcut-ecn-25ms`) | 222.5 (`0.506`) | **282.4 (+27%, `0.582`)** | 268.2 (`0.683`) | 302.1 (`0.921`) |
-| `regular/16/6` `skewed-perm` | CUBIC (`mptcp-8-ecn-25ms`) | 248.8 (`0.587`) | **292.3 (+17%, `0.630`)** | 286.8 (`0.687`) | 287.3 (`0.769`) |
-| `regular/16/6` `skewed-perm` | DCTCP (`flowcut-ecn-25ms`) | 231.5 (`0.465`) | **286.1 (+24%, `0.669`)** | 274.6 (`0.653`) | 306.3 (`0.914`) |
-| `regular/16/6` `skewed-perm` | BBR (`flowcut-ecn-only`) | 240.0 (`0.549`) | **286.7 (+19%, `0.715`)** | **287.4 (+20%)** | 294.1 (`0.921`) |
-| `regular/16/6` `all-pairs` | CUBIC (`flowcut-ecn-only`) | 277.4 (`517 MB` TX) | **340.0 (`475 MB` TX)** | **344.2 (+24%)** | 373.7 (`432 MB` TX) |
-| `regular/16/6` `all-pairs` | DCTCP (`static-1` / `flowcut`) | 279.1 / 262.3 | **354.0 / 338.6 (+29%)** | 331.5 / 323.3 | 379.9 / 383.3 |
-| `regular/16/6` `all-pairs` | BBR (`flowcut-ecn-only`) | 322.9 (`613 MB` TX) | **380.8 (`531 MB` TX)** | **384.3 (+19%)** | 446.1 (`501 MB` TX) |
-| **`regular/32/6` `skewed-perm`** | **BBR (`flowcut-ecn-only`)** | 252.3 (`527 MB` TX) | **321.0 (+27%, `479 MB` TX)** | 302.6 | 353.3 (`0.947`) |
-| **`regular/32/6` `skewed-perm`** | **DCTCP (`flowcut-ecn-only`)** | 237.2 (`454 MB` TX) | **313.6 (+32%, `442 MB` TX)** | 280.8 | 345.6 (`0.929`) |
-| **`regular/32/6` `skewed-perm`** | **CUBIC (`flowcut-ecn-only`)** | 227.6 (`446 MB` TX) | **297.1 (+31%, `423 MB` TX)** | 294.6 | 342.3 (`0.926`) |
+| `regular/16/6` `skewed-perm` | CUBIC (`flowcut-ecn-25ms`) | 222.5 (`0.506`) | **282.4 (+27%, `0.582`, 75% gap erased)** | 268.2 (`0.683`) | 302.1 (`0.921`) |
+| `regular/16/6` `skewed-perm` | CUBIC (`mptcp-8-ecn-25ms`) | 248.8 (`0.587`) | **292.3 (+17%, `0.630`, beats SPF)** | 286.8 (`0.687`) | 287.3 (`0.769`) |
+| `regular/16/6` `skewed-perm` | DCTCP (`flowcut-ecn-25ms`) | 231.5 (`0.465`) | **286.1 (+24%, `0.669`, 73% gap erased)** | 274.6 (`0.653`) | 306.3 (`0.914`) |
+| `regular/16/6` `skewed-perm` | BBR (`flowcut-ecn-only`) | 240.0 (`0.549`) | **286.7 (+19%, `0.715`, 86% gap erased)** | **287.4 (+20%)** | 294.1 (`0.921`) |
+| `regular/16/6` `all-pairs` | CUBIC (`flowcut-ecn-only`) | 277.4 (`517 MB` TX) | **340.0 (`475 MB` TX, 65% erased)** | **344.2 (+24%, 69% erased)** | 373.7 (`432 MB` TX) |
+| `regular/16/6` `all-pairs` | DCTCP (`static-1` / `flowcut`) | 279.1 / 262.3 | **354.0 / 338.6 (+27% / +29%, 74% / 63% erased)** | 331.5 / 323.3 | 379.9 / 383.3 |
+| `regular/16/6` `all-pairs` | BBR (`flowcut-ecn-only`) | 322.9 (`613 MB` TX) | **380.8 (`531 MB` TX, 47% erased)** | **384.3 (+19%, 50% erased)** | 446.1 (`501 MB` TX) |
+| **`regular/32/6` `skewed-perm`** | **BBR (`flowcut-ecn-only`)** | 252.3 (`527 MB` TX) | **321.0 (+27%, `479 MB` TX, 68% erased)** | 302.6 | 353.3 (`0.947`) |
+| **`regular/32/6` `skewed-perm`** | **DCTCP (`flowcut-ecn-only`)** | 237.2 (`454 MB` TX) | **313.6 (+32%, `442 MB` TX, 71% erased)** | 280.8 | 345.6 (`0.929`) |
+| **`regular/32/6` `skewed-perm`** | **CUBIC (`flowcut-ecn-only`)** | 227.6 (`446 MB` TX) | **297.1 (+31%, `423 MB` TX, 61% erased)** | 294.6 | 342.3 (`0.926`) |
 | `regular/16/6` `elephant-pairs` | DCTCP (`mptcp-8-static`) | 124.2 (`204 MB` TX) | **149.9 (+21%, `1.70×` SPF)** | 140.8 | 88.1 |
 | `regular/16/6` `elephant-pairs` | CUBIC (`mptcp-8-static`) | 151.0 (`228 MB` TX) | **153.5 (`1.74×` SPF, `-27%` TX)** | 136.4 | 88.4 |
-| `regular/32/6` `elephant-pairs` | CUBIC (`mptcp-8-ecn-25ms`) | 112.8 | **121.0 (`2.34×` SPF)** | 109.2 | 51.8 |
+| `regular/32/6` `elephant-pairs` | CUBIC (`mptcp-8-ecn-25ms` / `static`) | 112.8 / 132.7 | **121.0 (+7%) / 113.5 (-14.5%, `2.20×` SPF, `-41%` TX)** | 109.2 / 113.4 | 51.8 / 51.6 |
+| `regular/32/6` `elephant-pairs` | DCTCP (`mptcp-8-static`) | 146.8 (`229 MB` TX) | **112.0 (-23.7%, `2.11×` SPF, `-40%` TX)** | 94.4 | 53.2 |
 | `regular/32/6` `elephant-pairs` | BBR (`mptcp-8-static`) | 85.1 | **118.3 (+39%, `2.58×` SPF)** | 111.9 | 45.9 |
 
 - At 32 switches, `regular/32/6` + `spraypoint_d4` (`321.0 Mbps` across 32
-  switches / 96 cables) **surpasses 2-tier `clos(32,6)` per switch** (`10.03`
-  vs. `9.81 Mbps/switch`) and wins by **`1.72×` per cable** (`3.34` vs.
-  `1.94 Mbps/cable`).
+  uniform 7-port switches / 96 cables) wins by **`1.72×` per cable** (`3.34`
+  vs. `1.94 Mbps/cable`) and reaches per-box parity (`10.03` vs. `9.81
+  Mbps/switch`) against 2-tier `clos(32,6)` (32 7-port leaves + 6 32-port
+  spines, 192 cables).
 
 ### Collective `Ring-AllReduce` & 64 KB Mouse Tail FCT (`campaign-8-wcmp-fct-16`)
 
-| Workload & Metric | CC | Unweighted `spraypoint` (`flowcut`) | **`spraypoint_d4` (`16:4:1` + `flowcut`)** | `spf_ecmp` (`flowcut`) |
+| Workload & Metric | CC (Treatment) | Unweighted `spraypoint` | **`spraypoint_d4` (`16:4:1`)** | `spf_ecmp` |
 | :--- | :--- | ---: | ---: | ---: |
-| `Ring-AllReduce` barrier | CUBIC | 2,571 ms (`0.489`) | **2,052 ms (-20%, `0.550`)** | 1,730 ms (`0.902`) |
-| `Ring-AllReduce` barrier | DCTCP | 2,527 ms (`0.455`) | **1,996 ms (-21%, `0.599`)** | 1,598 ms (`0.834`) |
-| `Ring-AllReduce` barrier | BBR | 2,761 ms (`0.498`) | **2,088 ms (-24%, `0.624`)** | 1,754 ms (`0.831`) |
-| `tcp-mixed-fct` mice p50/p95/p99 | CUBIC | 46.5 / 84.8 / 111.0 ms | **34.6 / 64.7 / 84.4 ms (-24% p99)** | 30.0 / 49.1 / 70.4 ms |
-| `tcp-mixed-fct` mice p50/p95/p99 | DCTCP | 47.0 / 92.1 / 119.0 ms | **36.0 / 77.3 / 93.7 ms (-21% p99)** | 30.7 / 57.4 / 80.1 ms |
-| `tcp-mixed-fct` mice p50/p95/p99 | BBR | 46.0 / 65.7 / 75.8 ms | **37.5 / 58.9 / 71.3 ms** (`68.3 ms` on `w8`) | 30.8 / 50.5 / 61.4 ms |
+| `Ring-AllReduce` barrier | CUBIC (`flowcut-ecn-only`) | 2,571 ms (`0.489`) | **2,052 ms (-20%, `0.550`, 62% gap erased)** | 1,730 ms (`0.902`) |
+| `Ring-AllReduce` barrier | DCTCP (`flowcut-ecn-only`) | 2,527 ms (`0.455`) | **1,996 ms (-21%, `0.599`, 57% gap erased)** | 1,598 ms (`0.834`) |
+| `Ring-AllReduce` barrier | BBR (`flowcut-ecn-only`) | 2,761 ms (`0.498`) | **2,088 ms (-24%, `0.624`, 67% gap erased)** | 1,754 ms (`0.831`) |
+| `tcp-mixed-fct` mice p50/p95/p99 | CUBIC (`flowcut-ecn-only`) | 46.5 / 84.8 / 111.0 ms | **34.6 / 64.7 / 84.4 ms (-24% p99)** | 30.0 / 49.1 / 70.4 ms |
+| `tcp-mixed-fct` mice p50/p95/p99 | DCTCP (`flowcut-ecn-25ms`*) | 47.0 / 92.1 / 119.0 ms | **36.0 / 77.3 / 93.7 ms (-21% p99)** | 30.7 / 57.4 / 80.1 ms |
+| `tcp-mixed-fct` mice p50/p95/p99 | BBR (`flowcut-ecn-25ms`*) | 46.0 / 65.7 / 75.8 ms | **37.5 / 58.9 / 71.3 ms** (`68.3 ms` on `w8`) | 30.8 / 50.5 / 61.4 ms |
+
+*\*Under pure `flowcut-ecn-only` on `tcp-mixed-fct`, DCTCP p99 dropped `114.3 → 97.5 ms` (vs. `80.2 ms` SPF) and BBR p99 dropped `82.2 → 70.3 ms` (vs. `58.7 ms` SPF).*
 
 ---
 
@@ -440,8 +473,9 @@ multiplicity from swamping shortest paths:
     **`spraypoint_nd8` beat `spf_ecmp` outright** on `skewed-permutation`
     (`357.4` vs. `354.0 Mbps` DCTCP; `350.2` vs. `348.7 Mbps` BBR).
   - At $d = 6$, `spraypoint_nd6` / `nd8` pushed BBR `skewed-permutation` to
-    **`338.8–339.3 Mbps`** (`10.60 Mbps/switch` and `3.53 Mbps/cable`, beating
-    2-tier `clos(32,6)` by `+8.1%` per switch and `1.82×` per cable).
+    **`338.8–339.3 Mbps`** (`3.53 Mbps/cable` = `1.82×` 2-tier `clos(32,6)` per
+    cable, and `10.60 Mbps/switch` = `+8.1%` per box with 7-port switches vs.
+    32-port Clos spines).
 - **5-seed validation (`campaign-9-seed{1,3,4,5,6}`, $K = 5$ independent graph seeds $\times$ 3 within-seed reps = 15 runs/cell; mean $\pm$ between-seed SD across the 5 seed means):**
   - `spraypoint_nd6` narrowed the `skewed-permutation` (`flowcut-ecn-only`) gap
     vs. `spf_ecmp` to **`-3.5%` BBR** (`306.7 ± 18.1` vs. `317.9 ± 15.8 Mbps`),

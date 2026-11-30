@@ -2,7 +2,7 @@
 
 *Part 10 (Finale) of [SprayPoint at Home](./). Previous: [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md).*
 
-[Part 9](09-killing-the-hop-tax.md) closed with a surprisingly simple victory: programming `16 : 4 : 1` `NHA_GROUP` weights (`HopDecay { max_weight: 16, decay: 4 }`) from SprayPoint’s exact `Pointing`-DAG path lengths erased **70%–90%** of SprayPoint’s permutation hop tax and pushed a flat 32-switch expander ahead of a 2-tier Clos *both* per switch (`10.03` vs. `9.81 Mbps/switch`) and by **`1.72×` per cable**.
+[Part 9](09-killing-the-hop-tax.md) closed with a surprisingly simple victory: programming `16 : 4 : 1` `NHA_GROUP` weights (`HopDecay { max_weight: 16, decay: 4 }`) from SprayPoint’s exact `Pointing`-DAG path lengths erased **61%–86%** of SprayPoint’s `skewed-permutation` hop tax (**47%–74%** on `all-pairs`) and delivered **`1.72×` more goodput per cable** than a 2-tier `clos(32,6)` at 32 hosts (`10.03` vs. `9.81 Mbps/switch` per box, using 7-port ToRs instead of 32-port spines).
 
 Then four uncomfortable questions landed on the bench:
 
@@ -61,7 +61,7 @@ To verify scientifically that any gain comes from **dividing by $c_\Delta$** and
 Three results stand out immediately:
 1. **Multiplicity normalization—not 8-bit dynamic range—drives the win:** At the exact same $\gamma = 4$, `nd4` beats both `d4` (`+4.2%` to **`+10.7%`**) *and* the 8-bit unnormalized control `u252_d4` (`+5.3%` on `32/8` DCTCP, `+7.6%` on `32/8` CUBIC, `+4.9%` on `32/6` BBR) across every 32-switch radix and every CC.
 2. **At $d = 8$, class-normalized SprayPoint beats `SPF-ECMP` outright on permutations:** On `regular/32/8`, `spraypoint_nd8` delivers **`357.4 Mbps` vs. `354.0 Mbps` `spf_ecmp`** on DCTCP and **`350.2 Mbps` vs. `348.7 Mbps` `spf_ecmp`** on BBR (and `nd16` hits `353.2 Mbps`), because normalized weights keep uncongested traffic on shortest paths while ECN-only FlowCut spills only colliding permutation pairs onto $+1$-hop detours (`Peak Util = 0.88–0.92` vs. `0.92–0.97` SPF).
-3. **Against 2-tier `clos(32,6)` (`38` switches, `192` cables, `372.7 Mbps` BBR):** `regular/32/6` + `spraypoint_nd6`/`nd8` (`32` switches, `96` cables, `338.8–339.3 Mbps` BBR) reaches **`10.60 Mbps/switch` (`+8.1%` ahead of Clos)** and **`3.53 Mbps/cable` (`1.82×` Clos per cable)**.
+3. **Against 2-tier `clos(32,6)` (`32` 7-port leaves + `6` 32-port spines = `38` switches, `192` cables, `372.7 Mbps` BBR):** `regular/32/6` + `spraypoint_nd6`/`nd8` (`32` uniform 7-port switches, `96` cables, `338.8–339.3 Mbps` BBR) reaches **`3.53 Mbps/cable` (`1.82×` Clos per cable / fabric port)** and **`10.60 Mbps/switch` (`+8.1%` per box, with 7-port switches vs. 32-port Clos spines)**.
 
 ### 3. Campaign 9B & 9C: 5-Seed ($K = 5$ Topologies) Validation, `Ring-AllReduce`, and 64 KB Mice
 
