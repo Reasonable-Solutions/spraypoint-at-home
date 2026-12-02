@@ -1,8 +1,10 @@
 """Exhaustive real-kernel test. This interprets FIB entries, never calculates routes."""
 
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import ipaddress
 import json
+import os
 from pathlib import Path
 import signal
 import struct
@@ -48,6 +50,24 @@ def ip(ns, *args, **kw):
     return command("ip", "-n", ns, *args, **kw)
 
 
+def ip_batch(lines, ns=None, check=True):
+    if not lines:
+        return
+    args = ["ip"]
+    if ns is not None:
+        args.extend(["-n", ns])
+    args.extend(["-batch", "-"])
+    for start in range(0, len(lines), 512):
+        chunk = "\n".join(lines[start : start + 512]) + "\n"
+        p = subprocess.run(
+            args, input=chunk, capture_output=True, text=True, timeout=300
+        )
+        if check and p.returncode:
+            raise RuntimeError(
+                f"{args}: {p.stdout}\n{p.stderr}\nINPUT:\n{chunk[:1000]}"
+            )
+
+
 def ctl(router, action, path=None, check=True):
     args = [
         "spraypointctl",
@@ -78,37 +98,85 @@ def pair(ns_a, if_a, ns_b, if_b):
 
 
 def setup(manifest, initial, start_daemons=True, adaptive=None):
+    workers = min(32, max(4, (os.cpu_count() or 8) * 2))
+    all_ns = []
+    ns_renames = {}
+    ns_addrs = {}
     for r in manifest["routers"]:
-        namespaces = [r["namespace"]]
+        for ns in [r["namespace"]] + (
+            [r["host_namespace"]] if r.get("host_namespace") else []
+        ):
+            all_ns.append(ns)
+            ns_renames[ns] = []
+            ns_addrs[ns] = ["link set lo up"]
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(lambda ns: command("ip", "netns", "add", ns), all_ns))
+
+    veth_lines = []
+    for r in manifest["routers"]:
         if r.get("host_namespace"):
-            namespaces.append(r["host_namespace"])
-        for ns in namespaces:
-            command("ip", "netns", "add", ns)
-            ip(ns, "link", "set", "lo", "up")
-        if r.get("host_namespace"):
-            pair(r["namespace"], r["host_interface"], r["host_namespace"], "eth0")
-            for ns, name, addr in [
-                (r["namespace"], r["host_interface"], r["router_address"]),
-                (r["host_namespace"], "eth0", r["host_address"]),
-            ]:
-                ip(ns, "address", "add", f"{addr}/{r['prefix_length']}", "dev", name)
-                ip(ns, "link", "set", name, "up")
-            ip(
-                r["host_namespace"],
-                "route",
-                "add",
-                "default",
-                "via",
-                r["router_address"],
+            rid = r["router"]
+            rns = r["namespace"]
+            hns = r["host_namespace"]
+            hif = r["host_interface"]
+            plen = r["prefix_length"]
+            veth_lines.extend(
+                [
+                    f"link add sp-h{rid}-a type veth peer name sp-h{rid}-b",
+                    f"link set sp-h{rid}-a netns {rns}",
+                    f"link set sp-h{rid}-b netns {hns}",
+                ]
             )
-    for link in manifest["links"]:
+            ns_renames[rns].append(f"link set sp-h{rid}-a name {hif}")
+            ns_renames[hns].append(f"link set sp-h{rid}-b name eth0")
+            ns_addrs[rns].extend(
+                [
+                    f"address add {r['router_address']}/{plen} dev {hif}",
+                    f"link set {hif} up",
+                ]
+            )
+            ns_addrs[hns].extend(
+                [
+                    f"address add {r['host_address']}/{plen} dev eth0",
+                    "link set eth0 up",
+                    f"route add default via {r['router_address']}",
+                ]
+            )
+
+    for idx, link in enumerate(manifest["links"]):
         a, b = link["a"], link["b"]
-        pair(f"r{a['router']}", a["interface"], f"r{b['router']}", b["interface"])
-        for end in [a, b]:
-            ns = f"r{end['router']}"
-            ip(ns, "address", "add", end["address"] + "/31", "dev", end["interface"])
-            ip(ns, "link", "set", end["interface"], "up")
-    for r in manifest["routers"]:
+        nsa = f"r{a['router']}"
+        nsb = f"r{b['router']}"
+        veth_lines.extend(
+            [
+                f"link add sp-l{idx}-a type veth peer name sp-l{idx}-b",
+                f"link set sp-l{idx}-a netns {nsa}",
+                f"link set sp-l{idx}-b netns {nsb}",
+            ]
+        )
+        ns_renames[nsa].append(f"link set sp-l{idx}-a name {a['interface']}")
+        ns_renames[nsb].append(f"link set sp-l{idx}-b name {b['interface']}")
+        ns_addrs[nsa].extend(
+            [
+                f"address add {a['address']}/31 dev {a['interface']}",
+                f"link set {a['interface']} up",
+            ]
+        )
+        ns_addrs[nsb].extend(
+            [
+                f"address add {b['address']}/31 dev {b['interface']}",
+                f"link set {b['interface']} up",
+            ]
+        )
+
+    ip_batch(veth_lines)
+
+    def _cfg_ns(ns):
+        ip_batch(ns_renames[ns], ns=ns)
+        ip_batch(ns_addrs[ns], ns=ns)
+
+    def _cfg_router(r):
         rid = r["router"]
         keys = [
             "net.ipv4.ip_forward=1",
@@ -133,10 +201,20 @@ def setup(manifest, initial, start_daemons=True, adaptive=None):
         if adaptive is not None:
             daemon_cfg["adaptive"] = adaptive
         save(f"/etc/spraypoint-r{rid}.json", daemon_cfg)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(_cfg_ns, all_ns))
+        list(pool.map(_cfg_router, manifest["routers"]))
+
     if not start_daemons:
         return
-    for r in manifest["routers"]:
-        command("systemctl", "start", f"spraypoint-r{r['router']}")
+
+    routers = manifest["routers"]
+    for start in range(0, len(routers), 64):
+        units = [f"spraypoint-r{r['router']}" for r in routers[start : start + 64]]
+        command("systemctl", "start", *units)
+
+    def _wait_daemon(r):
         try:
             wait_for(
                 lambda r=r: (
@@ -148,7 +226,8 @@ def setup(manifest, initial, start_daemons=True, adaptive=None):
                         check=False,
                     ).returncode
                     == 0
-                )
+                ),
+                seconds=60,
             )
         except Exception:
             print(
@@ -158,6 +237,9 @@ def setup(manifest, initial, start_daemons=True, adaptive=None):
                 flush=True,
             )
             raise
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(_wait_daemon, routers))
 
 
 def components(inp):

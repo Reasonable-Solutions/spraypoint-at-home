@@ -557,7 +557,7 @@ static int run_roce_server(const char *bind_spec, const char *stop_file,
     close_rocev2_device(&dev);
     return 1;
   }
-  if (listen(lfd, 256) < 0) {
+  if (listen(lfd, 1024) < 0) {
     perror("listen");
     close(lfd);
     close_rocev2_device(&dev);
@@ -669,13 +669,74 @@ static int run_roce_server(const char *bind_spec, const char *stop_file,
 
 /* ---------------- Client implementation ---------------- */
 
+struct step_sync {
+  pthread_mutex_t mu;
+  pthread_cond_t cv;
+  uint32_t total;
+  uint32_t arrived;
+  uint64_t gen;
+  bool aborted;
+};
+
+static void step_sync_init(struct step_sync *s, uint32_t total) {
+  pthread_mutex_init(&s->mu, NULL);
+  pthread_cond_init(&s->cv, NULL);
+  s->total = total;
+  s->arrived = 0;
+  s->gen = 0;
+  s->aborted = false;
+}
+
+static void step_sync_destroy(struct step_sync *s) {
+  pthread_cond_destroy(&s->cv);
+  pthread_mutex_destroy(&s->mu);
+}
+
+static void step_sync_abort(struct step_sync *s) {
+  if (!s || s->total <= 1) {
+    return;
+  }
+  pthread_mutex_lock(&s->mu);
+  if (!s->aborted) {
+    s->aborted = true;
+    pthread_cond_broadcast(&s->cv);
+  }
+  pthread_mutex_unlock(&s->mu);
+}
+
+static bool step_sync_wait(struct step_sync *s) {
+  if (!s || s->total <= 1) {
+    return true;
+  }
+  pthread_mutex_lock(&s->mu);
+  if (s->aborted) {
+    pthread_mutex_unlock(&s->mu);
+    return false;
+  }
+  uint64_t my_gen = s->gen;
+  s->arrived++;
+  if (s->arrived >= s->total) {
+    s->arrived = 0;
+    s->gen++;
+    pthread_cond_broadcast(&s->cv);
+    pthread_mutex_unlock(&s->mu);
+    return true;
+  }
+  while (s->gen == my_gen && !s->aborted) {
+    pthread_cond_wait(&s->cv, &s->mu);
+  }
+  bool ok = !s->aborted;
+  pthread_mutex_unlock(&s->mu);
+  return ok;
+}
+
 struct cli_flow_spec {
   uint32_t flow_id;
   char dst[64];
   uint32_t dst_host;
   size_t chunk_bytes;
   uint64_t think_us;
-  char mode[16]; /* "bulk", "rpc", "fixed" */
+  char mode[16]; /* "bulk", "rpc", "fixed", "alltoall" */
   uint64_t rounds;
   uint64_t start_delay_ms;
   uint64_t active_ms;
@@ -713,6 +774,7 @@ struct cli_worker_ctx {
   volatile uint64_t *shared_start_ns;
   pthread_barrier_t *ready_barrier;
   pthread_barrier_t *go_barrier;
+  struct step_sync *step_sync;
   struct cli_flow_spec spec;
   struct cli_flow_report report;
   int err;
@@ -912,7 +974,9 @@ static void *cli_flow_worker(void *raw_arg) {
 
     bool is_rpc = strcmp(spec->mode, "rpc") == 0;
     bool is_fixed = strcmp(spec->mode, "fixed") == 0;
-    uint64_t target_rounds = is_fixed ? (spec->rounds ? spec->rounds : 1) : 0;
+    bool is_alltoall = strcmp(spec->mode, "alltoall") == 0;
+    uint64_t target_rounds =
+        (is_fixed || is_alltoall) ? (spec->rounds ? spec->rounds : 1) : 0;
 
     uint64_t remote_vaddr = be64toh(srv_qps[0].vaddr);
     uint32_t remote_rkey = ntohl(srv_qps[0].rkey);
@@ -920,14 +984,15 @@ static void *cli_flow_worker(void *raw_arg) {
     size_t samples_cap = 256;
     uint64_t *samples = calloc(samples_cap, sizeof(uint64_t));
 
-    if (is_rpc || is_fixed) {
-      /* Synchronous RDMA WRITE chunk/step mode (RPC mice FCT or Ring-AllReduce).
-       * Splits each chunk across the `qps` QPs simultaneously and measures exact
+    if (is_rpc || is_fixed || is_alltoall) {
+      /* Synchronous RDMA WRITE chunk/step mode (RPC mice FCT, Ring-AllReduce,
+       * or per-round synchronized MoE All-to-All dispatch/combine). Splits each
+       * chunk across the `qps` QPs simultaneously and measures exact
        * hardware/transport ACK-confirmed completion latency!
        */
       uint64_t rounds_done = 0;
       while (mono_ns() < flow_deadline_ns &&
-             (!is_fixed || rounds_done < target_rounds)) {
+             (!(is_fixed || is_alltoall) || rounds_done < target_rounds)) {
         uint64_t t0 = mono_ns();
         uint32_t active_qps = (chunk_bytes >= qps * 1024u) ? qps : 1u;
         size_t base_slice = chunk_bytes / active_qps;
@@ -987,34 +1052,43 @@ static void *cli_flow_worker(void *raw_arg) {
           }
         }
 
-        uint64_t t1 = mono_ns();
-        if (step_ok) {
-          rep->acked_bytes += chunk_bytes;
-          rep->chunks_sent++;
-          rounds_done++;
-          size_t sec_idx = (size_t)((t1 - global_start_ns) / 1000000000ULL);
-          if (sec_idx < MAX_INTERVAL_SEC) {
-            rep->interval_bytes[sec_idx] += chunk_bytes;
-            if (sec_idx + 1 > rep->interval_len) {
-              rep->interval_len = sec_idx + 1;
-            }
+        if (!step_ok) {
+          if (is_alltoall) {
+            step_sync_abort(w->step_sync);
           }
-          uint64_t lat_us = (t1 > t0) ? ((t1 - t0) / 1000ULL) : 1ULL;
-          if (samples) {
-            if (rep->samples_len == samples_cap) {
-              size_t ncap = samples_cap * 2;
-              uint64_t *ns = realloc(samples, ncap * sizeof(*samples));
-              if (ns) {
-                samples = ns;
-                samples_cap = ncap;
-              }
-            }
-            if (rep->samples_len < samples_cap) {
-              samples[rep->samples_len++] = lat_us;
-            }
-          }
-        } else {
           break;
+        }
+
+        rep->acked_bytes += chunk_bytes;
+        rep->chunks_sent++;
+        rounds_done++;
+        uint64_t t_ack = mono_ns();
+        size_t sec_idx = (size_t)((t_ack - global_start_ns) / 1000000000ULL);
+        if (sec_idx < MAX_INTERVAL_SEC) {
+          rep->interval_bytes[sec_idx] += chunk_bytes;
+          if (sec_idx + 1 > rep->interval_len) {
+            rep->interval_len = sec_idx + 1;
+          }
+        }
+
+        if (is_alltoall && !step_sync_wait(w->step_sync)) {
+          break;
+        }
+
+        uint64_t t1 = is_alltoall ? mono_ns() : t_ack;
+        uint64_t lat_us = (t1 > t0) ? ((t1 - t0) / 1000ULL) : 1ULL;
+        if (samples) {
+          if (rep->samples_len == samples_cap) {
+            size_t ncap = samples_cap * 2;
+            uint64_t *ns = realloc(samples, ncap * sizeof(*samples));
+            if (ns) {
+              samples = ns;
+              samples_cap = ncap;
+            }
+          }
+          if (rep->samples_len < samples_cap) {
+            samples[rep->samples_len++] = lat_us;
+          }
         }
 
         if (spec->think_us > 0 && mono_ns() < flow_deadline_ns) {
@@ -1024,6 +1098,9 @@ static void *cli_flow_worker(void *raw_arg) {
           }
           sleep_ns(spec->think_us * 1000ULL);
         }
+      }
+      if (is_alltoall && rounds_done < target_rounds) {
+        step_sync_abort(w->step_sync);
       }
     } else {
       /* Asynchronous windowed multi-QP bulk RDMA WRITE streaming. */
@@ -1146,7 +1223,7 @@ static void *cli_flow_worker(void *raw_arg) {
         secs > 0.0 ? ((double)rep->acked_bytes * 8.0) / secs : 0.0;
 
     if (samples && rep->samples_len > 0) {
-      if (is_rpc || is_fixed) {
+      if (is_rpc || is_fixed || is_alltoall) {
         /* Preserve chronological copy for sample_latencies_us, sort a copy for percentiles. */
         uint64_t *sorted = malloc(rep->samples_len * sizeof(uint64_t));
         if (sorted) {
@@ -1277,6 +1354,18 @@ static int run_roce_client(const char *job_path, const char *output_path) {
     return 1;
   }
 
+  uint32_t n_alltoall = 0;
+  for (size_t i = 0; i < nflows; i++) {
+    json_t *jf_mode = json_object_get(json_array_get(j_flows, i), "mode");
+    if (json_is_string(jf_mode) &&
+        strcmp(json_string_value(jf_mode), "alltoall") == 0) {
+      n_alltoall++;
+    }
+  }
+
+  struct step_sync step_sync;
+  step_sync_init(&step_sync, n_alltoall);
+
   pthread_barrier_t ready_barrier;
   pthread_barrier_t go_barrier;
   pthread_barrier_init(&ready_barrier, NULL, (unsigned int)(nflows + 1));
@@ -1288,6 +1377,7 @@ static int run_roce_client(const char *job_path, const char *output_path) {
   if (!workers || !tids) {
     free(workers);
     free(tids);
+    step_sync_destroy(&step_sync);
     close_rocev2_device(&dev);
     json_decref(job);
     return 1;
@@ -1315,6 +1405,7 @@ static int run_roce_client(const char *job_path, const char *output_path) {
     workers[i].shared_start_ns = &shared_start_ns;
     workers[i].ready_barrier = &ready_barrier;
     workers[i].go_barrier = &go_barrier;
+    workers[i].step_sync = &step_sync;
 
     workers[i].spec.flow_id =
         json_is_integer(jf_id) ? (uint32_t)json_integer_value(jf_id) : (uint32_t)i;
@@ -1349,6 +1440,12 @@ static int run_roce_client(const char *job_path, const char *output_path) {
   /* Wait until all QPs are connected and in RTS before waiting on start_barrier! */
   pthread_barrier_wait(&ready_barrier);
   int barrier_rc = wait_start_barrier(barrier_path);
+  for (size_t i = 0; i < nflows; i++) {
+    if (workers[i].err || barrier_rc < 0) {
+      step_sync_abort(&step_sync);
+      break;
+    }
+  }
   shared_start_ns = mono_ns();
   pthread_barrier_wait(&go_barrier);
 
@@ -1361,6 +1458,7 @@ static int run_roce_client(const char *job_path, const char *output_path) {
   }
 
   uint64_t total_elapsed_ms = (mono_ns() - shared_start_ns) / 1000000ULL;
+  step_sync_destroy(&step_sync);
   pthread_barrier_destroy(&ready_barrier);
   pthread_barrier_destroy(&go_barrier);
 

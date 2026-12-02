@@ -836,6 +836,255 @@ def write_report(out_dir: Path, report_path: Path):
             )
         lines.append("")
 
+    # Campaign 12A: Tomahawk-Radix (d=16, 32) & Sub-Quantum Detour Pruning
+    c12_radix = [
+        k
+        for k in [
+            "campaign-12-smoke-radix-moe",
+            "campaign-12-radix-64-d16",
+            "campaign-12-radix-128-d16",
+            "campaign-12-radix-128-d32",
+        ]
+        if k in data
+    ]
+    if c12_radix:
+        lines += [
+            "## Campaign 12A — High-Radix (`d=12/16/32`) & Sub-Quantum Detour Pruning (`prune_subquantum`)",
+            "",
+            "| Campaign | Rate (Mbps) | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Fabric TX (MB) | Peak Util | MoE Barrier (ms) | Seq NAKs | Cuts / ECN | Adaptive Decay |",
+            "| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+        for cname in c12_radix:
+            rate = data[cname]["config"]["linkRateMbps"]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["strategy"],
+                    row["pattern"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                txm, _ = mean_std(
+                    [r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows]
+                )
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                nak_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                        for r in rows
+                    ]
+                )
+                cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+                ecn_m, _ = mean_std([r["bpf"]["ecn_ce_rx"] for r in rows])
+                strat, pat, wl, tr = key
+                moe_col = "-"
+                if wl == "roce-moe-alltoall":
+                    mm, _ = mean_std(
+                        [r["transport"].get("moe_barrier_ms", 0.0) for r in rows]
+                    )
+                    moe_col = f"{mm:.0f}"
+                lines.append(
+                    f"| {cname} | {rate} | {strat} | {pat} | {wl} | {tr} | "
+                    f"{gm:.1f} | {txm:.1f} | {um:.3f} | {moe_col} | {nak_m:.0f} | "
+                    f"{cut_m:.0f} / {ecn_m:.0f} | {fmt_adaptive(rows)} |"
+                )
+        lines.append("")
+
+    # Campaign 12B: Multi-Level Scale Sweep (64 -> 128 -> 256 Routers)
+    c12_scale = [
+        k
+        for k in [
+            "campaign-12-smoke-levels2",
+            "campaign-12-smoke-scale-64",
+            "campaign-12-scale-64-d8",
+            "campaign-12-scale-128-d6",
+            "campaign-12-scale-128-d8",
+            "campaign-12-scale-256-d8",
+        ]
+        if k in data
+    ]
+    if c12_scale:
+        lines += [
+            "## Campaign 12B — Multi-Level RoCEv2 Scale Sweep (`32 / 64 / 128 / 256` Routers, `levels=1..2`)",
+            "",
+            "| Campaign | Rate (Mbps) | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Seq NAKs | OOS Pkts | Cuts / ECN | Adaptive Decay |",
+            "| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+        for cname in c12_scale:
+            rate = data[cname]["config"]["linkRateMbps"]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["strategy"],
+                    row["pattern"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                txm, _ = mean_std(
+                    [r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows]
+                )
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                nak_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                        for r in rows
+                    ]
+                )
+                oos_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get(
+                            "out_of_seq_request",
+                            (r["transport"].get("roce_hw") or {}).get(
+                                "out_of_sequence", 0
+                            ),
+                        )
+                        for r in rows
+                    ]
+                )
+                cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+                ecn_m, _ = mean_std([r["bpf"]["ecn_ce_rx"] for r in rows])
+                strat, pat, wl, tr = key
+                lines.append(
+                    f"| {cname} | {rate} | {strat} | {pat} | {wl} | {tr} | "
+                    f"{gm:.1f} | {txm:.1f} | {um:.3f} | {nak_m:.0f} | {oos_m:.0f} | "
+                    f"{cut_m:.0f} / {ecn_m:.0f} | {fmt_adaptive(rows)} |"
+                )
+        lines.append("")
+
+    # Campaign 12C: Large-Rank AI Collectives (64/128-Rank Ring-AllReduce & Sharded MoE All-to-All)
+    c12_coll = [
+        k
+        for k in [
+            "campaign-12-collectives-64",
+            "campaign-12-collectives-128",
+            "campaign-12-clos-collectives-64",
+        ]
+        if k in data
+    ]
+    if c12_coll:
+        lines += [
+            "## Campaign 12C — Large-Rank AI Collectives (`64/128`-Rank `Ring-AllReduce`, Sharded `MoE All-to-All`, & Mice FCT)",
+            "",
+            "| Campaign | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Ring Barrier (ms) | MoE Barrier / p95 (ms) | Mice p50 / p95 / p99 (ms) | Seq NAKs | Cuts / ECN | Adaptive Decay |",
+            "| --- | --- | --- | --- | --- | ---: | ---: | --- | --- | ---: | --- | --- |",
+        ]
+        for cname in c12_coll:
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["strategy"],
+                    row["pattern"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                nak_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                        for r in rows
+                    ]
+                )
+                cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+                ecn_m, _ = mean_std([r["bpf"]["ecn_ce_rx"] for r in rows])
+                strat, pat, wl, tr = key
+                ring_col = "-"
+                moe_col = "-"
+                mice_col = "-"
+                if wl == "roce-allreduce-ring":
+                    bm, _ = mean_std(
+                        [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                    )
+                    ring_col = f"{bm:.0f}"
+                elif wl == "roce-moe-alltoall":
+                    mm, _ = mean_std(
+                        [r["transport"].get("moe_barrier_ms", 0.0) for r in rows]
+                    )
+                    mp95, _ = mean_std(
+                        [r["transport"].get("moe_step_p95_ms", 0.0) for r in rows]
+                    )
+                    moe_col = f"{mm:.0f} / {mp95:.1f}"
+                elif wl == "roce-mixed-fct":
+                    p50, _ = mean_std(
+                        [r["transport"].get("mice_fct_p50_ms", 0.0) for r in rows]
+                    )
+                    p95, _ = mean_std(
+                        [r["transport"].get("mice_fct_p95_ms", 0.0) for r in rows]
+                    )
+                    p99, _ = mean_std(
+                        [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                    )
+                    mice_col = f"{p50:.1f} / {p95:.1f} / {p99:.1f}"
+                lines.append(
+                    f"| {cname} | {strat} | {pat} | {wl} | {tr} | {gm:.1f} | "
+                    f"{ring_col} | {moe_col} | {mice_col} | {nak_m:.0f} | "
+                    f"{cut_m:.0f} / {ecn_m:.0f} | {fmt_adaptive(rows)} |"
+                )
+        lines.append("")
+
+    # Campaign 12D: RoCEv2 Hardware-Budget Showdown vs. Folded Clos & 3-Tier Fat-Tree
+    c12_topo_meta = {
+        "campaign-12-smoke-clos": ("clos(16,4)", 20, 64, 16),
+        "campaign-12-scale-64-d8": ("regular/64/8", 64, 256, 64),
+        "campaign-12-clos-64-8": ("clos(64,8)", 72, 512, 64),
+        "campaign-12-fattree-k8": ("fat-tree k=8", 80, 256, 32),
+        "campaign-12-radix-128-d16": ("regular/128/16", 128, 1024, 128),
+        "campaign-12-clos-128-16": ("clos(128,16)", 144, 2048, 128),
+    }
+    c12_topo_present = [k for k in c12_topo_meta if k in data]
+    if c12_topo_present:
+        lines += [
+            "## Campaign 12D — RoCEv2 Hardware-Budget Topology Showdown (`Goodput/Switch`, `Goodput/Link`, `Goodput/Host`)",
+            "",
+            "| Fabric | Switches | Links | Hosts | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Mbps/Switch | Mbps/Link | Mbps/Host | Peak Util | Seq NAKs |",
+            "| --- | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in c12_topo_present:
+            fname, sw, lnk, hosts = c12_topo_meta[cname]
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["strategy"],
+                    row["pattern"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                nak_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                        for r in rows
+                    ]
+                )
+                strat, pat, wl, tr = key
+                lines.append(
+                    f"| {fname} | {sw} | {lnk} | {hosts} | {strat} | {pat} | {wl} | {tr} | "
+                    f"{gm:.1f} | {gm / sw:.2f} | {gm / lnk:.2f} | {gm / hosts:.2f} | {um:.3f} | {nak_m:.0f} |"
+                )
+        lines.append("")
+
     report_path.write_text("\n".join(lines) + "\n")
     print(f"wrote {report_path} ({len(data)} campaigns)")
 

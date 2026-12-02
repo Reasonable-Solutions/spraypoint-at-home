@@ -12,7 +12,7 @@
   p ? 2,
   h ? 2,
   levels ? 1,
-  flowsPerPair ? 64,
+  flowsPerPair ? (if routers >= 64 then 2 else 64),
   linkRateMbps ? 100,
   linkDelayMs ? 1,
   queueLimitBytes ? 200000,
@@ -127,8 +127,16 @@ pkgs.testers.runNixOSTest {
         "rdma_rxe"
       ];
       boot.kernel.sysctl = {
-        "fs.inotify.max_user_instances" = 2048;
-        "fs.inotify.max_user_watches" = 65536;
+        "fs.inotify.max_user_instances" = 8192;
+        "fs.inotify.max_user_watches" = 262144;
+        "fs.file-max" = 2097152;
+        "kernel.pid_max" = 4194304;
+        "kernel.threads-max" = 1048576;
+        "net.ipv4.neigh.default.gc_thresh1" = 8192;
+        "net.ipv4.neigh.default.gc_thresh2" = 32768;
+        "net.ipv4.neigh.default.gc_thresh3" = 65536;
+        "net.core.netdev_max_backlog" = 16384;
+        "net.core.somaxconn" = 4096;
       };
       virtualisation = {
         inherit memorySize cores diskSize;

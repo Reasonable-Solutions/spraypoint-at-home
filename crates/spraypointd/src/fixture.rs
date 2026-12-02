@@ -394,16 +394,31 @@ fn run() -> Result<()> {
                         SprayWeights::NormalizedHopDecay {
                             max_weight: 252,
                             decay: 4,
+                            prune_subquantum: false,
                         },
                         SprayWeights::NormalizedHopDecay {
                             max_weight: 252,
                             decay: 16,
+                            prune_subquantum: false,
+                        },
+                        SprayWeights::NormalizedHopDecay {
+                            max_weight: 252,
+                            decay: 16,
+                            prune_subquantum: true,
                         },
                         SprayWeights::AdaptiveHopDecay {
                             max_weight: 252,
                             min_decay: 2,
                             base_decay: 8,
                             max_decay: 16,
+                            prune_subquantum: false,
+                        },
+                        SprayWeights::AdaptiveHopDecay {
+                            max_weight: 252,
+                            min_decay: 2,
+                            base_decay: 8,
+                            max_decay: 16,
+                            prune_subquantum: true,
                         },
                     ] {
                         let mut iw = i.clone();
@@ -593,5 +608,96 @@ mod tests {
             8
         );
         preflight(&ft, false).unwrap();
+    }
+
+    #[test]
+    fn campaign_12_mega_scale_and_pruned_high_radix_profiles_preflight() {
+        for (routers, degree, p, h, levels) in [
+            (24u32, 12u32, 2usize, 2usize, 1usize),
+            (64, 6, 2, 2, 1),
+            (64, 8, 2, 2, 1),
+            (64, 16, 2, 2, 1),
+            (128, 6, 2, 2, 2),
+            (128, 8, 2, 2, 1),
+            (128, 16, 2, 2, 1),
+            (128, 32, 2, 2, 1),
+            (256, 6, 2, 2, 2),
+            (256, 8, 2, 2, 2),
+            (256, 16, 2, 2, 1),
+        ] {
+            let spec: Spec = serde_json::from_value(serde_json::json!({
+                "source": {
+                    "kind": "generated",
+                    "topology": "regular",
+                    "routers": routers,
+                    "degree": degree,
+                    "seed": 1,
+                    "p": p,
+                    "h": h,
+                    "levels": levels
+                },
+                "flows_per_pair": 2,
+                "check_failures": false
+            }))
+            .unwrap();
+            let s = scenario(&spec).unwrap();
+            preflight(&s, false).unwrap();
+
+            // Verify pruned NormalizedHopDecay across [2..16] preserves PutGroup-only RCU swaps.
+            let mut inp_2 = input(&s);
+            let params = Params {
+                p,
+                h,
+                levels: Some(levels),
+                design_degree: degree as usize,
+            };
+            inp_2.strategy = Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::NormalizedHopDecay {
+                    max_weight: 252,
+                    decay: 2,
+                    prune_subquantum: true,
+                },
+            };
+            let mut inp_16 = inp_2.clone();
+            inp_16.strategy = Strategy::SpraypointWeighted {
+                params,
+                weights: SprayWeights::NormalizedHopDecay {
+                    max_weight: 252,
+                    decay: 16,
+                    prune_subquantum: true,
+                },
+            };
+            let fib_2 = inp_2.calculate().unwrap();
+            let fib_16 = inp_16.calculate().unwrap();
+            let plan = ReconcilePlan::for_router(&fib_2, &fib_16, 0);
+            assert!(
+                plan.operations
+                    .iter()
+                    .all(|op| matches!(op, ForwardingOperation::PutGroup { .. })),
+                "pruned decay transition emitted non-PutGroup ops on {routers}/{degree}: {:?}",
+                plan.operations
+            );
+        }
+
+        for (topo, r, d) in [("clos", 64u32, 8u32), ("clos", 128, 16), ("fat-tree", 8, 0)] {
+            let spec: Spec = serde_json::from_value(serde_json::json!({
+                "source": {
+                    "kind": "generated",
+                    "topology": topo,
+                    "routers": r,
+                    "degree": d,
+                    "seed": 1,
+                    "p": 2,
+                    "h": 2,
+                    "levels": 1
+                },
+                "flows_per_pair": 2,
+                "check_failures": false
+            }))
+            .unwrap();
+            let s = scenario(&spec).unwrap();
+            preflight(&s, false).unwrap();
+        }
     }
 }

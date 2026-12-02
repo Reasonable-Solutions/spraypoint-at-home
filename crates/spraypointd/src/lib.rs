@@ -242,7 +242,7 @@ pub mod daemon {
 
     struct AdaptiveRuntime {
         cfg: Option<AdaptiveConfig>,
-        bounds: Option<(Params, u8, u8, u8, u8)>,
+        bounds: Option<(Params, u8, u8, u8, u8, bool)>,
         fabric_ports: Vec<Id>,
         host_ports: Vec<Id>,
         fib_cache: BTreeMap<u8, ForwardingState>,
@@ -294,6 +294,7 @@ pub mod daemon {
                         min_decay,
                         base_decay,
                         max_decay,
+                        prune_subquantum,
                     },
             } = input.strategy
             {
@@ -316,7 +317,14 @@ pub mod daemon {
                     .unwrap_or_default();
                 self.ewma_fabric = vec![(0.0, 0.0); self.fabric_ports.len()];
                 self.fib_cache.insert(base_decay, base_desired.clone());
-                self.bounds = Some((params, max_weight, min_decay, base_decay, max_decay));
+                self.bounds = Some((
+                    params,
+                    max_weight,
+                    min_decay,
+                    base_decay,
+                    max_decay,
+                    prune_subquantum,
+                ));
                 self.status = AdaptiveStatus {
                     active: self.cfg.is_some(),
                     current_decay: base_decay,
@@ -334,7 +342,7 @@ pub mod daemon {
             }
         }
         fn reset(&mut self, desired: &mut ForwardingState, backend: &mut Backend) -> Result<()> {
-            if let Some((_, _, _, base_decay, _)) = self.bounds {
+            if let Some((_, _, _, base_decay, _, _)) = self.bounds {
                 if let Some(base_state) = self.fib_cache.get(&base_decay).cloned() {
                     if *desired != base_state {
                         backend.reconcile(&base_state)?;
@@ -362,8 +370,10 @@ pub mod daemon {
             desired: &mut ForwardingState,
             backend: &mut Backend,
         ) -> Result<()> {
-            let (Some(cfg), Some((params, max_weight, min_decay, base_decay, max_decay))) =
-                (self.cfg.clone(), self.bounds)
+            let (
+                Some(cfg),
+                Some((params, max_weight, min_decay, base_decay, max_decay, prune_subquantum)),
+            ) = (self.cfg.clone(), self.bounds)
             else {
                 return Ok(());
             };
@@ -435,6 +445,7 @@ pub mod daemon {
                         weights: SprayWeights::NormalizedHopDecay {
                             max_weight,
                             decay: next_decay,
+                            prune_subquantum,
                         },
                     };
                     let state =

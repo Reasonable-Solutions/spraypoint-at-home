@@ -414,15 +414,23 @@ class FlowletHarnessTests(unittest.TestCase):
                 "spraypoint_nd6",
                 "spraypoint_nd8",
                 "spraypoint_nd16",
+                "spraypoint_nd4p",
+                "spraypoint_nd8p",
+                "spraypoint_nd16p",
                 "spraypoint_ad",
+                "spraypoint_adp",
                 "spraypoint_ad12",
                 "spraypoint_w8",
                 "spraypoint_w4",
             },
         )
         self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad"]))
+        self.assertTrue(is_adaptive_strategy(smap["spraypoint_adp"]))
+        self.assertTrue(smap["spraypoint_adp"]["weights"]["prune_subquantum"])
+        self.assertTrue(smap["spraypoint_nd16p"]["weights"]["prune_subquantum"])
         self.assertTrue(is_adaptive_strategy(smap["spraypoint_ad12"]))
         self.assertFalse(is_adaptive_strategy(smap["spraypoint_nd4"]))
+        self.assertFalse(is_adaptive_strategy(smap["spraypoint_nd16p"]))
         self.assertFalse(is_adaptive_strategy(smap["spf_ecmp"]))
         self.assertEqual(smap["spraypoint_d4"]["kind"], "spraypoint_weighted")
         self.assertEqual(
@@ -535,6 +543,51 @@ class FlowletHarnessTests(unittest.TestCase):
         )
         self.assertIn("kernel `7.3.7`", md)
         self.assertIn("RoCEv2 (`rdma_rxe`) BTH FlowCut Verification", md)
+
+    def test_moe_traffic_pairs_and_alltoall_aggregation(self):
+        routers = [{"router": i} for i in range(24)]
+        moe8 = traffic_pairs(routers, "moe-8")
+        self.assertEqual(len(moe8), 24 * 8)
+        by_src = {}
+        for s, d, heavy in moe8:
+            self.assertNotEqual(s["router"], d["router"])
+            by_src.setdefault(s["router"], []).append((d["router"], heavy))
+        self.assertEqual(len(by_src), 24)
+        for src_id, entries in by_src.items():
+            dsts = [d for d, _ in entries]
+            self.assertEqual(len(set(dsts)), 8, f"duplicate MoE expert for {src_id}")
+            self.assertEqual(sum(1 for _, h in entries if h), 1)
+
+        cli = [
+            {
+                "flows": [
+                    {
+                        "role": "moe",
+                        "sent_bytes": 491_520,
+                        "sent_bps": 4_000_000.0,
+                        "chunks_sent": 6,
+                        "elapsed_ms": 980,
+                        "sample_latencies_us": [150_000, 160_000, 170_000, 210_000],
+                        "tcp_info": None,
+                    },
+                    {
+                        "role": "moe",
+                        "sent_bytes": 196_608,
+                        "sent_bps": 1_600_000.0,
+                        "chunks_sent": 6,
+                        "elapsed_ms": 1020,
+                        "sample_latencies_us": [150_000, 160_000, 170_000, 210_000],
+                        "tcp_info": None,
+                    },
+                ]
+            }
+        ]
+        srv = [{"received_bytes": 688_128, "goodput_bps": 5_600_000.0, "flows": []}]
+        got = aggregate_tcp_transport(cli, srv, elapsed_s=1.1)
+        self.assertEqual(got["moe_barrier_ms"], 1020)
+        self.assertEqual(got["moe_rounds_min"], 6)
+        self.assertAlmostEqual(got["moe_step_p50_ms"], 160.0)
+        self.assertAlmostEqual(got["moe_step_p95_ms"], 210.0)
 
 
 if __name__ == "__main__":

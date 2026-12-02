@@ -40,6 +40,10 @@ impl Params {
     }
 }
 
+const fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 /// First-hop Spray group weight policy over permitted SprayPoint nexthops.
 /// Weights lie in `1..=255` so Linux `NHA_GROUP` (`nexthop_grp.weight = w - 1`)
 /// and `RTA_MULTIPATH` (`rtnh_hops = w - 1`) encode them without clamping.
@@ -60,9 +64,14 @@ pub enum SprayWeights {
     /// proportional to `decay^(-excess)` and divides equally across the `c_excess`
     /// ports in that hop class, quantized into `1..=max_weight` via exact `u128`
     /// integer arithmetic so high-radix detour multiplicity never swamps shortest paths.
+    /// When `prune_subquantum` is true, detour classes (`excess > min_excess`) whose
+    /// ideal rounded weight rounds to `0` (`< 0.5`) are omitted instead of clamped to `1`,
+    /// eliminating the `O(c_excess)` 1-byte weight floor on high-radix (`d >= 16`) switches.
     NormalizedHopDecay {
         max_weight: u8,
         decay: u8,
+        #[serde(default, skip_serializing_if = "is_false")]
+        prune_subquantum: bool,
     },
     /// Router-local adaptive class-normalized decay: pure `calculate` realizes
     /// the resting `base_decay` deterministically, while `spraypointd` adjusts
@@ -73,6 +82,8 @@ pub enum SprayWeights {
         min_decay: u8,
         base_decay: u8,
         max_decay: u8,
+        #[serde(default, skip_serializing_if = "is_false")]
+        prune_subquantum: bool,
     },
 }
 impl SprayWeights {
@@ -87,7 +98,9 @@ impl SprayWeights {
                 }
             }
             Self::HopDecay { max_weight, decay }
-            | Self::NormalizedHopDecay { max_weight, decay } => {
+            | Self::NormalizedHopDecay {
+                max_weight, decay, ..
+            } => {
                 if max_weight == 0 || decay < 2 {
                     Err(invalid(
                         "hop_decay requires max_weight in 1..=255 and decay >= 2",
@@ -101,6 +114,7 @@ impl SprayWeights {
                 min_decay,
                 base_decay,
                 max_decay,
+                ..
             } => {
                 if max_weight == 0
                     || min_decay < 2
@@ -123,6 +137,7 @@ impl SprayWeights {
                 max_weight,
                 min_decay,
                 max_decay,
+                prune_subquantum,
                 ..
             } => {
                 let clamped = if decay < min_decay {
@@ -135,6 +150,7 @@ impl SprayWeights {
                 Self::NormalizedHopDecay {
                     max_weight,
                     decay: clamped,
+                    prune_subquantum,
                 }
             }
             other => other,
@@ -152,7 +168,9 @@ impl SprayWeights {
                 }
             }
             Self::HopDecay { max_weight, decay }
-            | Self::NormalizedHopDecay { max_weight, decay }
+            | Self::NormalizedHopDecay {
+                max_weight, decay, ..
+            }
             | Self::AdaptiveHopDecay {
                 max_weight,
                 base_decay: decay,
@@ -173,10 +191,15 @@ impl SprayWeights {
 
     pub fn weights_for_excesses(self, excesses: &[usize]) -> Vec<u32> {
         match self {
-            Self::NormalizedHopDecay { max_weight, decay }
+            Self::NormalizedHopDecay {
+                max_weight,
+                decay,
+                prune_subquantum,
+            }
             | Self::AdaptiveHopDecay {
                 max_weight,
                 base_decay: decay,
+                prune_subquantum,
                 ..
             } => {
                 if excesses.is_empty() {
@@ -185,8 +208,13 @@ impl SprayWeights {
                 // Clamp exponent at 8: even for decay=2, 2^8 = 256 > 255 (floors to 1),
                 // and for decay=255, 255^8 * c_delta << u128::MAX.
                 let mut counts = [0usize; 9];
+                let mut min_ex = 8usize;
                 for &ex in excesses {
-                    counts[ex.min(8)] += 1;
+                    let c = ex.min(8);
+                    counts[c] += 1;
+                    if c < min_ex {
+                        min_ex = c;
+                    }
                 }
                 let mut denoms = [u128::MAX; 9];
                 let mut pow = 1u128;
@@ -202,9 +230,15 @@ impl SprayWeights {
                 excesses
                     .iter()
                     .map(|&ex| {
-                        let denom = denoms[ex.min(8)];
+                        let c = ex.min(8);
+                        let denom = denoms[c];
                         let num = mw.saturating_mul(min_denom).saturating_add(denom / 2);
-                        (num / denom).clamp(1, mw) as u32
+                        let raw = num / denom;
+                        if prune_subquantum && c > min_ex && raw == 0 {
+                            0
+                        } else {
+                            raw.clamp(1, mw) as u32
+                        }
                     })
                     .collect()
             }
@@ -732,6 +766,7 @@ pub fn calculate(
                                     let mut weighted: Vec<Nexthop> = adj
                                         .iter()
                                         .zip(computed)
+                                        .filter(|&(_, w)| w > 0)
                                         .map(|(hop, w)| {
                                             let mut h = hop.clone();
                                             h.weight = w;
@@ -1030,34 +1065,40 @@ mod selection_tests {
             SprayWeights::NormalizedHopDecay {
                 max_weight: 0,
                 decay: 4,
+                prune_subquantum: false,
             },
             SprayWeights::NormalizedHopDecay {
                 max_weight: 252,
                 decay: 1,
+                prune_subquantum: false,
             },
             SprayWeights::AdaptiveHopDecay {
                 max_weight: 0,
                 min_decay: 2,
                 base_decay: 8,
                 max_decay: 16,
+                prune_subquantum: false,
             },
             SprayWeights::AdaptiveHopDecay {
                 max_weight: 252,
                 min_decay: 1,
                 base_decay: 8,
                 max_decay: 16,
+                prune_subquantum: false,
             },
             SprayWeights::AdaptiveHopDecay {
                 max_weight: 252,
                 min_decay: 6,
                 base_decay: 4,
                 max_decay: 16,
+                prune_subquantum: false,
             },
             SprayWeights::AdaptiveHopDecay {
                 max_weight: 252,
                 min_decay: 2,
                 base_decay: 12,
                 max_decay: 8,
+                prune_subquantum: false,
             },
         ] {
             assert!(calculate(
@@ -1181,6 +1222,7 @@ mod selection_tests {
                     min_decay: 2,
                     base_decay: 8,
                     max_decay: 16,
+                    prune_subquantum: false,
                 },
             },
         )
@@ -1194,6 +1236,7 @@ mod selection_tests {
                 weights: SprayWeights::NormalizedHopDecay {
                     max_weight: 252,
                     decay: 2,
+                    prune_subquantum: false,
                 },
             },
         )
@@ -1207,6 +1250,7 @@ mod selection_tests {
                 weights: SprayWeights::NormalizedHopDecay {
                     max_weight: 252,
                     decay: 8,
+                    prune_subquantum: false,
                 },
             },
         )
@@ -1220,6 +1264,7 @@ mod selection_tests {
                 weights: SprayWeights::NormalizedHopDecay {
                     max_weight: 252,
                     decay: 16,
+                    prune_subquantum: false,
                 },
             },
         )
@@ -1265,6 +1310,7 @@ mod selection_tests {
             let got = SprayWeights::NormalizedHopDecay {
                 max_weight: 252,
                 decay,
+                prune_subquantum: false,
             }
             .weights_for_excesses(&d6);
             assert_eq!(got.as_slice(), want, "decay={decay}");
@@ -1276,6 +1322,7 @@ mod selection_tests {
         let got_multi_short = SprayWeights::NormalizedHopDecay {
             max_weight: 252,
             decay: 2,
+            prune_subquantum: false,
         }
         .weights_for_excesses(&[0, 0, 0, 1]);
         assert_eq!(got_multi_short, vec![168, 168, 168, 252]);
@@ -1293,11 +1340,64 @@ mod selection_tests {
         let norm = SprayWeights::NormalizedHopDecay {
             max_weight: 252,
             decay: 4,
+            prune_subquantum: false,
         }
         .weights_for_excesses(&d16);
         let unnorm_short_share = unnorm[0] as f64 / unnorm.iter().sum::<u32>() as f64;
         let norm_short_share = norm[0] as f64 / norm.iter().sum::<u32>() as f64;
         assert!(unnorm_short_share < 0.40);
         assert!(norm_short_share > 0.75);
+
+        // High-radix d=32 (c_0=1, c_1=10, c_2=21) at decay=16:
+        // Unpruned clamps all 21 class-2 ports to 1 (252 / 293 = 86.0% shortest share),
+        // whereas prune_subquantum=true drops sub-0.5 class-2 ports to 0 (252 / 272 = 92.6%),
+        // while keeping all 32 ports active at decay=2 ([252, 13x10, 3x21]).
+        let mut d32 = vec![0];
+        d32.extend(std::iter::repeat_n(1, 10));
+        d32.extend(std::iter::repeat_n(2, 21));
+        let unpruned_16 = SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 16,
+            prune_subquantum: false,
+        }
+        .weights_for_excesses(&d32);
+        let pruned_16 = SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 16,
+            prune_subquantum: true,
+        }
+        .weights_for_excesses(&d32);
+        assert_eq!(unpruned_16.iter().filter(|&&w| w > 0).count(), 32);
+        assert_eq!(pruned_16.iter().filter(|&&w| w > 0).count(), 11);
+        let unpruned_share = unpruned_16[0] as f64 / unpruned_16.iter().sum::<u32>() as f64;
+        let pruned_share = pruned_16[0] as f64 / pruned_16.iter().sum::<u32>() as f64;
+        assert!((unpruned_share - 252.0 / 293.0).abs() < 1e-9);
+        assert!((pruned_share - 252.0 / 272.0).abs() < 1e-9);
+
+        let pruned_2 = SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 2,
+            prune_subquantum: true,
+        }
+        .weights_for_excesses(&d32);
+        assert_eq!(pruned_2.iter().filter(|&&w| w > 0).count(), 32);
+
+        // Serde backward-compatibility: prune_subquantum=false omits the field completely.
+        let json_default = serde_json::to_string(&SprayWeights::NormalizedHopDecay {
+            max_weight: 252,
+            decay: 4,
+            prune_subquantum: false,
+        })
+        .unwrap();
+        assert!(!json_default.contains("prune_subquantum"));
+        let decoded: SprayWeights = serde_json::from_str(&json_default).unwrap();
+        assert_eq!(
+            decoded,
+            SprayWeights::NormalizedHopDecay {
+                max_weight: 252,
+                decay: 4,
+                prune_subquantum: false,
+            }
+        );
     }
 }

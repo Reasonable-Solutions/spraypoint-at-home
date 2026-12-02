@@ -4,8 +4,10 @@ Routers run unmodified Linux FIBs installed by spraypointd. Host eth0 interfaces
 attach the tc eBPF IP-in-UDP flowlet entropy shim (always returning TC_ACT_OK).
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
+import os
 from pathlib import Path
 import platform
 import resource
@@ -15,7 +17,17 @@ import subprocess
 import sys
 import time
 
-from fabric import command, ctl, ip, load, save, setup, validate_path, wait_for
+from fabric import (
+    command,
+    ctl,
+    ip,
+    ip_batch,
+    load,
+    save,
+    setup,
+    validate_path,
+    wait_for,
+)
 
 ROOT = Path("/tmp/spraypoint-results")
 OUTER_DPORT = 4799
@@ -286,6 +298,25 @@ def jain_fairness(values):
     )
 
 
+def _pool_workers():
+    return min(32, max(4, (os.cpu_count() or 8) * 2))
+
+
+def tc_batch(ns, lines, check=True):
+    if not lines:
+        return
+    args = ["ip", "netns", "exec", ns, "tc", "-batch", "-"]
+    for start in range(0, len(lines), 512):
+        chunk = "\n".join(lines[start : start + 512]) + "\n"
+        p = subprocess.run(
+            args, input=chunk, capture_output=True, text=True, timeout=300
+        )
+        if check and p.returncode:
+            raise RuntimeError(
+                f"{args}: {p.stdout}\n{p.stderr}\nINPUT:\n{chunk[:1000]}"
+            )
+
+
 def disable_offloads(ns, dev):
     ip(ns, "link", "set", "dev", dev, "gso_max_segs", "1")
     command(
@@ -319,79 +350,65 @@ def warm_arp(manifest):
 
     Linux nexthop objects (`nexthop_select_path_hthr`) always consult
     `nexthop_is_good_nh()`, ignoring `fib_multipath_use_neigh=0`. On large
-    fabrics (64-128 routers), dynamic ARP entries can be garbage-collected
+    fabrics (64-256 routers), dynamic ARP entries can be garbage-collected
     before traffic starts and briefly enter `NUD_INCOMPLETE` on packet #1,
     causing packet #2 of a static flow to skip the chosen nexthop. Permanent
     veth neighbor entries keep all UP links deterministically `NUD_VALID`.
     """
-    router_macs = {}
-    for r in manifest["routers"]:
+    workers = _pool_workers()
+    h_routers = host_routers(manifest)
+
+    def _router_links(r):
         rid, ns = r["router"], r["namespace"]
-        for item in json.loads(ip(ns, "-j", "link", "show").stdout):
-            if "address" in item:
-                router_macs[(rid, item["ifname"])] = item["address"]
-    host_macs = {}
-    for r in host_routers(manifest):
+        return [
+            ((rid, item["ifname"]), item["address"])
+            for item in json.loads(ip(ns, "-j", "link", "show").stdout)
+            if "address" in item
+        ]
+
+    def _host_eth0(r):
         rid, hns = r["router"], r["host_namespace"]
         for item in json.loads(ip(hns, "-j", "link", "show", "dev", "eth0").stdout):
             if "address" in item:
-                host_macs[rid] = item["address"]
+                return rid, item["address"]
+        raise RuntimeError(f"missing eth0 MAC in {hns}")
 
+    router_macs = {}
+    host_macs = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for pairs in pool.map(_router_links, manifest["routers"]):
+            router_macs.update(pairs)
+        for rid, mac in pool.map(_host_eth0, h_routers):
+            host_macs[rid] = mac
+
+    neigh_by_ns = {}
     for link in manifest["links"]:
         a, b = link["a"], link["b"]
         mac_a = router_macs[(a["router"], a["interface"])]
         mac_b = router_macs[(b["router"], b["interface"])]
-        ip(
-            f"r{a['router']}",
-            "neigh",
-            "replace",
-            b["address"],
-            "lladdr",
-            mac_b,
-            "dev",
-            a["interface"],
-            "nud",
-            "permanent",
+        neigh_by_ns.setdefault(f"r{a['router']}", []).append(
+            f"neigh replace {b['address']} lladdr {mac_b} dev {a['interface']} nud permanent"
         )
-        ip(
-            f"r{b['router']}",
-            "neigh",
-            "replace",
-            a["address"],
-            "lladdr",
-            mac_a,
-            "dev",
-            b["interface"],
-            "nud",
-            "permanent",
+        neigh_by_ns.setdefault(f"r{b['router']}", []).append(
+            f"neigh replace {a['address']} lladdr {mac_a} dev {b['interface']} nud permanent"
         )
-    for r in host_routers(manifest):
+    for r in h_routers:
         rid = r["router"]
         r_mac = router_macs[(rid, r["host_interface"])]
         h_mac = host_macs[rid]
-        ip(
-            r["host_namespace"],
-            "neigh",
-            "replace",
-            r["router_address"],
-            "lladdr",
-            r_mac,
-            "dev",
-            "eth0",
-            "nud",
-            "permanent",
+        neigh_by_ns.setdefault(r["host_namespace"], []).append(
+            f"neigh replace {r['router_address']} lladdr {r_mac} dev eth0 nud permanent"
         )
-        ip(
-            r["namespace"],
-            "neigh",
-            "replace",
-            r["host_address"],
-            "lladdr",
-            h_mac,
-            "dev",
-            r["host_interface"],
-            "nud",
-            "permanent",
+        neigh_by_ns.setdefault(r["namespace"], []).append(
+            f"neigh replace {r['host_address']} lladdr {h_mac} dev {r['host_interface']} nud permanent"
+        )
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(
+            pool.map(
+                lambda item: ip_batch(item[1], ns=item[0]),
+                sorted(neigh_by_ns.items()),
+            )
         )
 
 
@@ -402,7 +419,9 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
     limit_bytes = cfg["queueLimitBytes"]
     bpf_obj = cfg["bpfObject"]
     use_ecn = bool(cfg.get("ecn", False))
+    ce_us = cfg.get("ecnCeThresholdUs")
     netem_limit = max(16, limit_bytes // 1500)
+    workers = _pool_workers()
 
     # Mount bpffs outside /sys because `ip netns exec` remounts a fresh /sys.
     bpf_root = Path("/run/spraypoint-bpf")
@@ -410,160 +429,91 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
     if command("mountpoint", "-q", str(bpf_root), check=False).returncode != 0:
         command("mount", "-t", "bpf", "bpffs", str(bpf_root))
 
+    router_fabric_devs = {}
     for link in manifest["links"]:
-        for end in [link["a"], link["b"]]:
-            ns = f"r{end['router']}"
-            dev = end["interface"]
-            ip(ns, "link", "set", "dev", dev, "mtu", "1560")
-            disable_offloads(ns, dev)
-            if use_ecn:
-                # Propagation delay (netem) -> rate shaper (tbf) -> shallow ECN queue (fq_codel).
-                command(
-                    "ip",
-                    "netns",
-                    "exec",
-                    ns,
-                    "tc",
-                    "qdisc",
-                    "replace",
-                    "dev",
-                    dev,
-                    "root",
-                    "handle",
-                    "1:",
-                    "netem",
-                    "delay",
-                    f"{delay}ms",
-                    "limit",
-                    "2000",
-                )
-                command(
-                    "ip",
-                    "netns",
-                    "exec",
-                    ns,
-                    "tc",
-                    "qdisc",
-                    "replace",
-                    "dev",
-                    dev,
-                    "parent",
-                    "1:1",
-                    "handle",
-                    "10:",
-                    "tbf",
-                    "rate",
-                    f"{rate}mbit",
-                    "burst",
-                    "128kbit",
-                    "limit",
-                    str(limit_bytes),
-                )
-                fq_args = [
-                    "ip",
-                    "netns",
-                    "exec",
-                    ns,
-                    "tc",
-                    "qdisc",
-                    "replace",
-                    "dev",
-                    dev,
-                    "parent",
-                    "10:1",
-                    "handle",
-                    "20:",
-                    "fq_codel",
-                    "limit",
-                    str(netem_limit),
-                    "target",
-                    "2ms",
-                    "interval",
-                    "10ms",
-                    "ecn",
-                ]
-                ce_us = cfg.get("ecnCeThresholdUs")
-                if ce_us is not None:
-                    fq_args.extend(["ce_threshold", f"{int(ce_us)}us"])
-                command(*fq_args)
-            else:
-                command(
-                    "ip",
-                    "netns",
-                    "exec",
-                    ns,
-                    "tc",
-                    "qdisc",
-                    "replace",
-                    "dev",
-                    dev,
-                    "root",
-                    "handle",
-                    "1:",
-                    "netem",
-                    "delay",
-                    f"{delay}ms",
-                    "limit",
-                    "2000",
-                )
-                command(
-                    "ip",
-                    "netns",
-                    "exec",
-                    ns,
-                    "tc",
-                    "qdisc",
-                    "replace",
-                    "dev",
-                    dev,
-                    "parent",
-                    "1:1",
-                    "handle",
-                    "10:",
-                    "tbf",
-                    "rate",
-                    f"{rate}mbit",
-                    "burst",
-                    "128kbit",
-                    "limit",
-                    str(limit_bytes),
-                )
+        for end in (link["a"], link["b"]):
+            router_fabric_devs.setdefault(end["router"], []).append(end["interface"])
 
-    host_maps = {}
-    for r in manifest["routers"]:
+    def _cfg_router(r):
+        rid = r["router"]
+        ns = r["namespace"]
+        f_devs = router_fabric_devs.get(rid, [])
+        all_devs = list(f_devs)
+        if r.get("host_namespace"):
+            all_devs.append(r["host_interface"])
+        if all_devs:
+            ip_batch(
+                [f"link set dev {d} mtu 1560 gso_max_segs 1" for d in all_devs],
+                ns=ns,
+            )
+            command(
+                "ip",
+                "netns",
+                "exec",
+                ns,
+                "sh",
+                "-c",
+                'for d in "$@"; do ethtool -K "$d" tso off gso off gro off tx off rx off; done',
+                "sh",
+                *all_devs,
+            )
+        tc_lines = []
+        ce_tail = f" ce_threshold {int(ce_us)}us" if ce_us is not None else ""
+        for dev in f_devs:
+            tc_lines.append(
+                f"qdisc replace dev {dev} root handle 1: netem delay {delay}ms limit 2000"
+            )
+            tc_lines.append(
+                f"qdisc replace dev {dev} parent 1:1 handle 10: tbf rate {rate}mbit burst 128kbit limit {limit_bytes}"
+            )
+            if use_ecn:
+                tc_lines.append(
+                    f"qdisc replace dev {dev} parent 10:1 handle 20: fq_codel limit {netem_limit} target 2ms interval 10ms ecn{ce_tail}"
+                )
+        tc_batch(ns, tc_lines)
         # Distinct per-router ECMP seed avoids hop-1/hop-2 hash polarization on h>=2.
-        rseed = (initial["seed"] + r["router"] * 2654435761) % 4294967295 + 1
+        rseed = (initial["seed"] + rid * 2654435761) % 4294967295 + 1
         command(
             "ip",
             "netns",
             "exec",
-            r["namespace"],
+            ns,
             "sysctl",
             "-qw",
             f"net.ipv4.fib_multipath_hash_seed={rseed}",
         )
-        if not r.get("host_namespace"):
-            continue
-        ip(r["namespace"], "link", "set", "dev", r["host_interface"], "mtu", "1560")
-        disable_offloads(r["namespace"], r["host_interface"])
+
+    def _cfg_host(r):
+        rid = r["router"]
         hns = r["host_namespace"]
         # Give veth interfaces headroom for the 28-byte outer IP-in-UDP header while
         # locking inner host route MTU/MSS identically across passthrough and encap modes.
-        ip(hns, "link", "set", "dev", "eth0", "mtu", "1560")
-        ip(
-            hns,
-            "route",
-            "replace",
-            "default",
-            "via",
-            r["router_address"],
-            "mtu",
-            "lock",
-            "1460",
-            "advmss",
-            "1420",
+        ip_batch(
+            [
+                "link set dev eth0 mtu 1560 gso_max_segs 1",
+                f"route replace default via {r['router_address']} mtu lock 1460 advmss 1420",
+            ],
+            ns=hns,
         )
-        disable_offloads(hns, "eth0")
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "ethtool",
+            "-K",
+            "eth0",
+            "tso",
+            "off",
+            "gso",
+            "off",
+            "gro",
+            "off",
+            "tx",
+            "off",
+            "rx",
+            "off",
+        )
         if use_ecn:
             command(
                 "ip",
@@ -575,32 +525,14 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                 "net.ipv4.tcp_ecn=1",
             )
         # Host root fq enables FlowCut EDT pacing (bpf_skb_set_tstamp) and BBR pacing.
-        command(
-            "ip",
-            "netns",
-            "exec",
+        tc_batch(
             hns,
-            "tc",
-            "qdisc",
-            "replace",
-            "dev",
-            "eth0",
-            "root",
-            "fq",
+            [
+                "qdisc replace dev eth0 root fq",
+                "qdisc replace dev eth0 clsact",
+            ],
         )
-        command(
-            "ip",
-            "netns",
-            "exec",
-            hns,
-            "tc",
-            "qdisc",
-            "replace",
-            "dev",
-            "eth0",
-            "clsact",
-        )
-        pin_dir = bpf_root / f"sp_h{r['router']}"
+        pin_dir = bpf_root / f"sp_h{rid}"
         if pin_dir.exists():
             command("rm", "-rf", str(pin_dir))
         command(
@@ -613,35 +545,29 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
             str(pin_dir),
         )
         pinned_entries = sorted(pin_dir.iterdir())
+        tc_filter_lines = []
         for direction in ("egress", "ingress"):
             prog_pin = next((p for p in pinned_entries if direction in p.name), None)
             assert prog_pin is not None, (
                 f"missing pinned {direction} prog in {pin_dir}: "
                 f"{[p.name for p in pinned_entries]}"
             )
-            command(
-                "ip",
-                "netns",
-                "exec",
-                hns,
-                "tc",
-                "filter",
-                "replace",
-                "dev",
-                "eth0",
-                direction,
-                "bpf",
-                "da",
-                "pinned",
-                str(prog_pin),
+            tc_filter_lines.append(
+                f"filter replace dev eth0 {direction} bpf da pinned {prog_pin}"
             )
+        tc_batch(hns, tc_filter_lines)
         cfg_pin = pin_dir / "config_map"
         stats_pin = pin_dir / "stats_map"
         assert cfg_pin.exists() and stats_pin.exists(), list(pin_dir.iterdir())
-        host_maps[r["router"]] = {
+        return rid, {
             "config_map": str(cfg_pin),
             "stats_map": str(stats_pin),
         }
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(_cfg_router, manifest["routers"]))
+    with ThreadPoolExecutor(max_workers=min(16, workers)) as pool:
+        host_maps = dict(pool.map(_cfg_host, host_routers(manifest)))
     return host_maps
 
 
@@ -724,7 +650,8 @@ def read_mptcp_joins(manifest):
 
 def configure_host_roce(manifest):
     """Create per-host SoftRoCE (rdma_rxe) devices inside isolated RDMA netns."""
-    for r in host_routers(manifest):
+    h_routers = host_routers(manifest)
+    for r in h_routers:
         rid = r["router"]
         hns = r["host_namespace"]
         dev = f"rxe_h{rid}"
@@ -742,9 +669,13 @@ def configure_host_roce(manifest):
             "netdev",
             "eth0",
         )
-        if dev in command("rdma", "dev", "show", check=False).stdout:
-            command("rdma", "dev", "set", dev, "netns", hns)
-    for r in host_routers(manifest):
+    root_rdma_devs = command("rdma", "dev", "show", check=False).stdout
+    for r in h_routers:
+        dev = f"rxe_h{r['router']}"
+        if dev in root_rdma_devs:
+            command("rdma", "dev", "set", dev, "netns", r["host_namespace"])
+
+    def _wait_rxe(r):
         rid = r["router"]
         hns = r["host_namespace"]
         last_probe = [""]
@@ -783,16 +714,20 @@ def configure_host_roce(manifest):
             return False
 
         try:
-            wait_for(_ready)
+            wait_for(_ready, seconds=60)
         except RuntimeError as exc:
             raise RuntimeError(
                 f"RoCE device rxe_h{rid} in {hns} not ready: {last_probe[0]}"
             ) from exc
 
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        list(pool.map(_wait_rxe, h_routers))
+
 
 def read_roce_hw_counters(manifest):
     totals = {field: 0 for field in ROCE_HW_COUNTER_FIELDS}
-    for r in host_routers(manifest):
+
+    def _read_one(r):
         out = command(
             "ip",
             "netns",
@@ -804,9 +739,12 @@ def read_roce_hw_counters(manifest):
             "-j",
             check=False,
         ).stdout
-        part = parse_roce_hw_counters_text(out)
-        for k, v in part.items():
-            totals[k] = totals.get(k, 0) + v
+        return parse_roce_hw_counters_text(out)
+
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for part in pool.map(_read_one, host_routers(manifest)):
+            for k, v in part.items():
+                totals[k] = totals.get(k, 0) + v
     return totals
 
 
@@ -835,7 +773,8 @@ def set_bpf_mode(
             flags=flags,
         )
     )
-    for maps in host_maps.values():
+
+    def _upd(maps):
         command(
             "bpftool",
             "map",
@@ -853,10 +792,14 @@ def set_bpf_mode(
             *val,
         )
 
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        list(pool.map(_upd, host_maps.values()))
+
 
 def read_bpf_stats(host_maps):
     totals = {field: 0 for field in BPF_STATS_FIELDS}
-    for maps in host_maps.values():
+
+    def _lookup(maps):
         doc = json.loads(
             command(
                 "bpftool",
@@ -873,9 +816,12 @@ def read_bpf_stats(host_maps):
                 "00",
             ).stdout
         )
-        part = parse_bpftool_percpu_stats(doc)
-        for field in BPF_STATS_FIELDS:
-            totals[field] += part[field]
+        return parse_bpftool_percpu_stats(doc)
+
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for part in pool.map(_lookup, host_maps.values()):
+            for field in BPF_STATS_FIELDS:
+                totals[field] += part[field]
     return totals
 
 
@@ -897,8 +843,8 @@ def read_fabric_counters(manifest):
             b["router"],
             a["router"],
         )
-    out = {}
-    for r in manifest["routers"]:
+
+    def _read_router(r):
         rid, ns = r["router"], r["namespace"]
         links_json = json.loads(ip(ns, "-s", "-j", "link", "show").stdout)
         qdiscs_json = json.loads(
@@ -909,17 +855,24 @@ def read_fabric_counters(manifest):
             dev = q.get("dev")
             if dev:
                 drops_by_dev[dev] = drops_by_dev.get(dev, 0) + int(q.get("drops", 0))
+        local = {}
         for item in links_json:
             name = item["ifname"]
             key = link_index.get((rid, name))
             if key is None:
                 continue
             tx = item["stats64"]["tx"]
-            out[key] = {
+            local[key] = {
                 "tx_bytes": int(tx["bytes"]),
                 "tx_packets": int(tx["packets"]),
                 "qdisc_drops": drops_by_dev.get(name, 0),
             }
+        return local
+
+    out = {}
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for local in pool.map(_read_router, manifest["routers"]):
+            out.update(local)
     return out
 
 
@@ -949,6 +902,17 @@ def build_strategy_map(initial):
                     "decay": decay,
                 },
             }
+        for decay in (4, 8, 16):
+            strategy_map[f"spraypoint_nd{decay}p"] = {
+                "kind": "spraypoint_weighted",
+                "params": sp_params,
+                "weights": {
+                    "mode": "normalized_hop_decay",
+                    "max_weight": 252,
+                    "decay": decay,
+                    "prune_subquantum": True,
+                },
+            }
         strategy_map["spraypoint_ad"] = {
             "kind": "spraypoint_weighted",
             "params": sp_params,
@@ -958,6 +922,18 @@ def build_strategy_map(initial):
                 "min_decay": 2,
                 "base_decay": 8,
                 "max_decay": 16,
+            },
+        }
+        strategy_map["spraypoint_adp"] = {
+            "kind": "spraypoint_weighted",
+            "params": sp_params,
+            "weights": {
+                "mode": "adaptive_hop_decay",
+                "max_weight": 252,
+                "min_decay": 2,
+                "base_decay": 8,
+                "max_decay": 16,
+                "prune_subquantum": True,
             },
         }
         strategy_map["spraypoint_ad12"] = {
@@ -997,17 +973,22 @@ def is_adaptive_strategy(strategy_obj):
 
 
 def reset_adaptive_routers(manifest):
-    for r in manifest["routers"]:
-        ctl(r["router"], "reset-adaptive")
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        list(
+            pool.map(lambda r: ctl(r["router"], "reset-adaptive"), manifest["routers"])
+        )
 
 
 def snapshot_adaptive_status(manifest):
-    items = {}
-    for r in manifest["routers"]:
+    def _stat(r):
         rid = r["router"]
-        st = ctl(rid, "status").get("adaptive")
-        if st:
-            items[rid] = st
+        return rid, ctl(rid, "status").get("adaptive")
+
+    items = {}
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for rid, st in pool.map(_stat, manifest["routers"]):
+            if st:
+                items[rid] = st
     if not items:
         return None
     decays = [s["current_decay"] for s in items.values()]
@@ -1033,12 +1014,18 @@ def apply_strategy(manifest, initial, strategy, stage):
     save(input_path, inp)
     command("spraypoint-fixture", "expected", input_path, stage / "expected.json")
     expected = load(stage / "expected.json")
-    observed = {"routers": {}}
-    for r in manifest["routers"]:
+
+    def _apply_one(r):
         rid = r["router"]
         ctl(rid, "apply", input_path)
-        observed["routers"].update(ctl(rid, "dump")["state"]["routers"])
+        dumped = ctl(rid, "dump")["state"]["routers"]
         assert ctl(rid, "reconcile")["writes"] == 0, "reconciliation not idempotent"
+        return dumped
+
+    observed = {"routers": {}}
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for dumped in pool.map(_apply_one, manifest["routers"]):
+            observed["routers"].update(dumped)
     assert observed == expected, "observed FIB differs from expected"
     if (
         strategy.get("kind") == "spraypoint_weighted"
@@ -1054,6 +1041,19 @@ def apply_strategy(manifest, initial, strategy, stage):
     return inp, observed
 
 
+def _spray_alt_share(fib, src_router_id, dst_host_id):
+    r_state = fib["routers"][str(src_router_id)]
+    action = r_state["spray"][str(dst_host_id)]["action"]
+    if action["kind"] != "group":
+        return 0.0, 1
+    group = r_state["groups"][str(action["id"])]
+    if len(group) < 2:
+        return 0.0, len(group)
+    weights = [int(h.get("weight", 1)) for h in group]
+    total = sum(weights)
+    return (1.0 - (max(weights) / total) if total > 0 else 0.0), len(group)
+
+
 def verify_flowlet_switching(
     manifest, inp, fib, host_maps, stage, generation, link_rate_mbps=100
 ):
@@ -1061,13 +1061,64 @@ def verify_flowlet_switching(
     routers = manifest["routers"]
     h_routers = host_routers(manifest)
     src = h_routers[0]
-    # Pick a destination at distance >= 2 if available, else last host router.
     dst = h_routers[-1]
+    best_alt, best_len = _spray_alt_share(fib, src["router"], dst["host"])
+    if best_alt < 0.15:
+        for cand_s in h_routers[: min(8, len(h_routers))]:
+            for cand_d in reversed(h_routers):
+                if cand_s["router"] == cand_d["router"]:
+                    continue
+                alt, glen = _spray_alt_share(fib, cand_s["router"], cand_d["host"])
+                if alt > best_alt:
+                    src, dst, best_alt, best_len = cand_s, cand_d, alt, glen
+                if best_alt >= 0.40:
+                    break
+            if best_alt >= 0.40:
+                break
+    multi_hop_target = 2 if (best_len >= 2 and best_alt >= 0.05) else 1
     checks = [
         ("static", MODE_STATIC, 0, 0, 1400, 1400 * 8, 5000, 1200, 1),
-        ("gap-2ms", MODE_FLOWLET, 2_000_000, 0, 1360, 1360 * 4, 6000, 1200, 2),
-        ("bytes-16k", MODE_FLOWLET, 0, 16384, 1360, 16384 * 8, 0, 1200, 2),
+        (
+            "gap-2ms",
+            MODE_FLOWLET,
+            2_000_000,
+            0,
+            1360,
+            1360 * 4,
+            6000,
+            1200,
+            multi_hop_target,
+        ),
+        (
+            "bytes-16k",
+            MODE_FLOWLET,
+            0,
+            16384,
+            1360,
+            16384 * 8,
+            0,
+            1200,
+            multi_hop_target,
+        ),
     ]
+
+    def _router_indices(r):
+        ns, rid = r["namespace"], r["router"]
+        reverse = {b["name"]: int(i) for i, b in r["bindings"]["interfaces"].items()}
+        return [
+            ((rid, link["ifindex"]), reverse[link["ifname"]])
+            for link in json.loads(ip(ns, "-j", "link", "show").stdout)
+            if link["ifname"] in reverse
+        ]
+
+    indices = {}
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        for pairs in pool.map(_router_indices, routers):
+            indices.update(pairs)
+
+    pcap_buf = (
+        "1024" if len(routers) > 64 else ("4096" if len(routers) > 32 else "16384")
+    )
     summary = {}
     for idx, (
         name,
@@ -1088,16 +1139,9 @@ def verify_flowlet_switching(
         )
         bpf_before = read_bpf_stats(host_maps)
 
-        indices = {}
         captures = []
         for r in routers:
             ns, rid = r["namespace"], r["router"]
-            reverse = {
-                b["name"]: int(i) for i, b in r["bindings"]["interfaces"].items()
-            }
-            for link in json.loads(ip(ns, "-j", "link", "show").stdout):
-                if link["ifname"] in reverse:
-                    indices[(rid, link["ifindex"])] = reverse[link["ifname"]]
             log = open(sub / f"cap-r{rid}.log", "w")
             proc = subprocess.Popen(
                 [
@@ -1112,7 +1156,7 @@ def verify_flowlet_switching(
                     "-s",
                     "160",
                     "-B",
-                    "4096" if len(routers) > 32 else "16384",
+                    pcap_buf,
                     "-Q",
                     "out",
                     "-i",
@@ -1330,6 +1374,40 @@ def traffic_pairs(routers, pattern, links=None):
         return [(routers[i], routers[(i + 2) % n], i in heavy) for i in range(n)]
     if pattern == "uniform-permutation":
         return [(routers[i], routers[(i + 2) % n], True) for i in range(n)]
+    if pattern in ("moe-4", "moe-8", "moe-16"):
+        # Sharded MoE token dispatch/combine: each rank exchanges tokens with up to
+        # `k` expert peers per step, including 1 globally popular hot expert (`heavy=True`)
+        # so skewed token gating stresses both fabric paths and hot-expert fan-in.
+        target_k = int(pattern.split("-")[1])
+        k = min(target_k, max(0, n - 1))
+        if k == 0:
+            return []
+        num_hot = max(2, min(n, max(4, n // 6)))
+        hot_list = sorted({(m * n) // num_hot for m in range(num_hot)})
+        pairs = []
+        for i in range(n):
+            chosen = []
+            seen = {i}
+            for offset in range(len(hot_list)):
+                h_idx = hot_list[(i + offset) % len(hot_list)]
+                if h_idx not in seen:
+                    seen.add(h_idx)
+                    chosen.append((routers[i], routers[h_idx], True))
+                    break
+            step = 1
+            while len(chosen) < k and step <= n * 2:
+                cand = (i + step * 3 + 1) % n
+                if cand not in seen:
+                    seen.add(cand)
+                    chosen.append((routers[i], routers[cand], False))
+                step += 1
+            if len(chosen) < k:
+                for cand in range(n):
+                    if cand not in seen and len(chosen) < k:
+                        seen.add(cand)
+                        chosen.append((routers[i], routers[cand], False))
+            pairs.extend(chosen)
+        return pairs
     if pattern == "all-pairs":
         return [
             (routers[i], routers[j], False)
@@ -1404,6 +1482,17 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
         out["ring_step_p50_ms"] = _percentile(ring_samples, 50) / 1000.0
         out["ring_step_p95_ms"] = _percentile(ring_samples, 95) / 1000.0
         out["ring_step_p99_ms"] = _percentile(ring_samples, 99) / 1000.0
+
+    moe_flows = [f for f in all_cli_flows if f.get("role") == "moe"]
+    if moe_flows:
+        moe_samples = sorted(
+            lat for f in moe_flows for lat in f.get("sample_latencies_us", [])
+        )
+        out["moe_barrier_ms"] = max(f["elapsed_ms"] for f in moe_flows)
+        out["moe_rounds_min"] = min(f["chunks_sent"] for f in moe_flows)
+        out["moe_step_p50_ms"] = _percentile(moe_samples, 50) / 1000.0
+        out["moe_step_p95_ms"] = _percentile(moe_samples, 95) / 1000.0
+        out["moe_step_p99_ms"] = _percentile(moe_samples, 99) / 1000.0
 
     p1_bytes = sum(
         f["sent_bytes"] for f in all_cli_flows if f.get("role") == "phase1_hotspot"
@@ -1636,14 +1725,19 @@ def run_cell(
         )
         servers.append((rid, proc, log, out))
 
-    for rid in dst_routers:
-        r = router_by_id[rid]
-        ss_flag = "-lun" if is_udp else "-ltn"
+    ss_flag = "-lun" if is_udp else "-ltn"
+
+    def _wait_srv(rid):
+        hns = router_by_id[rid]["host_namespace"]
         wait_for(
-            lambda hns=r["host_namespace"], f=ss_flag: (
+            lambda hns=hns, f=ss_flag: (
                 f":{port}" in command("ip", "netns", "exec", hns, "ss", f).stdout
-            )
+            ),
+            seconds=60,
         )
+
+    with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
+        list(pool.map(_wait_srv, dst_routers))
 
     roce_ele_chunk = 16384 if is_roce else 262144
     clients = []
@@ -1686,17 +1780,42 @@ def run_cell(
             )
             next_flow_id += 1
         elif workload in ("tcp-allreduce-ring", "roce-allreduce-ring"):
+            ring_rounds = 4 if duration_ms <= 3000 else 8
+            ring_chunk = (
+                131072
+                if duration_ms <= 3000
+                else (262144 if len(routers) >= 64 else 524288)
+            )
             for dst, _heavy in my_pairs:
                 flow_specs.append(
                     {
                         "flow_id": next_flow_id,
                         "dst": f"{dst['host_address']}:{port}",
                         "dst_host": dst["host"],
-                        "chunk_bytes": 524288,
+                        "chunk_bytes": ring_chunk,
                         "think_us": 0,
                         "mode": "fixed",
-                        "rounds": 8,
+                        "rounds": ring_rounds,
                         "role": "ring",
+                    }
+                )
+                next_flow_id += 1
+        elif workload == "roce-moe-alltoall":
+            moe_rounds = 4 if duration_ms <= 3000 else 6
+            fanout = max(1, len(my_pairs))
+            cold_chunk = 16384 if fanout > 8 else 32768
+            hot_chunk = 49152 if fanout > 8 else 81920
+            for dst, heavy in my_pairs:
+                flow_specs.append(
+                    {
+                        "flow_id": next_flow_id,
+                        "dst": f"{dst['host_address']}:{port}",
+                        "dst_host": dst["host"],
+                        "chunk_bytes": hot_chunk if heavy else cold_chunk,
+                        "think_us": 0,
+                        "mode": "alltoall",
+                        "rounds": moe_rounds,
+                        "role": "moe",
                     }
                 )
                 next_flow_id += 1
@@ -1837,7 +1956,7 @@ def run_cell(
         )
         clients.append((rid, proc, log, out_path))
 
-    time.sleep(0.25 if is_roce else 0.15)
+    time.sleep(0.5 if (is_roce and len(routers) >= 64) else (0.25 if is_roce else 0.15))
     bpf_before = read_bpf_stats(host_maps)
     links_before = read_fabric_counters(manifest)
     mptcp_before = read_mptcp_joins(manifest) if use_mptcp else 0
@@ -2636,6 +2755,11 @@ def format_summary(cfg, verification, rows, kernel_version=None):
                     f"barrier={t['ring_barrier_ms']}ms "
                     f"(p95={t['ring_step_p95_ms']:.1f}ms, oos={oos})"
                 )
+            elif r["workload"] == "roce-moe-alltoall" and "moe_barrier_ms" in t:
+                reord_col = (
+                    f"moe={t['moe_barrier_ms']}ms "
+                    f"(p95={t['moe_step_p95_ms']:.1f}ms, oos={oos})"
+                )
             else:
                 reord_col = f"oos={oos}"
         elif r["workload"] == "tcp-mixed-fct" and t.get("mice_count"):
@@ -2685,6 +2809,12 @@ def main():
     kernel_version = platform.release()
     save(ROOT / "manifest.json", manifest)
     save(ROOT / "config.json", cfg)
+
+    soft_nofile, hard_nofile = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft_nofile < min(hard_nofile, 524288):
+        resource.setrlimit(
+            resource.RLIMIT_NOFILE, (min(hard_nofile, 524288), hard_nofile)
+        )
 
     if cfg.get("roce"):
         resource.setrlimit(
@@ -3284,6 +3414,111 @@ def main():
                     "roce-4qp-flowcut-cnp",
                     "roce-4qp-escape",
                     "roce-8qp-flowcut-cnp",
+                    "roce-8qp-escape",
+                ],
+            ),
+        ]
+    elif profile == "roce-c12-smoke":
+        reps = 1
+        duration_ms = 2500
+        tcp_ccs = ["roce"]
+        schedule = [
+            (
+                "elephant-pairs",
+                "roce-write",
+                ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
+            ),
+            (
+                "skewed-permutation",
+                "roce-write",
+                ["roce-4qp-static", "roce-4qp-escape"],
+            ),
+            (
+                "ring",
+                "roce-allreduce-ring",
+                ["roce-1qp-static", "roce-4qp-escape"],
+            ),
+            (
+                "moe-8",
+                "roce-moe-alltoall",
+                ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
+            ),
+        ]
+    elif profile == "campaign-roce-radix":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["roce"]
+        roce_c12_core = [
+            "roce-1qp-static",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-static",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("elephant-pairs", "roce-write", roce_c12_core),
+            ("skewed-permutation", "roce-write", roce_c12_core),
+            (
+                "moe-8",
+                "roce-moe-alltoall",
+                [
+                    "roce-1qp-static",
+                    "roce-4qp-static",
+                    "roce-4qp-escape",
+                    "roce-8qp-escape",
+                ],
+            ),
+        ]
+    elif profile == "campaign-roce-scale":
+        reps = 2
+        duration_ms = 4000
+        tcp_ccs = ["roce"]
+        roce_c12_core = [
+            "roce-1qp-static",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-static",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("elephant-pairs", "roce-write", roce_c12_core),
+            ("skewed-permutation", "roce-write", roce_c12_core),
+        ]
+    elif profile == "campaign-roce-collectives":
+        reps = 2
+        duration_ms = 8000
+        tcp_ccs = ["roce"]
+        roce_c12_core = [
+            "roce-1qp-static",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-static",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("ring", "roce-allreduce-ring", roce_c12_core),
+            ("moe-8", "roce-moe-alltoall", roce_c12_core),
+            (
+                "moe-16",
+                "roce-moe-alltoall",
+                [
+                    "roce-1qp-static",
+                    "roce-4qp-static",
+                    "roce-4qp-escape",
+                    "roce-8qp-static",
+                    "roce-8qp-escape",
+                ],
+            ),
+            (
+                "skewed-permutation",
+                "roce-mixed-fct",
+                [
+                    "roce-1qp-static",
+                    "roce-4qp-static",
+                    "roce-4qp-escape",
                     "roce-8qp-escape",
                 ],
             ),

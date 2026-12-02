@@ -1320,6 +1320,446 @@
             reps = 2;
             customName = "c11-roce-32-d6";
           };
+          # Campaign 12 local KVM smoke derivations (4 pillars).
+          campaign-12-smoke-radix-moe = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 24;
+            degree = 12;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 20;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_ad"
+              "spraypoint_nd16p"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "roce-c12-smoke";
+            customName = "c12-smoke-radix-moe";
+          };
+          campaign-12-smoke-levels2 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 4;
+            seed = 1;
+            p = 1;
+            h = 1;
+            levels = 2;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "roce-c12-smoke";
+            customName = "c12-smoke-levels2";
+          };
+          campaign-12-smoke-scale-64 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 64;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 12;
+            memorySize = 12288;
+            diskSize = 12288;
+            timeout = 3600;
+            profile = "roce-c12-smoke";
+            customName = "c12-smoke-scale-64";
+          };
+          campaign-12-smoke-clos = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 16;
+            degree = 4;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 20;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "roce-c12-smoke";
+            customName = "c12-smoke-clos";
+          };
+          # Campaign 12 mega-scale RoCEv2 suite (Dual 96-core EPYC / 1.5 TiB RAM).
+          campaign-12-radix-64-d16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 64;
+            degree = 16;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_ad"
+              "spraypoint_nd16p"
+              "spraypoint_nd16"
+              "spf_ecmp"
+            ];
+            cores = 32;
+            memorySize = 49152;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-radix";
+            customName = "c12-radix-64-d16";
+          };
+          campaign-12-radix-128-d16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 128;
+            degree = 16;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 12;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_ad"
+              "spraypoint_nd16p"
+              "spraypoint_nd16"
+              "spf_ecmp"
+            ];
+            cores = 48;
+            memorySize = 98304;
+            diskSize = 24576;
+            timeout = 28800;
+            profile = "campaign-roce-radix";
+            customName = "c12-radix-128-d16";
+          };
+          campaign-12-radix-128-d32 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 128;
+            degree = 32;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 10;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_ad"
+              "spraypoint_nd16p"
+              "spraypoint_nd16"
+              "spf_ecmp"
+            ];
+            cores = 64;
+            memorySize = 131072;
+            diskSize = 32768;
+            timeout = 28800;
+            profile = "campaign-roce-radix";
+            customName = "c12-radix-128-d32";
+          };
+          campaign-12-scale-64-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 64;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 32;
+            memorySize = 49152;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-scale";
+            customName = "c12-scale-64-d8";
+          };
+          campaign-12-scale-128-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 128;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 2;
+            flowsPerPair = 2;
+            linkRateMbps = 12;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 48;
+            memorySize = 98304;
+            diskSize = 24576;
+            timeout = 28800;
+            profile = "campaign-roce-scale";
+            customName = "c12-scale-128-d6";
+          };
+          campaign-12-scale-128-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 128;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 12;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 48;
+            memorySize = 98304;
+            diskSize = 24576;
+            timeout = 28800;
+            profile = "campaign-roce-scale";
+            customName = "c12-scale-128-d8";
+          };
+          campaign-12-scale-256-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 256;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 2;
+            flowsPerPair = 2;
+            linkRateMbps = 10;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 80;
+            memorySize = 262144;
+            diskSize = 32768;
+            timeout = 36000;
+            profile = "campaign-roce-scale";
+            customName = "c12-scale-256-d8";
+          };
+          campaign-12-collectives-64 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 64;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 32;
+            memorySize = 65536;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-collectives";
+            customName = "c12-collectives-64";
+          };
+          campaign-12-collectives-128 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 128;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 12;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spraypoint_nd4p"
+              "spf_ecmp"
+            ];
+            cores = 64;
+            memorySize = 131072;
+            diskSize = 24576;
+            timeout = 28800;
+            profile = "campaign-roce-collectives";
+            customName = "c12-collectives-128";
+          };
+          campaign-12-clos-64-8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 64;
+            degree = 8;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            cores = 32;
+            memorySize = 65536;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-scale";
+            customName = "c12-clos-64-8";
+          };
+          campaign-12-clos-128-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 128;
+            degree = 16;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 12;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            cores = 64;
+            memorySize = 131072;
+            diskSize = 32768;
+            timeout = 28800;
+            profile = "campaign-roce-scale";
+            customName = "c12-clos-128-16";
+          };
+          campaign-12-fattree-k8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "fat-tree";
+            routers = 8;
+            degree = 0;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            cores = 32;
+            memorySize = 65536;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-scale";
+            customName = "c12-fattree-k8";
+          };
+          campaign-12-clos-collectives-64 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 64;
+            degree = 8;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            cores = 32;
+            memorySize = 65536;
+            diskSize = 16384;
+            timeout = 21600;
+            profile = "campaign-roce-collectives";
+            customName = "c12-clos-collectives-64";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
