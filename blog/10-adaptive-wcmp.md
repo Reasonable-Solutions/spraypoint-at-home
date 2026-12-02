@@ -1,6 +1,6 @@
 # Part 10: Breaking the Static WCMP Pareto Wall — Hop-Class Multiplicity Normalization and Loop-Free Router-Local Adaptive Decay
 
-*Part 10 (Finale) of [SprayPoint at Home](./). Previous: [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md).*
+*Part 10 of [SprayPoint at Home](./). Previous: [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md). Next: [Part 11: RoCEv2 on Flat Expanders](11-rocev2-on-expanders.md).*
 
 [Part 9](09-killing-the-hop-tax.md) closed with a surprisingly simple victory: programming `16 : 4 : 1` `NHA_GROUP` weights (`HopDecay { max_weight: 16, decay: 4 }`) from SprayPoint’s exact `Pointing`-DAG path lengths erased **61%–86%** of SprayPoint’s `skewed-permutation` hop tax (**47%–74%** on `all-pairs`) and delivered **`1.72×` more goodput per cable** than a 2-tier `clos(32,6)` at 32 hosts (`10.03` vs. `9.81 Mbps/switch` per box, using 7-port ToRs instead of 32-port spines).
 

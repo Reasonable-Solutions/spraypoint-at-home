@@ -1,10 +1,11 @@
-# `sokk-02` 47-Campaign Real-Kernel Evaluation Report
+# `sokk-02` 52-Campaign Real-Kernel Evaluation Report
 
-This document summarizes the 47-campaign real-kernel evaluation suite executed
-on `sokk-02` (32-thread Xeon, 256 GiB RAM, NixOS KVM) covering Linux 6.18
-host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux MPTCP over unweighted,
-hop-class-normalized `NHA_GROUP`-weighted, and router-local adaptive `spraypointd`
-router FIBs. **All 47 / 47 campaigns passed.**
+This document summarizes the 52-campaign real-kernel evaluation suite executed
+on `sokk-02` (32-thread Xeon, 256 GiB RAM, NixOS KVM) covering Linux 6.18 and
+Linux 7.3.7 host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux MPTCP + IBTA
+RoCEv2 (`rdma_rxe`) over unweighted, hop-class-normalized `NHA_GROUP`-weighted,
+and router-local adaptive `spraypointd` router FIBs. **All 52 / 52 campaigns
+passed.**
 
 See [flowlets.md](flowlets.md) for the dataplane architecture and confounder
 controls, [literature.md](literature.md) for the motivating papers, and
@@ -12,6 +13,7 @@ controls, [literature.md](literature.md) for the motivating papers, and
 [run-sokk02-wcmp.sh](../scripts/run-sokk02-wcmp.sh) /
 [run-sokk02-batch-a.sh](../scripts/run-sokk02-batch-a.sh) /
 [run-sokk02-batch-b.sh](../scripts/run-sokk02-batch-b.sh) /
+[run-sokk02-roce.sh](../scripts/run-sokk02-roce.sh) /
 [aggregate_campaigns.py](../scripts/aggregate_campaigns.py) for the runner and
 aggregator scripts.
 
@@ -19,12 +21,13 @@ aggregator scripts.
 
 ## Executive Summary & Architectural Rules
 
-Across 47 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
+Across 52 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
 fabrics up to **128 routers / 384 fabric links / 256 network namespaces in one
 VM**, mixed RPC mice + elephants, Ring-AllReduce barriers, mid-flow link
-failures, AQM/high-BDP sweeps, hop-class-normalized `NHA_GROUP` WCMP sweeps, and
-router-local loop-free adaptive decay across live 3-phase workload shifts, eight
-clear engineering conclusions emerge:
+failures, AQM/high-BDP sweeps, hop-class-normalized `NHA_GROUP` WCMP sweeps,
+router-local loop-free adaptive decay across live 3-phase workload shifts, and
+in-order IBTA RoCEv2 (`rdma_rxe`) on Linux `7.3.7`, nine clear engineering
+conclusions emerge:
 
 1. **Use ECN-triggered FlowCut (`flowcut-ecn-only` or `flowcut-ecn-25ms`) as the
    default host dataplane.**
@@ -112,10 +115,34 @@ clear engineering conclusions emerge:
      `Hotspot -> Diffuse -> Hotspot` shifts and simultaneously captured
      `97%–100%` of `nd16` permutation speed and `95%–105%` of `nd2` elephant
      breakouts across `regular/32/{4,6,8}` with zero retuning.
+9. **For standard in-order IBTA RoCEv2 (`rdma_rxe`, Linux `7.3.7`), never spray
+   packets; pair `spraypoint_ad` with `4–8` static QPs for bulk RDMA writes and
+   zero-idle-gap collision-escape `FlowCut` (`gap = 0, cd = 50 ms`) for `1 QP`
+   RPCs, collectives, and mixed traffic.**
+   - Per-packet spraying (`roce-1qp-per-packet`) collapses Go-Back-N goodput by
+     **91%–99%** (`1.0–7.5 Mbps` on `elephant-pairs`, `0.0–0.6 Mbps` on
+     `Ring-AllReduce`, `10×` worse mouse p99 FCT) without out-of-order NIC
+     hardware (ConnectX-7 DDP / UEC).
+   - On `elephant-pairs`, adding QPs *self-collapses* `spf_ecmp` (`84.7 → 61.4
+     Mbps` at 16r; `51.5 → 30.6 Mbps` at 32r, `-41%`), whereas `spraypoint_ad`
+     + `8qp-static` surges to **`142.1 ± 10.9 Mbps` (`2.31×` SPF at 16r)** and
+     **`114.0 ± 1.0 Mbps` (`3.73×` SPF at 32r; `spraypoint` `121.2 Mbps`,
+     `3.96×`)**, and **`spraypoint_ad` + `4qp-static` (`356.3 ± 15.6 Mbps`)
+     beats `spf_ecmp` (`346.9 ± 15.0 Mbps`)** on `regular/16/6`
+     `skewed-permutation` ($K = 3$ seeds).
+   - Pure collision-escape `FlowCut` (`roce-{1,4,8}qp-escape`: `gap = 0, cd =
+     50 ms`, echoing ICRC-invariant `BTH.BECN` marks) beats `flowcut-cnp`
+     (`gap = 5–10 ms, cd = 10 ms`) by **`+25%–53%` on `1 QP`**, cuts `1 QP`
+     between-seed SD **7×** vs. `1qp-static` (`± 34.6 → ± 4.9 Mbps`), reduces
+     32-switch NAKs **33%**, cuts `Ring-AllReduce` barriers to **`5,326–5,725
+     ms`** (vs. `5,773–6,034 ms` SPF), and gives `spraypoint_ad` + `8qp-escape`
+     the **`#1` mixed goodput + 64 KB mouse p99 FCT (`188.7 Mbps`, `166.5 ms` vs.
+     `175.1–215.6 ms` SPF)**—while pinned `4qp-static` remains `14%–17%` faster
+     than `4qp-escape` on pure continuous bulk `roce-write`.
 
 ---
 
-## Campaign Scoreboard (47 / 47 PASSED)
+## Campaign Scoreboard (52 / 52 PASSED)
 
 | Suite | Campaigns | Config | Status |
 | :--- | :---: | :--- | :---: |
@@ -129,6 +156,7 @@ clear engineering conclusions emerge:
 | **C8 — `NHA_GROUP` WCMP weights** | 3 | `regular/16/6` (`wcmp-16`, `wcmp-fct-16`, 25M) & `regular/32/6` (`wcmp-scale-32`, 15M): `16:4:1` vs `8:1` vs unweighted vs SPF | **3 / 3 PASS** |
 | **C9 — Class-normalized WCMP & 5-seed** | 10 | `nd{2,3,4,6,8,16}` vs `u252_d4` & `d4` on `16/6` + `32/{4,6,8}`, `fct-norm-16`, and $K=5$ seeds $\times$ 3 reps | **10 / 10 PASS** |
 | **C10 — Router-local adaptive decay** | 8 | `spraypoint_ad` (`[2..16]`) & `ad12` (`[2..12]`): 3-phase `phaseshift-16`, $K=3$ seeds $\times$ 3 reps, `fct-16`, and `32-d{4,6,8}` | **8 / 8 PASS** |
+| **C11 — RoCEv2 (`rdma_rxe`, Linux `7.3.7`)** | 5 | `regular/16/6` ($K=3$ seeds $\times$ 3 reps + `roce-fct-16`) & `regular/32/6`: `1/4/8 QP` static, BTH `flowcut-cnp`, & zero-gap `escape` | **5 / 5 PASS** |
 
 ### Real-Kernel Engineering Lessons Encountered & Fixed During Execution
 
@@ -535,6 +563,58 @@ open future work).
 
 ---
 
+## Campaign 11 — IBTA RoCEv2 (`rdma_rxe` on Linux `7.3.7`), Multi-QP Striping & Pure Collision-Escape
+
+Bumping the KVM kernel to **Linux `7.3.7`** (`rdma-core 65.0`, exclusive-netns
+`rdma_rxe` moved per-host via `rdma dev set rxe_hX netns hX`) and pairing
+`spraypoint-roce-bench` (`IBV_QPT_RC` RDMA Write / Send-Recv) with IBTA `BTH` +
+`AETH` parsing and ICRC-invariant `BTH.BECN` echoing in `flowlet.bpf.c`
+isolated the strict in-order IBTA RC Go-Back-N boundary over lossy ECN-marked
+expanders (hardware ConnectX DCQCN and ConnectX-7 DDP / UEC out-of-order
+placement remain open physical-testbed work):
+
+- **3-seed RoCEv2 matrix (`campaign-11-roce-seed{1,3,4}`, $K = 3$ independent graph seeds $\times$ 3 within-seed reps = 9 runs/cell; mean $\pm$ between-seed SD across the 3 seed means) & 32-switch scale (`campaign-11-roce-32-d6`, 15 Mbit/s):**
+  - **Packet spraying collapses Go-Back-N:** `roce-1qp-per-packet` drops
+    `elephant-pairs` to **`1.0 ± 0.0 Mbps` (`spraypoint`), `3.1 ± 1.2 Mbps`
+    (`nd4`), `7.5 ± 2.9 Mbps` (`ad`)** (`91%–99%` loss vs. `72.7–85.0 Mbps`
+    static) and `skewed-permutation` to **`3.9–13.6 Mbps`**.
+  - **Multi-QP (`4–8 QP`) turns `spf_ecmp`'s self-collapse into `2.3×–4.0×`
+    breakouts and `#1` permutation goodput:** On `elephant-pairs`, adding QPs
+    degrades `spf_ecmp` (`84.7 → 78.4 → 61.4 ± 0.3 Mbps` at 16r; `51.5 → 40.9 →
+    30.6 ± 0.4 Mbps` at 32r, `-41%`), whereas `spraypoint_ad` reaches
+    **`130.8 ± 13.7` (`4qp`) / `142.1 ± 10.9 Mbps` (`8qp`, `2.31×` SPF)** at
+    16r (`spraypoint`: **`165.3 ± 11.6 Mbps`, `2.69×`**) and **`99.4 ± 0.6` /
+    `114.0 ± 1.0 Mbps` (`3.73×` SPF; `spraypoint` `121.2 ± 0.9 Mbps`, `3.96×`)**
+    at 32r. On `skewed-permutation`, **`spraypoint_ad` + `roce-4qp-static`
+    (`356.3 ± 15.6 Mbps`) beats `spf_ecmp` (`346.9 ± 15.0 Mbps`)** at 16r and
+    matches within `0.2%` at 32r (`337.6` vs. `338.4 Mbps`).
+  - **Low-frequency collision-escape (`roce-{1,4,8}qp-escape`, `gap = 0, cd = 50 ms`):**
+    Eliminating idle-gap re-rolls lifted `1 QP` goodput over `flowcut-cnp` by
+    **`+48%–53%` on `elephant-pairs`** (`51.4 → 75.9 ± 0.3 Mbps` `ad`) and
+    **`+25%–27%` on `skewed-permutation`** (`184.6 → 233.5 ± 4.9 Mbps` `ad`),
+    cut `1 QP` between-seed SD **7×** vs. `1qp-static` (`± 34.6 → ± 4.9 Mbps`),
+    and cut 32-switch NAKs **33%** (`1,730 → 1,166`), while pinned `4qp-static`
+    remained `14%–17%` ahead of `4qp-escape` on pure continuous bulk writes.
+- **Collectives, 64 KB RPC mice + elephants, and 12s 3-phase shifts (`campaign-11-roce-fct-16`, 3 reps/cell):**
+  - **`Ring-AllReduce`:** `per-packet` timed out (`0.0–0.6 Mbps`), whereas
+    `1qp-escape` beat `1qp-static` across all SprayPoint variants (`51.4 → 59.0
+    Mbps` / `5,788 ms` `ad`; `47.3 → 66.2 Mbps` / `5,793 ms` `spraypoint`), and
+    `4–8 QPs + escape` cut barriers to **`5,326 ms` (`95.8 Mbps`, `spraypoint`
+    `8qp-escape`)**, **`5,568 ms` (`90.6 Mbps`, `nd4`)**, and **`5,725 ms`
+    (`83.1 Mbps`, `ad` `4qp-escape`)** vs. `5,773–6,034 ms` on `spf_ecmp`.
+  - **`roce-mixed-fct` (`64 KB` RPC mice + elephants):** `1qp-escape` (`0` gap
+    switches) kept `spraypoint_ad` mouse `p50` at `22.9 ms` (`-12%` p95, `-9%`
+    p99; `-29%` p99 on `spraypoint`), and **`spraypoint_ad` + `8qp-escape`
+    delivered `#1` mixed goodput (`188.7 Mbps`) and `#1` mouse p99 FCT
+    (`166.5 ms` vs. `175.1–215.6 ms` on `spf_ecmp`)**.
+  - **12s 3-phase shift (`Hotspot 0–4s -> Diffuse 4–8s -> Hotspot 8–12s`):**
+    `spraypoint_ad` beat `spf_ecmp` and every static strategy on both `4qp`
+    (`202.3 Mbps` `escape` / `207.9 Mbps` `flowcut-cnp` vs. `170.0 Mbps` SPF —
+    `+64%–68%` in hotspot phases while matching `346–354 vs 352 Mbps` diffuse)
+    and `8qp-escape` (`187.4` vs. `142.0 Mbps` SPF, `+32.0%`).
+
+---
+
 ## Reproducing
 
 Run any single campaign via Nix:
@@ -550,6 +630,8 @@ nix build .#campaign-7-deg8 -L
 nix build .#campaign-8-wcmp-16 -L
 nix build .#campaign-9-sweep-32-d8 -L
 nix build .#campaign-10-adaptive-phaseshift-16 -L
+nix build .#campaign-11-roce-seed1 -L
+nix build .#campaign-11-roce-fct-16 -L
 ```
 
 Or run the wave schedulers and aggregate all results into a unified Markdown
@@ -560,5 +642,6 @@ report:
 ./scripts/run-sokk02-wcmp.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 ./scripts/run-sokk02-batch-a.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 ./scripts/run-sokk02-batch-b.sh /path/to/repo /var/lib/spraypoint-campaigns/results
+./scripts/run-sokk02-roce.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 python3 scripts/aggregate_campaigns.py /var/lib/spraypoint-campaigns/results CAMPAIGN_REPORT.md
 ```
