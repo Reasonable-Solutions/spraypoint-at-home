@@ -671,6 +671,171 @@ def write_report(out_dir: Path, report_path: Path):
             )
         lines.append("")
 
+    # Campaign 11A: Multi-Seed RoCEv2 (`rdma_rxe` on Linux 7.x) Validation
+    c11_seeds = [k for k in sorted(data) if k.startswith("campaign-11-roce-seed")]
+    if c11_seeds:
+        lines += [
+            f"## Campaign 11A — Multi-Seed RoCEv2 BTH FlowCut & Collision-Escape ({len(c11_seeds)} independent graph seeds; mean ± between-seed SD)",
+            "",
+            "| Strategy | Pattern | Treatment | Seeds (Runs) | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Seq NAKs | OOS Pkts | Gap / Cuts / ECN | Adaptive Decay |",
+            "| --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+        groups = defaultdict(lambda: defaultdict(list))
+        for cname in c11_seeds:
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (row["strategy"], row["pattern"], row["treatment"])
+                groups[key][cname].append(row)
+        for key in sorted(groups):
+            by_seed = groups[key]
+            rows = [r for srows in by_seed.values() for r in srows]
+            seed_g = [
+                mean_std([r["transport"]["received_bps"] / 1e6 for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            seed_u = [
+                mean_std([r["links"]["peak_utilization"] for r in srows])[0]
+                for _, srows in sorted(by_seed.items())
+            ]
+            gm, gs = mean_std(seed_g)
+            txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
+            um, us = mean_std(seed_u)
+            nak_m, _ = mean_std(
+                [
+                    (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                    for r in rows
+                ]
+            )
+            oos_m, _ = mean_std(
+                [
+                    (r["transport"].get("roce_hw") or {}).get(
+                        "out_of_seq_request",
+                        (r["transport"].get("roce_hw") or {}).get("out_of_sequence", 0),
+                    )
+                    for r in rows
+                ]
+            )
+            gap_m, _ = mean_std([r["bpf"]["gap_switches"] for r in rows])
+            cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+            ecn_m, _ = mean_std([r["bpf"]["ecn_ce_rx"] for r in rows])
+            strat, pat, tr = key
+            lines.append(
+                f"| {strat} | {pat} | {tr} | {len(by_seed)} ({len(rows)}) | "
+                f"{gm:.1f} ± {gs:.1f} | {txm:.1f} | {um:.3f} ± {us:.3f} | "
+                f"{nak_m:.0f} | {oos_m:.0f} | "
+                f"{gap_m:.0f} / {cut_m:.0f} / {ecn_m:.0f} | {fmt_adaptive(rows)} |"
+            )
+        lines.append("")
+
+    # Campaign 11B: 32-Switch RoCEv2 Scale (`regular/32/6`)
+    if "campaign-11-roce-32-d6" in data:
+        lines += [
+            "## Campaign 11B — 32-Switch RoCEv2 Scale (`regular/32/6`, 15 Mbit/s)",
+            "",
+            "| Strategy | Pattern | Treatment | Runs | Goodput (Mbps) | Fabric TX (MB) | Peak Util | Seq NAKs | OOS Pkts | Gap / Cuts / ECN | Adaptive Decay |",
+            "| --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+        groups = defaultdict(list)
+        for row in data["campaign-11-roce-32-d6"]["measurements"]:
+            if row["label"].startswith("overhead-"):
+                continue
+            key = (row["strategy"], row["pattern"], row["treatment"])
+            groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, gs = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            txm, _ = mean_std([r["links"]["total_fabric_tx_bytes"] / 1e6 for r in rows])
+            um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+            nak_m, _ = mean_std(
+                [
+                    (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                    for r in rows
+                ]
+            )
+            oos_m, _ = mean_std(
+                [
+                    (r["transport"].get("roce_hw") or {}).get(
+                        "out_of_seq_request",
+                        (r["transport"].get("roce_hw") or {}).get("out_of_sequence", 0),
+                    )
+                    for r in rows
+                ]
+            )
+            gap_m, _ = mean_std([r["bpf"]["gap_switches"] for r in rows])
+            cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+            ecn_m, _ = mean_std([r["bpf"]["ecn_ce_rx"] for r in rows])
+            strat, pat, tr = key
+            lines.append(
+                f"| {strat} | {pat} | {tr} | {len(rows)} | "
+                f"{gm:.1f} ± {gs:.1f} | {txm:.1f} | {um:.3f} | "
+                f"{nak_m:.0f} | {oos_m:.0f} | "
+                f"{gap_m:.0f} / {cut_m:.0f} / {ecn_m:.0f} | {fmt_adaptive(rows)} |"
+            )
+        lines.append("")
+
+    # Campaign 11C: RoCEv2 Mixed Mice FCT, Ring-AllReduce & 3-Phase Adaptation
+    if "campaign-11-roce-fct-16" in data:
+        lines += [
+            "## Campaign 11C — RoCEv2 Mixed Mice FCT, Ring-AllReduce & 3-Phase Adaptation (`regular/16/6`)",
+            "",
+            "| Strategy | Workload | Treatment | Goodput (Mbps) | Mice p50 / p95 / p99 (ms) | Ring Barrier (ms) | P1 / P2 / P3 (Mbps) | Seq NAKs | Gap / Cuts | Adaptive Decay |",
+            "| --- | --- | --- | ---: | --- | ---: | --- | ---: | --- | --- |",
+        ]
+        groups = defaultdict(list)
+        for row in data["campaign-11-roce-fct-16"]["measurements"]:
+            if row["label"].startswith("overhead-"):
+                continue
+            key = (row["strategy"], row["workload"], row["treatment"])
+            groups[key].append(row)
+        for key in sorted(groups):
+            rows = groups[key]
+            gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+            nak_m, _ = mean_std(
+                [
+                    (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                    for r in rows
+                ]
+            )
+            gap_m, _ = mean_std([r["bpf"]["gap_switches"] for r in rows])
+            cut_m, _ = mean_std([r["bpf"]["cut_armed"] for r in rows])
+            strat, wl, tr = key
+            mice_col = "-"
+            ring_col = "-"
+            phase_col = "-"
+            if wl == "roce-mixed-fct":
+                p50, _ = mean_std(
+                    [r["transport"].get("mice_fct_p50_ms", 0.0) for r in rows]
+                )
+                p95, _ = mean_std(
+                    [r["transport"].get("mice_fct_p95_ms", 0.0) for r in rows]
+                )
+                p99, _ = mean_std(
+                    [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                )
+                mice_col = f"{p50:.1f} / {p95:.1f} / {p99:.1f}"
+            elif wl == "roce-allreduce-ring":
+                bm, _ = mean_std(
+                    [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                )
+                ring_col = f"{bm:.0f}"
+            elif wl == "roce-phase-shift":
+                p1, _ = mean_std(
+                    [r["transport"].get("phase1_hotspot_bps", 0.0) / 1e6 for r in rows]
+                )
+                p2, _ = mean_std(
+                    [r["transport"].get("phase2_diffuse_bps", 0.0) / 1e6 for r in rows]
+                )
+                p3, _ = mean_std(
+                    [r["transport"].get("phase3_hotspot_bps", 0.0) / 1e6 for r in rows]
+                )
+                phase_col = f"{p1:.1f} / {p2:.1f} / {p3:.1f}"
+            lines.append(
+                f"| {strat} | {wl} | {tr} | {gm:.1f} | {mice_col} | {ring_col} | "
+                f"{phase_col} | {nak_m:.0f} | {gap_m:.0f} / {cut_m:.0f} | {fmt_adaptive(rows)} |"
+            )
+        lines.append("")
+
     report_path.write_text("\n".join(lines) + "\n")
     print(f"wrote {report_path} ({len(data)} campaigns)")
 

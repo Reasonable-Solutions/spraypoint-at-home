@@ -8,6 +8,7 @@ from flowlet import (
     BPF_STATS_FMT,
     FC_FLAG_ADAPTIVE_PAUSE,
     FC_FLAG_ECN_TRIGGER,
+    FC_FLAG_ROCE_CNP_PACING,
     MODE_FLOWCUT,
     MODE_FLOWLET,
     OUTER_DPORT,
@@ -15,7 +16,9 @@ from flowlet import (
     SPFL_MAGIC,
     aggregate_tcp_transport,
     build_strategy_map,
+    diff_roce_hw_counters,
     extract_bpf_prog_id,
+    format_summary,
     host_routers,
     is_adaptive_strategy,
     link_counter_deltas,
@@ -23,6 +26,7 @@ from flowlet import (
     parse_bpftool_percpu_stats,
     parse_flowlet_pcap,
     parse_mptcp_netstat,
+    parse_roce_hw_counters_text,
     traffic_pairs,
     treatments,
 )
@@ -470,6 +474,67 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertAlmostEqual(got["phase1_hotspot_bps"], 200_000_000.0)
         self.assertAlmostEqual(got["phase2_diffuse_bps"], 300_000_000.0)
         self.assertAlmostEqual(got["phase3_hotspot_bps"], 220_000_000.0)
+
+    def test_roce_hw_counters_and_treatments(self):
+        before = parse_roce_hw_counters_text(
+            "sent_pkts 100\nrcvd_pkts 95\nout_of_sequence 2\nrcvd_seq_err 1\n"
+        )
+        after = parse_roce_hw_counters_text(
+            "sent_pkts 1100\nrcvd_pkts 1095\nout_of_sequence 12\nrcvd_seq_err 4\nduplicate_request 9\n"
+        )
+        delta = diff_roce_hw_counters(before, after)
+        self.assertEqual(delta["sent_pkts"], 1000)
+        self.assertEqual(delta["rcvd_pkts"], 1000)
+        self.assertEqual(delta["out_of_sequence"], 10)
+        self.assertEqual(delta["rcvd_seq_err"], 3)
+        self.assertEqual(delta["duplicate_request"], 9)
+        from_json = parse_roce_hw_counters_text(
+            '[{"ifname":"rxe_h0","port":1,"sent_pkts":42,"rcvd_seq_err":2}]'
+        )
+        self.assertEqual(from_json["sent_pkts"], 42)
+        self.assertEqual(from_json["rcvd_seq_err"], 2)
+        self.assertNotIn("port", from_json)
+
+        t = treatments()
+        self.assertEqual(t["roce-4qp-flowcut-cnp"]["qps_per_flow"], 4)
+        self.assertTrue(t["roce-4qp-flowcut-cnp"]["roce"])
+        self.assertTrue(t["roce-4qp-flowcut-cnp"]["flags"] & FC_FLAG_ROCE_CNP_PACING)
+        for name, expected_qps in [
+            ("roce-1qp-escape", 1),
+            ("roce-4qp-escape", 4),
+            ("roce-8qp-escape", 8),
+        ]:
+            self.assertIn(name, t)
+            self.assertEqual(t[name]["mode"], MODE_FLOWCUT)
+            self.assertEqual(t[name]["gap_ns"], 0)
+            self.assertEqual(t[name]["max_bytes"], 0)
+            self.assertEqual(t[name]["cooldown_ns"], 50_000_000)
+            self.assertEqual(t[name]["qps_per_flow"], expected_qps)
+            self.assertTrue(t[name]["roce"])
+            self.assertTrue(t[name]["flags"] & FC_FLAG_ECN_TRIGGER)
+            self.assertTrue(t[name]["flags"] & FC_FLAG_ROCE_CNP_PACING)
+        md = format_summary(
+            {
+                "linkRateMbps": 25,
+                "linkDelayMs": 1,
+                "queueLimitBytes": 64000,
+                "smoke": False,
+                "profile": "roce-smoke",
+                "ecnCeThresholdUs": 1000,
+            },
+            {
+                "roce_verify": {
+                    "cut_armed": 5,
+                    "cut_ack_drained": 5,
+                    "rcvd_seq_err": 0,
+                    "out_of_sequence": 0,
+                }
+            },
+            [],
+            kernel_version="7.3.7",
+        )
+        self.assertIn("kernel `7.3.7`", md)
+        self.assertIn("RoCEv2 (`rdma_rxe`) BTH FlowCut Verification", md)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ fn options(args: &[String]) -> Result<BTreeMap<String, String>, String> {
         return Err("options require --name value pairs".into());
     }
     let mut out = BTreeMap::new();
-    for p in args.chunks_exact(2) {
+    for p in args.as_chunks::<2>().0 {
         if !p[0].starts_with("--") || out.insert(p[0].clone(), p[1].clone()).is_some() {
             return Err("invalid or duplicate option".into());
         }

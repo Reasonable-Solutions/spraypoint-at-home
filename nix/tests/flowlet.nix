@@ -3,6 +3,7 @@
   package,
   module,
   flowletBpf,
+  roceBench ? null,
   scenario ? null,
   topology ? "regular",
   routers ? 16,
@@ -22,6 +23,7 @@
   smoke ? false,
   profile ? (if smoke then "smoke" else "full"),
   ecn ? false,
+  roce ? false,
   ecnCeThresholdUs ? null,
   strategies ? null,
   reps ? null,
@@ -81,6 +83,7 @@ let
           smoke
           profile
           ecn
+          roce
           ;
         bpfObject = "${flowletBpf}/flowlet.bpf.o";
       }
@@ -112,11 +115,16 @@ pkgs.testers.runNixOSTest {
     { ... }:
     {
       imports = [ module ];
+      boot.kernelPackages = pkgs.linuxPackages_latest;
       boot.kernelModules = [
         "tcp_bbr"
         "tcp_dctcp"
         "sch_fq"
         "sch_fq_codel"
+      ]
+      ++ lib.optionals roce [
+        "ib_uverbs"
+        "rdma_rxe"
       ];
       boot.kernel.sysctl = {
         "fs.inotify.max_user_instances" = 2048;
@@ -146,10 +154,14 @@ pkgs.testers.runNixOSTest {
         pkgs.iperf3
         pkgs.tcpdump
         pkgs.python3
-      ];
+      ]
+      ++ lib.optionals roce ([ pkgs.rdma-core ] ++ lib.optional (roceBench != null) roceBench);
       environment.etc."spraypoint-fixture".source = fixture;
       environment.etc."spraypoint-flowlet-config.json".source = config;
       environment.etc."spraypoint-vm".source = ./.;
+      environment.etc."libibverbs.d" = lib.mkIf roce {
+        source = "${pkgs.rdma-core}/etc/libibverbs.d";
+      };
     };
   testScript = ''
     from datetime import timedelta

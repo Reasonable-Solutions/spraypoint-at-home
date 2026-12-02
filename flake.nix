@@ -113,6 +113,33 @@
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit vpp;
           flowlet-bpf = import ./nix/flowlet/flowlet-bpf.nix { inherit pkgs; };
+          roce-bench = import ./nix/flowlet/roce-bench.nix { inherit pkgs; };
+          flowlet-roce-smoke = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            profile = "roce-smoke";
+            customName = "roce-smoke";
+          };
           flowlet-regular-16 = self.lib.mkSpraypointFlowletVmTest {
             inherit system;
           };
@@ -1157,6 +1184,142 @@
             profile = "campaign-multiseed";
             customName = "c10-seed4";
           };
+          campaign-11-roce-seed1 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            customName = "c11-roce-seed1";
+          };
+          campaign-11-roce-seed3 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 3;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            customName = "c11-roce-seed3";
+          };
+          campaign-11-roce-seed4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 4;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            customName = "c11-roce-seed4";
+          };
+          campaign-11-roce-fct-16 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce-fct";
+            customName = "c11-roce-fct-16";
+          };
+          campaign-11-roce-32-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 32;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            linkRateMbps = 15;
+            linkDelayMs = 1;
+            queueLimitBytes = 48000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_ad"
+              "spraypoint_nd4"
+              "spraypoint"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 14400;
+            profile = "campaign-roce";
+            reps = 2;
+            customName = "c11-roce-32-d6";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";
@@ -1237,6 +1400,7 @@
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           flowlet-bpf = self.packages.${system}.flowlet-bpf;
+          roce-bench = self.packages.${system}.roce-bench;
           vm-flowlet-smoke = self.lib.mkSpraypointFlowletVmTest {
             inherit system;
             topology = "cube";
@@ -1412,6 +1576,7 @@
               package = self.packages.${args.system}.spraypointd;
               module = self.nixosModules.spraypoint;
               flowletBpf = self.packages.${args.system}.flowlet-bpf;
+              roceBench = self.packages.${args.system}.roce-bench;
             }
             // builtins.removeAttrs args [ "system" ]
           );

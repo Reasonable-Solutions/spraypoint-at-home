@@ -69,6 +69,7 @@ let
     in
     { config, ... }: {
       imports = [ module ];
+      boot.kernelPackages = pkgs.linuxPackages_latest;
       virtualisation = {
         inherit memorySize cores diskSize;
         vlans = [ ];

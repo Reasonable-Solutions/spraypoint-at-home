@@ -59,6 +59,7 @@ pkgs.testers.runNixOSTest {
   qemu.forceAccel = true;
   nodes.machine = { ... }: {
     imports = [ module ];
+    boot.kernelPackages = pkgs.linuxPackages_latest;
     virtualisation = { inherit memorySize cores diskSize; };
     services.spraypoint = {
       inherit package;

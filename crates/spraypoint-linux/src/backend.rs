@@ -452,7 +452,7 @@ impl LinuxBackend {
                 if members.len() % 8 != 0 {
                     return Err("malformed group members".into());
                 }
-                for m in members.chunks_exact(8) {
+                for m in members.as_chunks::<8>().0 {
                     referenced.insert(u32n(&m[..4])?);
                 }
             }
@@ -545,7 +545,7 @@ impl ForwardingBackend for LinuxBackend {
                 return Err("unsupported kernel group type".into());
             }
             let mut hops = vec![];
-            for m in members.chunks_exact(8) {
+            for m in members.as_chunks::<8>().0 {
                 if m[5..] != [0; 3] || m[4] == 255 {
                     return Err("unsupported kernel group weight".into());
                 }

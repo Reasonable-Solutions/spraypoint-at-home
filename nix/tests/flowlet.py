@@ -7,6 +7,8 @@ attach the tc eBPF IP-in-UDP flowlet entropy shim (always returning TC_ACT_OK).
 import copy
 import json
 from pathlib import Path
+import platform
+import resource
 import signal
 import struct
 import subprocess
@@ -20,6 +22,7 @@ OUTER_DPORT = 4799
 # Keep server ports below Linux's default ephemeral range (32768-60999).
 UDP_PORT = 16000
 TCP_PORT = 17000
+ROCE_PORT = 18000
 SPFL_MAGIC = b"SPFL"
 SPFL_HEADER = struct.Struct("!4sIIIQQ")  # magic, flow_id, burst_id, last, seq, tx_ns
 BPF_CONFIG_FMT = struct.Struct("<QQQQQIIIIHHI")
@@ -48,6 +51,21 @@ MODE_FLOWCUT = 4
 FC_FLAG_ECN_TRIGGER = 1 << 0
 FC_FLAG_DUPACK_TRIGGER = 1 << 1
 FC_FLAG_ADAPTIVE_PAUSE = 1 << 2
+FC_FLAG_ROCE_CNP_PACING = 1 << 3
+
+ROCE_HW_COUNTER_FIELDS = (
+    "sent_pkts",
+    "rcvd_pkts",
+    "out_of_seq_request",
+    "out_of_sequence",
+    "rcvd_seq_err",
+    "duplicate_request",
+    "rx_marked_pkts",
+    "rcvd_rnr_err",
+    "send_err",
+    "retry_exceeded_err",
+    "local_ack_timeout_err",
+)
 
 
 def hex_bytes(raw):
@@ -90,6 +108,44 @@ def parse_mptcp_netstat(text):
     keys = lines[0].split()[1:]
     vals = [int(v) for v in lines[1].split()[1:]]
     return dict(zip(keys, vals))
+
+
+def parse_roce_hw_counters_text(text):
+    """Parse `rdma statistic show -j` JSON or `<counter> <val>` text into counter totals."""
+    totals = {field: 0 for field in ROCE_HW_COUNTER_FIELDS}
+    stripped = text.strip()
+    if not stripped:
+        return totals
+    if stripped[0] in "[{":
+        doc = json.loads(stripped)
+
+        def _walk(node):
+            if isinstance(node, list):
+                for item in node:
+                    _walk(item)
+            elif isinstance(node, dict):
+                for k, v in node.items():
+                    if (
+                        isinstance(v, int)
+                        and not isinstance(v, bool)
+                        and k not in ("port", "ifindex")
+                    ):
+                        totals[k] = totals.get(k, 0) + v
+                    elif isinstance(v, (dict, list)):
+                        _walk(v)
+
+        _walk(doc)
+        return totals
+    for line in stripped.splitlines():
+        parts = line.strip().split()
+        if len(parts) == 2 and parts[1].isdigit():
+            totals[parts[0]] = totals.get(parts[0], 0) + int(parts[1])
+    return totals
+
+
+def diff_roce_hw_counters(before, after):
+    keys = sorted(set(before) | set(after))
+    return {k: after.get(k, 0) - before.get(k, 0) for k in keys}
 
 
 def parse_bpftool_percpu_stats(doc):
@@ -444,15 +500,12 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                     "root",
                     "handle",
                     "1:",
-                    "tbf",
-                    "rate",
-                    f"{rate}mbit",
-                    "burst",
-                    "128kbit",
+                    "netem",
+                    "delay",
+                    f"{delay}ms",
                     "limit",
-                    str(limit_bytes),
+                    "2000",
                 )
-                # When tbf has a child qdisc, netem's packet limit is the active queue bound.
                 command(
                     "ip",
                     "netns",
@@ -467,11 +520,13 @@ def configure_fabric_shaping_and_bpf(manifest, initial, cfg):
                     "1:1",
                     "handle",
                     "10:",
-                    "netem",
-                    "delay",
-                    f"{delay}ms",
+                    "tbf",
+                    "rate",
+                    f"{rate}mbit",
+                    "burst",
+                    "128kbit",
                     "limit",
-                    str(netem_limit),
+                    str(limit_bytes),
                 )
 
     host_maps = {}
@@ -665,6 +720,94 @@ def read_mptcp_joins(manifest):
         m = parse_mptcp_netstat(out)
         total += m.get("MPJoinAckRx", 0)
     return total
+
+
+def configure_host_roce(manifest):
+    """Create per-host SoftRoCE (rdma_rxe) devices inside isolated RDMA netns."""
+    for r in host_routers(manifest):
+        rid = r["router"]
+        hns = r["host_namespace"]
+        dev = f"rxe_h{rid}"
+        command(
+            "ip",
+            "netns",
+            "exec",
+            hns,
+            "rdma",
+            "link",
+            "add",
+            dev,
+            "type",
+            "rxe",
+            "netdev",
+            "eth0",
+        )
+        if dev in command("rdma", "dev", "show", check=False).stdout:
+            command("rdma", "dev", "set", dev, "netns", hns)
+    for r in host_routers(manifest):
+        rid = r["router"]
+        hns = r["host_namespace"]
+        last_probe = [""]
+
+        def _ready(hns=hns, rid=rid, lp=last_probe):
+            res = command(
+                "ip",
+                "netns",
+                "exec",
+                hns,
+                "env",
+                "VERBS_LOG_LEVEL=3",
+                "ibv_devinfo",
+                "-d",
+                f"rxe_h{rid}",
+                "-v",
+                check=False,
+            )
+            if "PORT_ACTIVE" in res.stdout and ":ffff:" in res.stdout.lower():
+                return True
+            diag = command(
+                "ip",
+                "netns",
+                "exec",
+                hns,
+                "sh",
+                "-c",
+                "rdma system show 2>&1; rdma dev show 2>&1; rdma link show 2>&1; ls -la /etc/libibverbs.d /sys/class/infiniband 2>&1",
+                check=False,
+            ).stdout
+            root_devs = command("rdma", "dev", "show", check=False).stdout
+            lp[0] = (
+                f"rc={res.returncode} out={res.stdout!r} err={res.stderr!r}\n"
+                f"ROOT_DEVS:\n{root_devs}\nDIAG:\n{diag}"
+            )
+            return False
+
+        try:
+            wait_for(_ready)
+        except RuntimeError as exc:
+            raise RuntimeError(
+                f"RoCE device rxe_h{rid} in {hns} not ready: {last_probe[0]}"
+            ) from exc
+
+
+def read_roce_hw_counters(manifest):
+    totals = {field: 0 for field in ROCE_HW_COUNTER_FIELDS}
+    for r in host_routers(manifest):
+        out = command(
+            "ip",
+            "netns",
+            "exec",
+            r["host_namespace"],
+            "rdma",
+            "statistic",
+            "show",
+            "-j",
+            check=False,
+        ).stdout
+        part = parse_roce_hw_counters_text(out)
+        for k, v in part.items():
+            totals[k] = totals.get(k, 0) + v
+    return totals
 
 
 def set_bpf_mode(
@@ -1213,6 +1356,7 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
     wall_rx_bps = (rx_bytes * 8.0) / elapsed_s if elapsed_s > 0 else 0.0
     sum_flow_rx_bps = sum(r["goodput_bps"] for r in srv_reports)
     infos = [f["tcp_info"] for f in all_cli_flows if f.get("tcp_info") is not None]
+    qp_errors = sum(int(f.get("qp_errors", 0)) for f in all_cli_flows)
     flow_rates = [f["goodput_bps"] for r in srv_reports for f in r["flows"]]
     out = {
         "sent_bytes": sent_bytes,
@@ -1228,6 +1372,8 @@ def aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s):
         "tcp_lost": sum(i["lost"] for i in infos),
         "flow_jain_fairness": jain_fairness(flow_rates),
     }
+    if qp_errors or any("qp_errors" in f for f in all_cli_flows):
+        out["roce_qp_errors"] = qp_errors
 
     mice_samples = sorted(
         lat
@@ -1435,24 +1581,36 @@ def run_cell(
     idx_by_router = {r["router"]: i for i, r in enumerate(routers)}
 
     is_udp = workload == "udp-burst"
-    port = (UDP_PORT if is_udp else TCP_PORT) + (generation % 1000)
+    is_roce = workload.startswith("roce-") or bool(treatment.get("roce", False))
+    base_port = UDP_PORT if is_udp else (ROCE_PORT if is_roce else TCP_PORT)
+    port = base_port + (generation % 1000)
+    bench_bin = "spraypoint-roce-bench" if is_roce else "spraypoint-flowlet-bench"
     srv_cmd = (
-        "udp-server" if is_udp else ("mptcp-server" if use_mptcp else "tcp-server")
+        "roce-server"
+        if is_roce
+        else (
+            "udp-server" if is_udp else ("mptcp-server" if use_mptcp else "tcp-server")
+        )
     )
-    cli_cmd = "udp-client" if is_udp else "tcp-client"
+    cli_cmd = "roce-client" if is_roce else ("udp-client" if is_udp else "tcp-client")
 
     # For mixed FCT and 3-phase shift, every host participates across the schedule.
-    if workload in ("tcp-mixed-fct", "tcp-phase-shift"):
+    if workload in (
+        "tcp-mixed-fct",
+        "tcp-phase-shift",
+        "roce-mixed-fct",
+        "roce-phase-shift",
+    ):
         dst_routers = sorted({r["router"] for r in routers})
         src_routers = sorted({r["router"] for r in routers})
     hotspot_pairs = (
         traffic_pairs(routers, "elephant-pairs", manifest["links"])
-        if workload == "tcp-phase-shift"
+        if workload in ("tcp-phase-shift", "roce-phase-shift")
         else []
     )
     diffuse_pairs = (
         traffic_pairs(routers, "skewed-permutation", manifest["links"])
-        if workload == "tcp-phase-shift"
+        if workload in ("tcp-phase-shift", "roce-phase-shift")
         else []
     )
 
@@ -1467,7 +1625,7 @@ def run_cell(
                 "netns",
                 "exec",
                 r["host_namespace"],
-                "spraypoint-flowlet-bench",
+                bench_bin,
                 srv_cmd,
                 f"{r['host_address']}:{port}",
                 str(stop_file),
@@ -1487,13 +1645,14 @@ def run_cell(
             )
         )
 
+    roce_ele_chunk = 16384 if is_roce else 262144
     clients = []
     next_flow_id = 1
     for rid in src_routers:
         src = router_by_id[rid]
         my_pairs = [(dst, heavy) for s, dst, heavy in pairs if s["router"] == rid]
         flow_specs = []
-        if workload == "tcp-mixed-fct":
+        if workload in ("tcp-mixed-fct", "roce-mixed-fct"):
             # Heavy pairs run background continuous elephants; every host also sends 64 KB RPC mice.
             for dst, heavy in my_pairs:
                 if heavy:
@@ -1503,7 +1662,7 @@ def run_cell(
                                 "flow_id": next_flow_id,
                                 "dst": f"{dst['host_address']}:{port}",
                                 "dst_host": dst["host"],
-                                "chunk_bytes": 262144,
+                                "chunk_bytes": roce_ele_chunk,
                                 "think_us": 0,
                                 "mode": "bulk",
                                 "role": "elephant",
@@ -1526,7 +1685,7 @@ def run_cell(
                 }
             )
             next_flow_id += 1
-        elif workload == "tcp-allreduce-ring":
+        elif workload in ("tcp-allreduce-ring", "roce-allreduce-ring"):
             for dst, _heavy in my_pairs:
                 flow_specs.append(
                     {
@@ -1541,7 +1700,7 @@ def run_cell(
                     }
                 )
                 next_flow_id += 1
-        elif workload == "tcp-phase-shift":
+        elif workload in ("tcp-phase-shift", "roce-phase-shift"):
             phase_ms = max(1000, duration_ms // 3)
             my_hot = [dst for s, dst, _ in hotspot_pairs if s["router"] == rid]
             my_diff = [dst for s, dst, _ in diffuse_pairs if s["router"] == rid]
@@ -1552,7 +1711,7 @@ def run_cell(
                             "flow_id": next_flow_id,
                             "dst": f"{dst['host_address']}:{port}",
                             "dst_host": dst["host"],
-                            "chunk_bytes": 262144,
+                            "chunk_bytes": roce_ele_chunk,
                             "think_us": 0,
                             "mode": "bulk",
                             "start_delay_ms": 0,
@@ -1568,7 +1727,7 @@ def run_cell(
                             "flow_id": next_flow_id,
                             "dst": f"{dst['host_address']}:{port}",
                             "dst_host": dst["host"],
-                            "chunk_bytes": 262144,
+                            "chunk_bytes": roce_ele_chunk,
                             "think_us": 0,
                             "mode": "bulk",
                             "start_delay_ms": phase_ms,
@@ -1584,7 +1743,7 @@ def run_cell(
                             "flow_id": next_flow_id,
                             "dst": f"{dst['host_address']}:{port}",
                             "dst_host": dst["host"],
-                            "chunk_bytes": 262144,
+                            "chunk_bytes": roce_ele_chunk,
                             "think_us": 0,
                             "mode": "bulk",
                             "start_delay_ms": 2 * phase_ms,
@@ -1629,6 +1788,9 @@ def run_cell(
                                 262144 if heavy or pattern != "all-pairs" else 65536
                             ) // flows_per_pair
                             think_us = 5000
+                        elif is_roce:
+                            chunk_bytes = 16384
+                            think_us = 0
                         else:
                             chunk_bytes = 262144
                             think_us = 0
@@ -1650,7 +1812,12 @@ def run_cell(
             "duration_ms": duration_ms,
             "flows": flow_specs,
         }
-        if not is_udp and use_mptcp:
+        if is_roce:
+            job_doc["qps_per_flow"] = int(treatment.get("qps_per_flow", 1))
+            if "window_wqes" in treatment:
+                job_doc["window_wqes"] = int(treatment["window_wqes"])
+            job_doc["ecn"] = bool(cfg.get("ecn", False))
+        elif not is_udp and use_mptcp:
             job_doc["mptcp"] = True
         save(job_path, job_doc)
         log = open(sub / f"cli-r{rid}.log", "w")
@@ -1660,7 +1827,7 @@ def run_cell(
                 "netns",
                 "exec",
                 src["host_namespace"],
-                "spraypoint-flowlet-bench",
+                bench_bin,
                 cli_cmd,
                 str(job_path),
                 str(out_path),
@@ -1670,10 +1837,11 @@ def run_cell(
         )
         clients.append((rid, proc, log, out_path))
 
-    time.sleep(0.15)
+    time.sleep(0.25 if is_roce else 0.15)
     bpf_before = read_bpf_stats(host_maps)
     links_before = read_fabric_counters(manifest)
     mptcp_before = read_mptcp_joins(manifest) if use_mptcp else 0
+    roce_before = read_roce_hw_counters(manifest) if is_roce else None
     t0 = time.monotonic()
     barrier.touch()
 
@@ -1694,7 +1862,7 @@ def run_cell(
                 sub,
                 reconverge=bool(failure_reconverge),
             )
-        elif adaptive_active and workload == "tcp-phase-shift":
+        elif adaptive_active and workload in ("tcp-phase-shift", "roce-phase-shift"):
             phase_ms = max(1000, duration_ms // 3)
             for p_idx in range(3):
                 target_s = ((p_idx + 0.85) * phase_ms) / 1000.0
@@ -1741,6 +1909,11 @@ def run_cell(
     links_after = read_fabric_counters(manifest)
     bpf_delta = diff_bpf_stats(bpf_before, read_bpf_stats(host_maps))
     mptcp_joins = (read_mptcp_joins(manifest) - mptcp_before) if use_mptcp else 0
+    roce_delta = (
+        diff_roce_hw_counters(roce_before, read_roce_hw_counters(manifest))
+        if is_roce and roce_before is not None
+        else None
+    )
     assert bpf_delta["errors"] == 0, f"BPF errors in {label}: {bpf_delta}"
 
     link_metrics = link_counter_deltas(
@@ -1777,6 +1950,8 @@ def run_cell(
         transport = aggregate_tcp_transport(cli_reports, srv_reports, elapsed_s)
         if use_mptcp:
             transport["mptcp_joins"] = mptcp_joins
+        if roce_delta is not None:
+            transport["roce_hw"] = roce_delta
         if failed_link is not None:
             transport["failed_link"] = failed_link["id"]
             transport["failure_reconverge"] = bool(failure_reconverge)
@@ -1797,6 +1972,8 @@ def run_cell(
         "links": {k: v for k, v in link_metrics.items() if k != "links"},
         "transport": transport,
     }
+    if is_roce:
+        result["qps_per_flow"] = int(treatment.get("qps_per_flow", 1))
     if adaptive_summary is not None:
         result["adaptive"] = adaptive_summary
     save(sub / "result.json", result)
@@ -1806,6 +1983,16 @@ def run_cell(
             f" ad_upd={adaptive_summary['updates_total']}"
             f"[{adaptive_summary['min_decay_seen']}..{adaptive_summary['max_decay_seen']}]"
         )
+    roce_tag = ""
+    if roce_delta is not None:
+        oos_val = roce_delta.get(
+            "out_of_seq_request", roce_delta.get("out_of_sequence", 0)
+        )
+        roce_tag = (
+            f" oos={oos_val}"
+            f" nak={roce_delta.get('rcvd_seq_err', 0)}"
+            f" dup={roce_delta.get('duplicate_request', 0)}"
+        )
     print(
         f"cell {label}: rx={transport['received_bps'] / 1e6:.1f} Mbps "
         f"peak_util={link_metrics['peak_utilization']:.3f} "
@@ -1813,6 +2000,7 @@ def run_cell(
         f"cut={bpf_delta['cut_armed']}/{bpf_delta['cut_ack_drained']} "
         f"ecn={bpf_delta['ecn_ce_rx']} cong={bpf_delta['cong_triggers']}"
         + (f" joins={mptcp_joins}" if use_mptcp else "")
+        + roce_tag
         + ad_tag,
         file=sys.stderr,
         flush=True,
@@ -2193,21 +2381,193 @@ def treatments():
             "max_bytes": 0,
             "flows_per_pair": 16,
         },
+        "roce-1qp-static": {
+            "name": "roce-1qp-static",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-1qp-per-packet": {
+            "name": "roce-1qp-per-packet",
+            "mode": MODE_PER_PACKET,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-1qp-bytes-64k": {
+            "name": "roce-1qp-bytes-64k",
+            "mode": MODE_FLOWLET,
+            "gap_ns": 5_000_000,
+            "max_bytes": 65536,
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-1qp-flowcut-64k": {
+            "name": "roce-1qp-flowcut-64k",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 65536,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 10_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-1qp-flowcut-cnp": {
+            "name": "roce-1qp-flowcut-cnp",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 5_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 10_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-1qp-escape": {
+            "name": "roce-1qp-escape",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 50_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 1,
+        },
+        "roce-4qp-static": {
+            "name": "roce-4qp-static",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 4,
+        },
+        "roce-4qp-flowcut-cnp": {
+            "name": "roce-4qp-flowcut-cnp",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 10_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 10_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 4,
+        },
+        "roce-4qp-escape": {
+            "name": "roce-4qp-escape",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 50_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 4,
+        },
+        "roce-8qp-static": {
+            "name": "roce-8qp-static",
+            "mode": MODE_STATIC,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 8,
+        },
+        "roce-8qp-flowcut-cnp": {
+            "name": "roce-8qp-flowcut-cnp",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 10_000_000,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 10_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 8,
+        },
+        "roce-8qp-escape": {
+            "name": "roce-8qp-escape",
+            "mode": MODE_FLOWCUT,
+            "gap_ns": 0,
+            "max_bytes": 0,
+            "pause_ns": 2_000_000,
+            "max_drain_ns": 15_000_000,
+            "cooldown_ns": 50_000_000,
+            "flags": (
+                FC_FLAG_ECN_TRIGGER
+                | FC_FLAG_DUPACK_TRIGGER
+                | FC_FLAG_ADAPTIVE_PAUSE
+                | FC_FLAG_ROCE_CNP_PACING
+            ),
+            "flows_per_pair": 1,
+            "roce": True,
+            "qps_per_flow": 8,
+        },
     }
 
 
-def format_summary(cfg, verification, rows):
+def format_summary(cfg, verification, rows, kernel_version=None):
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
     ce_note = (
         f", `ce_threshold={int(cfg['ecnCeThresholdUs'])}us`"
         if cfg.get("ecnCeThresholdUs") is not None
         else ""
     )
+    k_note = f", kernel `{kernel_version}`" if kernel_version else ""
     lines = [
         "# Flowlet VM Experiment Summary",
         "",
         f"Link shaping: **{cfg['linkRateMbps']} Mbit/s**, **{cfg['linkDelayMs']} ms** per-hop delay, "
-        f"**{cfg['queueLimitBytes']} B** TBF buffer (`profile={profile}`{ce_note}).",
+        f"**{cfg['queueLimitBytes']} B** TBF buffer (`profile={profile}`{ce_note}{k_note}).",
         "",
         "## Single-Tuple Switching Verification",
         "",
@@ -2232,6 +2592,15 @@ def format_summary(cfg, verification, rows):
             f"- RFC 6040 outer→inner ECN CE marks observed: **{fv['ecn_ce_rx']}**",
             f"- Linux MPTCP subflow joins (`MPJoinAckRx`): **{fv['mptcp_joins']}**",
         ]
+    if "roce_verify" in verification:
+        rv = verification["roce_verify"]
+        lines += [
+            "",
+            "## RoCEv2 (`rdma_rxe`) BTH FlowCut Verification",
+            "",
+            f"- BTH PSN FlowCut cuts armed / ACK-drained: **{rv['cut_armed']} / {rv['cut_ack_drained']}**",
+            f"- `rdma_rxe` PSN Seq Err NAKs / Out-of-Sequence: **{rv['rcvd_seq_err']} / {rv['out_of_sequence']}**",
+        ]
     lines += [
         "",
         "## Measurements",
@@ -2241,11 +2610,34 @@ def format_summary(cfg, verification, rows):
     ]
     for r in rows:
         t = r["transport"]
+        rhw = t.get("roce_hw")
         if r["workload"] == "udp-burst":
             loss_col = f"{t['loss_rate'] * 100:.2f}%"
             reord_col = (
                 f"{t['out_of_order_rate'] * 100:.2f}% (max {t['max_reorder_extent']})"
             )
+        elif r["workload"].startswith("roce-"):
+            nak = rhw.get("rcvd_seq_err", 0) if rhw else 0
+            dup = rhw.get("duplicate_request", 0) if rhw else 0
+            oos = (
+                rhw.get("out_of_seq_request", rhw.get("out_of_sequence", 0))
+                if rhw
+                else 0
+            )
+            loss_col = f"nak={nak} dup={dup}"
+            if r["workload"] == "roce-mixed-fct" and t.get("mice_count"):
+                reord_col = (
+                    f"mice p50/95/99={t['mice_fct_p50_ms']:.1f}/"
+                    f"{t['mice_fct_p95_ms']:.1f}/{t['mice_fct_p99_ms']:.1f}ms "
+                    f"(oos={oos})"
+                )
+            elif r["workload"] == "roce-allreduce-ring" and "ring_barrier_ms" in t:
+                reord_col = (
+                    f"barrier={t['ring_barrier_ms']}ms "
+                    f"(p95={t['ring_step_p95_ms']:.1f}ms, oos={oos})"
+                )
+            else:
+                reord_col = f"oos={oos}"
         elif r["workload"] == "tcp-mixed-fct" and t.get("mice_count"):
             loss_col = f"{t['tcp_total_retrans']} retx"
             reord_col = (
@@ -2290,8 +2682,16 @@ def main():
     cfg = load(sys.argv[2])
     ROOT.mkdir(exist_ok=True)
     initial, manifest = load(fixture / "input.json"), load(fixture / "manifest.json")
+    kernel_version = platform.release()
     save(ROOT / "manifest.json", manifest)
     save(ROOT / "config.json", cfg)
+
+    if cfg.get("roce"):
+        resource.setrlimit(
+            resource.RLIMIT_MEMLOCK,
+            (resource.RLIM_INFINITY, resource.RLIM_INFINITY),
+        )
+        command("rdma", "system", "set", "netns", "exclusive")
 
     setup(
         manifest,
@@ -2303,6 +2703,8 @@ def main():
     )
     host_maps = configure_fabric_shaping_and_bpf(manifest, initial, cfg)
     warm_arp(manifest)
+    if cfg.get("roce"):
+        configure_host_roce(manifest)
 
     profile = cfg.get("profile") or ("smoke" if cfg["smoke"] else "full")
     mptcp8_profiles = (
@@ -2411,6 +2813,45 @@ def main():
             "cut_timeout": fc_row["bpf"]["cut_timeout"],
             "ecn_ce_rx": fc_row["bpf"]["ecn_ce_rx"],
             "mptcp_joins": mp_row["transport"].get("mptcp_joins", 0),
+        }
+    if cfg.get("roce"):
+        print("stage: verify_roce_flowcut", file=sys.stderr, flush=True)
+        generation += 1
+        rc_row = run_cell(
+            manifest,
+            cfg,
+            host_maps,
+            verify_stage,
+            "verify-roce-flowcut-64k",
+            verify_strat_name,
+            "elephant-pairs",
+            "roce-write",
+            all_treatments["roce-1qp-flowcut-64k"],
+            generation,
+            duration_ms=2000,
+            tcp_cc="roce",
+            strategy_obj=verify_strat_obj,
+        )
+        assert rc_row["transport"]["received_bytes"] > 0, (
+            f"RoCEv2 verification received 0 bytes: {rc_row}"
+        )
+        assert rc_row["transport"].get("roce_qp_errors", 0) == 0, (
+            f"RoCEv2 QP errors in verification: {rc_row['transport']}"
+        )
+        assert (
+            rc_row["bpf"]["cut_armed"] > 0 and rc_row["bpf"]["cut_ack_drained"] > 0
+        ), f"RoCEv2 BTH FlowCut did not arm/drain via PSN ACK: {rc_row['bpf']}"
+        rhw = rc_row["transport"].get("roce_hw", {})
+        verification["roce_verify"] = {
+            "received_bytes": rc_row["transport"]["received_bytes"],
+            "cut_armed": rc_row["bpf"]["cut_armed"],
+            "cut_ack_drained": rc_row["bpf"]["cut_ack_drained"],
+            "ecn_ce_rx": rc_row["bpf"]["ecn_ce_rx"],
+            "cong_triggers": rc_row["bpf"]["cong_triggers"],
+            "out_of_sequence": rhw.get(
+                "out_of_seq_request", rhw.get("out_of_sequence", 0)
+            ),
+            "rcvd_seq_err": rhw.get("rcvd_seq_err", 0),
         }
     save(ROOT / "verification.json", verification)
     print("stage: overhead check", file=sys.stderr, flush=True)
@@ -2741,6 +3182,112 @@ def main():
                 ],
             ),
         ]
+    elif profile == "roce-smoke":
+        reps = 1
+        duration_ms = 3000
+        tcp_ccs = ["roce"]
+        schedule = [
+            (
+                "elephant-pairs",
+                "roce-write",
+                [
+                    "roce-1qp-static",
+                    "roce-1qp-per-packet",
+                    "roce-1qp-flowcut-64k",
+                    "roce-1qp-escape",
+                    "roce-4qp-static",
+                    "roce-4qp-flowcut-cnp",
+                    "roce-4qp-escape",
+                    "roce-8qp-flowcut-cnp",
+                ],
+            ),
+            (
+                "skewed-permutation",
+                "roce-write",
+                [
+                    "roce-1qp-static",
+                    "roce-1qp-flowcut-cnp",
+                    "roce-1qp-escape",
+                    "roce-4qp-flowcut-cnp",
+                    "roce-4qp-escape",
+                ],
+            ),
+            (
+                "ring",
+                "roce-allreduce-ring",
+                ["roce-1qp-static", "roce-4qp-flowcut-cnp", "roce-4qp-escape"],
+            ),
+            (
+                "skewed-permutation",
+                "roce-mixed-fct",
+                ["roce-1qp-static", "roce-4qp-flowcut-cnp", "roce-4qp-escape"],
+            ),
+        ]
+    elif profile == "campaign-roce":
+        reps = 3
+        duration_ms = 4000
+        tcp_ccs = ["roce"]
+        roce_core = [
+            "roce-1qp-static",
+            "roce-1qp-per-packet",
+            "roce-1qp-bytes-64k",
+            "roce-1qp-flowcut-64k",
+            "roce-1qp-flowcut-cnp",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-flowcut-cnp",
+            "roce-4qp-escape",
+            "roce-8qp-static",
+            "roce-8qp-flowcut-cnp",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("elephant-pairs", "roce-write", roce_core),
+            ("skewed-permutation", "roce-write", roce_core),
+        ]
+        if len(host_routers(manifest)) <= 16:
+            schedule.append(
+                (
+                    "all-pairs",
+                    "roce-write",
+                    [
+                        "roce-1qp-static",
+                        "roce-1qp-flowcut-cnp",
+                        "roce-1qp-escape",
+                        "roce-4qp-flowcut-cnp",
+                        "roce-4qp-escape",
+                    ],
+                )
+            )
+    elif profile == "campaign-roce-fct":
+        reps = 3
+        duration_ms = 5000
+        tcp_ccs = ["roce"]
+        roce_fct_t = [
+            "roce-1qp-static",
+            "roce-1qp-per-packet",
+            "roce-1qp-flowcut-cnp",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-flowcut-cnp",
+            "roce-4qp-escape",
+            "roce-8qp-flowcut-cnp",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("skewed-permutation", "roce-mixed-fct", roce_fct_t),
+            ("ring", "roce-allreduce-ring", roce_fct_t),
+            (
+                "skewed-permutation",
+                "roce-phase-shift",
+                [
+                    "roce-4qp-flowcut-cnp",
+                    "roce-4qp-escape",
+                    "roce-8qp-flowcut-cnp",
+                    "roce-8qp-escape",
+                ],
+            ),
+        ]
     elif profile == "full":
         reps = 2
         duration_ms = 3000
@@ -2820,7 +3367,7 @@ def main():
 
     rows = list(overhead_rows)
     for cc in tcp_ccs:
-        if len(tcp_ccs) > 1 or cc != "cubic":
+        if cc != "roce" and (len(tcp_ccs) > 1 or cc != "cubic"):
             set_host_tcp_cc(manifest, cc)
         for rep in range(reps):
             order = strategies if rep % 2 == 0 else list(reversed(strategies))
@@ -2854,6 +3401,14 @@ def main():
                             if f_at is not None:
                                 ftag = "-reconv" if f_reconv else "-blackhole"
                             label = f"{prefix}-{strat_name}-{pattern}-{workload}-{tname}{ftag}"
+                            cell_duration_ms = (
+                                max(duration_ms, 12000)
+                                if (
+                                    workload == "roce-phase-shift"
+                                    and cfg.get("durationMs") is None
+                                )
+                                else duration_ms
+                            )
                             rows.append(
                                 run_cell(
                                     manifest,
@@ -2866,7 +3421,7 @@ def main():
                                     workload,
                                     all_treatments[tname],
                                     generation,
-                                    duration_ms=duration_ms,
+                                    duration_ms=cell_duration_ms,
                                     tcp_cc=cc,
                                     initial_inp=initial,
                                     strategy_obj=strat_obj,
@@ -2878,12 +3433,15 @@ def main():
     save(
         ROOT / "results.json",
         {
+            "kernel_version": kernel_version,
             "config": cfg,
             "verification": verification,
             "measurements": rows,
         },
     )
-    (ROOT / "summary.md").write_text(format_summary(cfg, verification, rows))
+    (ROOT / "summary.md").write_text(
+        format_summary(cfg, verification, rows, kernel_version=kernel_version)
+    )
     print(f"PASS: {len(rows)} flowlet measurement cells completed", flush=True)
 
 
