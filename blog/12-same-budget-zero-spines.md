@@ -8,7 +8,7 @@ When you show [Part 11](11-rocev2-on-expanders.md) to a working datacenter netwo
    **(Short answer: there isn't one. Instead of spraying individual packets and reassembling them at the receiver, each RDMA connection stays on one path at a time and drains in-flight packets before moving.)**
 2. *"Okay, neat trick—but why wouldn't I just build a normal Leaf-Spine (Clos) network? What happens when you wire both networks with the **same cables**?"*
 
-For **Campaign 13** (`16` virtual-machine campaigns, `832` measurement cells), we stripped away the internal routing jargon and ran that exact comparison on `8`-rack and `16`-rack pods across heavy elephant transfers, skewed cluster shuffles, mixed `64 KB` RPCs, `Ring-AllReduce`, and `Mixture-of-Experts (MoE) All-to-All`.
+For **Campaign 13** (`16` virtual-machine campaigns, `832` measurement cells), we stripped away the internal routing jargon and ran that exact comparison on `8`-rack and `16`-rack pods across heavy elephant transfers, skewed cluster shuffles, mixed `64 KB` RPCs, `Ring-AllReduce`, and a synthetic skewed `All-to-All` proxy inspired by **Mixture-of-Experts (`MoE`)** LLM token routing (`MoE-8`).
 
 **Scope up front — Linux software RoCEv2 (`rdma_rxe`) in KVM:** Every measurement in this post comes from **Linux `7.3.7`’s software RoCEv2 driver (`rdma_rxe`) inside NixOS KVM virtual machines**:
 - **Switch-to-switch fabric links** are shaped at **`25 Mbit/s`** with `1 ms` per-hop delay, `64 KB` tail-drop `tbf` buffers, and `1 ms` `fq_codel` ECN marking.
@@ -101,7 +101,9 @@ Notice how cleanly those three regimes separate:
 - **Where the flat mesh topology itself wins (`MoE-8, 8 QPs`):** Both `Mesh ECMP` (`[1,209, 1,238] ms`) and `SprayPoint` (`[1,244, 1,254] ms`) finish ahead of `clos(16,4)` (`[1,311, 1,313] ms`).
 - **Where `clos(16,4)` still finishes first (`Ring-AllReduce` and `4`-QP shuffles):** SprayPoint substantially improves `4`-QP rings over `Mesh ECMP` (`2,728` vs. `3,942 ms`), but uniform `2`-hop spine symmetry keeps `clos(16,4)` ahead (`2,198 ms`).
 
-### 3.2 `MoE-8 All-to-All` Across All 5 Same-Cable Tiers (And Qualifying the Fan-In Hypothesis)
+### 3.2 Synthetic `MoE-8 All-to-All` Across All 5 Same-Cable Tiers (And Qualifying the Fan-In Hypothesis)
+
+> **What `"MoE-8"` is (and isn't):** **Mixture of Experts (`MoE`)** is the sparse neural-network design behind modern models like DeepSeek-V3 and Mixtral, where different racks host specialist "expert" sub-networks and every batch triggers a skewed `All-to-All` token shuffle toward popular ("hot") experts instead of a neat `Ring-AllReduce` circle. **`MoE-8` (`roce-moe-alltoall`) is our own CPU-only synthetic proxy** ([`nix/tests/flowlet.py`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/tests/flowlet.py), [`nix/flowlet/roce_bench.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/roce_bench.c))—not an external GPU suite like `nccl-tests` or `DeepEP`: each host writes to `k = min(8, N - 1)` peers over `6` rounds (`80 KiB` to one of `4` fixed hot racks vs. `32 KiB` to `k - 1` strided cold peers), synchronized per sender host at the end of each round (`moe_barrier_ms` = slowest flow's `6`-round completion, without a cross-host dispatch$\to$compute$\to$combine barrier).
 
 Across all five same-cable tiers (`n = 2` `[r0, r1]` barriers below), the flat mesh achieves a lower observed `MoE-8` barrier than same-cable Leaf-Spine:
 
