@@ -1085,6 +1085,252 @@ def write_report(out_dir: Path, report_path: Path):
                 )
         lines.append("")
 
+    # Campaign 13: Equivalent-Cost (Iso-Optics / Iso-Port / CapEx) RoCEv2 Showdown (8 -> 16 Nodes)
+    # Reference 400G RoCEv2 BoM:
+    #   Modular CapEx ($k) = 2.0 * switches + 0.4 * active_ports + 1.6 * fabric_links + 0.4 * hosts
+    #   Uniform-SKU CapEx ($k, 16-port commodity box @ $8k) = 8.0 * switches + 1.6 * fabric_links + 0.4 * hosts
+    c13_meta = {
+        "campaign-13-isocost-sp-8-d4": ("8h / 16L", "regular(8,4)", 8, 16, 8),
+        "campaign-13-isocost-clos-8-2": ("8h / 16L", "clos(8,2)", 10, 16, 8),
+        "campaign-13-isocost-sp-8-d6": ("8h / 24L", "regular(8,6)", 8, 24, 8),
+        "campaign-13-isocost-clos-8-3": ("8h / 24L", "clos(8,3)", 11, 24, 8),
+        "campaign-13-isocost-fattree-k4": (
+            "8h / 32L (3-tier)",
+            "fat-tree k=4",
+            20,
+            32,
+            8,
+        ),
+        "campaign-13-isocost-sp-16-d4": ("16h / 32L", "regular(16,4)", 16, 32, 16),
+        "campaign-13-isocost-clos-16-2": ("16h / 32L", "clos(16,2)", 18, 32, 16),
+        "campaign-13-isocost-sp-16-d6": ("16h / 48L", "regular(16,6)", 16, 48, 16),
+        "campaign-13-isocost-clos-16-3": ("16h / 48L", "clos(16,3)", 19, 48, 16),
+        "campaign-13-isocost-sp-16-d8": ("16h / 64L", "regular(16,8)", 16, 64, 16),
+        "campaign-13-isocost-clos-16-4": ("16h / 64L", "clos(16,4)", 20, 64, 16),
+    }
+
+    def c13_capex_k(sw, lnk, hosts):
+        ports = hosts + 2 * lnk
+        mod_k = 2.0 * sw + 0.4 * ports + 1.6 * lnk + 0.4 * hosts
+        box_k = 8.0 * sw + 1.6 * lnk + 0.4 * hosts
+        return ports, mod_k, box_k
+
+    c13_present = [k for k in c13_meta if k in data]
+    if c13_present:
+        lines += [
+            "## Campaign 13A — Equivalent-Cost Hardware Bill of Materials (`8` & `16` Hosts)",
+            "",
+            "Reference 400G RoCEv2 BoM: Modular CapEx = `$2.0k/switch + $0.4k/port + $1.6k/fabric-cable(2×optics) + $0.4k/host-DAC`; "
+            "Uniform-Box CapEx = `$8.0k/switch + $1.6k/fabric-cable + $0.4k/host-DAC`. Notice that at every matched `(H, L)` tier, "
+            "`regular(H, 2k)` uses **identical cables, transceivers, and total switch ports** as `clos(H, k)` while eliminating **`k` spine switches**.",
+            "",
+            "| Budget Tier | Fabric | Switches (Spines) | Cables (`2×` Optics) | Active Ports | Modular CapEx (`$k`) | Uniform-Box CapEx (`$k`) |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for cname in c13_present:
+            tier, fname, sw, lnk, hosts = c13_meta[cname]
+            ports, mod_k, box_k = c13_capex_k(sw, lnk, hosts)
+            spines = sw - hosts
+            lines.append(
+                f"| {tier} | {fname} | {sw} ({spines}) | {lnk} ({2 * lnk}) | {ports} | "
+                f"${mod_k:.1f}k | ${box_k:.1f}k |"
+            )
+        lines.append("")
+
+        # Paired head-to-head table across the 5 exact iso-cable tiers
+        c13_pairs = [
+            ("8h / 16L", "campaign-13-isocost-clos-8-2", "campaign-13-isocost-sp-8-d4"),
+            ("8h / 24L", "campaign-13-isocost-clos-8-3", "campaign-13-isocost-sp-8-d6"),
+            (
+                "16h / 32L",
+                "campaign-13-isocost-clos-16-2",
+                "campaign-13-isocost-sp-16-d4",
+            ),
+            (
+                "16h / 48L",
+                "campaign-13-isocost-clos-16-3",
+                "campaign-13-isocost-sp-16-d6",
+            ),
+            (
+                "16h / 64L",
+                "campaign-13-isocost-clos-16-4",
+                "campaign-13-isocost-sp-16-d8",
+            ),
+        ]
+        active_pairs = [
+            (tier, ck, sk) for tier, ck, sk in c13_pairs if ck in data and sk in data
+        ]
+        if active_pairs:
+            lines += [
+                "## Campaign 13B — Paired Iso-Cost Head-to-Head (`SprayPoint` vs. `Clos` at Same Cable/Optics/Port Budget)",
+                "",
+                "| Tier | Pattern / Workload | Treatment | `Clos` Goodput / Metric | `Expander + ECMP` | `SprayPoint (adp)` | `SprayPoint / Clos` | `SprayPoint` vs `Clos` (`Mbps/$10k` Box) |",
+                "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+            ]
+            for tier, ck, sk in active_pairs:
+                _, c_name, c_sw, c_lnk, c_h = c13_meta[ck]
+                _, s_name, s_sw, s_lnk, s_h = c13_meta[sk]
+                _, _, c_box_k = c13_capex_k(c_sw, c_lnk, c_h)
+                _, _, s_box_k = c13_capex_k(s_sw, s_lnk, s_h)
+
+                def _index_rows(cname):
+                    by_k = defaultdict(list)
+                    for row in data[cname]["measurements"]:
+                        if row["label"].startswith("overhead-"):
+                            continue
+                        by_k[
+                            (
+                                row["strategy"],
+                                row["pattern"],
+                                row["workload"],
+                                row["treatment"],
+                            )
+                        ].append(row)
+                    return by_k
+
+                c_map = _index_rows(ck)
+                s_map = _index_rows(sk)
+                cell_keys = sorted(
+                    {(pat, wl, tr) for (_, pat, wl, tr) in c_map}
+                    & {(pat, wl, tr) for (_, pat, wl, tr) in s_map}
+                )
+                for pat, wl, tr in cell_keys:
+                    c_rows = c_map.get(("spf_ecmp", pat, wl, tr), [])
+                    e_rows = s_map.get(("spf_ecmp", pat, wl, tr), [])
+                    sp_rows = s_map.get(("spraypoint_adp", pat, wl, tr), [])
+                    if not c_rows or not sp_rows:
+                        continue
+                    cg, _ = mean_std(
+                        [r["transport"]["received_bps"] / 1e6 for r in c_rows]
+                    )
+                    eg, _ = mean_std(
+                        [r["transport"]["received_bps"] / 1e6 for r in e_rows]
+                    )
+                    sg, _ = mean_std(
+                        [r["transport"]["received_bps"] / 1e6 for r in sp_rows]
+                    )
+                    c_eff = cg / (c_box_k / 10.0)
+                    s_eff = sg / (s_box_k / 10.0)
+                    if wl == "roce-allreduce-ring":
+                        cb, _ = mean_std(
+                            [r["transport"].get("ring_barrier_ms", 0.0) for r in c_rows]
+                        )
+                        eb, _ = mean_std(
+                            [r["transport"].get("ring_barrier_ms", 0.0) for r in e_rows]
+                        )
+                        sb, _ = mean_std(
+                            [
+                                r["transport"].get("ring_barrier_ms", 0.0)
+                                for r in sp_rows
+                            ]
+                        )
+                        c_str = f"{cg:.1f}M ({cb:.0f}ms)"
+                        e_str = f"{eg:.1f}M ({eb:.0f}ms)"
+                        s_str = f"{sg:.1f}M ({sb:.0f}ms)"
+                        ratio = (cb / sb) if sb > 0 else 0.0
+                        r_str = f"{ratio:.2f}× faster"
+                    elif wl == "roce-moe-alltoall":
+                        cb, _ = mean_std(
+                            [r["transport"].get("moe_barrier_ms", 0.0) for r in c_rows]
+                        )
+                        eb, _ = mean_std(
+                            [r["transport"].get("moe_barrier_ms", 0.0) for r in e_rows]
+                        )
+                        sb, _ = mean_std(
+                            [r["transport"].get("moe_barrier_ms", 0.0) for r in sp_rows]
+                        )
+                        c_str = f"{cg:.1f}M ({cb:.0f}ms)"
+                        e_str = f"{eg:.1f}M ({eb:.0f}ms)"
+                        s_str = f"{sg:.1f}M ({sb:.0f}ms)"
+                        ratio = (cb / sb) if sb > 0 else 0.0
+                        r_str = f"{ratio:.2f}× faster"
+                    elif wl == "roce-mixed-fct":
+                        cp99, _ = mean_std(
+                            [r["transport"].get("mice_fct_p99_ms", 0.0) for r in c_rows]
+                        )
+                        ep99, _ = mean_std(
+                            [r["transport"].get("mice_fct_p99_ms", 0.0) for r in e_rows]
+                        )
+                        sp99, _ = mean_std(
+                            [
+                                r["transport"].get("mice_fct_p99_ms", 0.0)
+                                for r in sp_rows
+                            ]
+                        )
+                        c_str = f"{cg:.1f}M (p99 {cp99:.1f}ms)"
+                        e_str = f"{eg:.1f}M (p99 {ep99:.1f}ms)"
+                        s_str = f"{sg:.1f}M (p99 {sp99:.1f}ms)"
+                        ratio = (sg / cg) if cg > 0 else 0.0
+                        r_str = f"{ratio:.2f}× goodput"
+                    else:
+                        c_str = f"{cg:.1f} Mbps"
+                        e_str = f"{eg:.1f} Mbps"
+                        s_str = f"{sg:.1f} Mbps"
+                        ratio = (sg / cg) if cg > 0 else 0.0
+                        r_str = f"{ratio:.2f}×"
+                    lines.append(
+                        f"| {tier} | `{pat}` / `{wl}` | `{tr}` | {c_str} | {e_str} | "
+                        f"**{s_str}** | **{r_str}** | {s_eff:.1f} vs {c_eff:.1f} ({(s_eff / c_eff if c_eff > 0 else 0.0):.2f}×/$) |"
+                    )
+            lines.append("")
+
+        lines += [
+            "## Campaign 13C — Full Equivalent-Cost RoCEv2 Measurements (`8` & `16` Hosts, incl. `fat-tree k=4`)",
+            "",
+            "| Tier | Fabric | Strategy | Pattern | Workload | Treatment | Goodput (Mbps) | Mbps/Switch | Mbps/Cable | Mbps/`$10k` (Mod / Box) | Barrier / Mice p99 | Peak Util | Seq NAKs | Adaptive Decay |",
+            "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |",
+        ]
+        for cname in c13_present:
+            tier, fname, sw, lnk, hosts = c13_meta[cname]
+            _, mod_k, box_k = c13_capex_k(sw, lnk, hosts)
+            groups = defaultdict(list)
+            for row in data[cname]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                key = (
+                    row["strategy"],
+                    row["pattern"],
+                    row["workload"],
+                    row["treatment"],
+                )
+                groups[key].append(row)
+            for key in sorted(groups):
+                rows = groups[key]
+                gm, _ = mean_std([r["transport"]["received_bps"] / 1e6 for r in rows])
+                um, _ = mean_std([r["links"]["peak_utilization"] for r in rows])
+                nak_m, _ = mean_std(
+                    [
+                        (r["transport"].get("roce_hw") or {}).get("rcvd_seq_err", 0)
+                        for r in rows
+                    ]
+                )
+                strat, pat, wl, tr = key
+                lat_col = "-"
+                if wl == "roce-allreduce-ring":
+                    bm, _ = mean_std(
+                        [r["transport"].get("ring_barrier_ms", 0.0) for r in rows]
+                    )
+                    lat_col = f"ring {bm:.0f}ms"
+                elif wl == "roce-moe-alltoall":
+                    mm, _ = mean_std(
+                        [r["transport"].get("moe_barrier_ms", 0.0) for r in rows]
+                    )
+                    lat_col = f"moe {mm:.0f}ms"
+                elif wl == "roce-mixed-fct":
+                    p99, _ = mean_std(
+                        [r["transport"].get("mice_fct_p99_ms", 0.0) for r in rows]
+                    )
+                    lat_col = f"p99 {p99:.1f}ms"
+                mod_eff = gm / (mod_k / 10.0)
+                box_eff = gm / (box_k / 10.0)
+                lines.append(
+                    f"| {tier} | {fname} | {strat} | {pat} | {wl} | {tr} | "
+                    f"{gm:.1f} | {gm / sw:.2f} | {gm / lnk:.2f} | "
+                    f"{mod_eff:.1f} / {box_eff:.1f} | {lat_col} | {um:.3f} | "
+                    f"{nak_m:.0f} | {fmt_adaptive(rows)} |"
+                )
+        lines.append("")
+
     report_path.write_text("\n".join(lines) + "\n")
     print(f"wrote {report_path} ({len(data)} campaigns)")
 

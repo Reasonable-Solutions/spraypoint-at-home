@@ -700,4 +700,63 @@ mod tests {
             preflight(&s, false).unwrap();
         }
     }
+
+    #[test]
+    fn campaign_13_isocost_8_to_16_profiles_preflight() {
+        // Exact iso-cable / iso-transceiver / iso-port pairs across 8-host and 16-host tiers:
+        // - 8 hosts, 16 links: regular(8,4) [8 sw, 16 lnk] vs clos(8,2) [10 sw, 16 lnk]
+        // - 8 hosts, 24 links: regular(8,6) [8 sw, 24 lnk] vs clos(8,3) [11 sw, 24 lnk]
+        // - 8 hosts, 32 links: fat-tree k=4 [20 sw, 32 lnk, 8 hosts]
+        // - 16 hosts, 32 links: regular(16,4) [16 sw, 32 lnk] vs clos(16,2) [18 sw, 32 lnk]
+        // - 16 hosts, 48 links: regular(16,6) [16 sw, 48 lnk] vs clos(16,3) [19 sw, 48 lnk]
+        // - 16 hosts, 64 links: regular(16,8) [16 sw, 64 lnk] vs clos(16,4) [20 sw, 64 lnk]
+        for (topo, routers, degree, p, h, exp_sw, exp_lnk, exp_hosts) in [
+            (
+                "regular", 8u32, 4u32, 1usize, 1usize, 8usize, 16usize, 8usize,
+            ),
+            ("clos", 8, 2, 1, 1, 10, 16, 8),
+            ("regular", 8, 6, 1, 1, 8, 24, 8),
+            ("clos", 8, 3, 1, 1, 11, 24, 8),
+            ("fat-tree", 4, 0, 1, 1, 20, 32, 8),
+            ("regular", 16, 4, 1, 2, 16, 32, 16),
+            ("clos", 16, 2, 1, 1, 18, 32, 16),
+            ("regular", 16, 6, 2, 2, 16, 48, 16),
+            ("clos", 16, 3, 1, 1, 19, 48, 16),
+            ("regular", 16, 8, 2, 2, 16, 64, 16),
+            ("clos", 16, 4, 1, 1, 20, 64, 16),
+        ] {
+            let spec: Spec = serde_json::from_value(serde_json::json!({
+                "source": {
+                    "kind": "generated",
+                    "topology": topo,
+                    "routers": routers,
+                    "degree": degree,
+                    "seed": 1,
+                    "p": p,
+                    "h": h,
+                    "levels": 1
+                },
+                "flows_per_pair": 2,
+                "check_failures": false
+            }))
+            .unwrap();
+            let s = scenario(&spec).unwrap();
+            let mf = layout(&s, 2).unwrap();
+            assert_eq!(
+                mf.routers.len(),
+                exp_sw,
+                "{topo} {routers}/{degree} switches"
+            );
+            assert_eq!(mf.links.len(), exp_lnk, "{topo} {routers}/{degree} links");
+            assert_eq!(
+                mf.routers
+                    .iter()
+                    .filter(|r| r.host_namespace.is_some())
+                    .count(),
+                exp_hosts,
+                "{topo} {routers}/{degree} hosts"
+            );
+            preflight(&s, false).unwrap();
+        }
+    }
 }

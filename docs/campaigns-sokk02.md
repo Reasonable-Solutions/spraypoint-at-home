@@ -1,11 +1,12 @@
-# `sokk-02` 52-Campaign Real-Kernel Evaluation Report
+# `sokk-02` & Local KVM 63-Campaign Real-Kernel Evaluation Report
 
-This document summarizes the 52-campaign real-kernel evaluation suite executed
-on `sokk-02` (32-thread Xeon, 256 GiB RAM, NixOS KVM) covering Linux 6.18 and
-Linux 7.3.7 host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux MPTCP + IBTA
-RoCEv2 (`rdma_rxe`) over unweighted, hop-class-normalized `NHA_GROUP`-weighted,
-and router-local adaptive `spraypointd` router FIBs. **All 52 / 52 campaigns
-passed.**
+This document summarizes the 63-campaign real-kernel evaluation suite executed
+across `sokk-02` (32-thread Xeon, 256 GiB RAM) and local NixOS KVM VMs covering
+Linux 6.18 and Linux 7.3.7 host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux
+MPTCP + IBTA RoCEv2 (`rdma_rxe`) over unweighted, hop-class-normalized
+`NHA_GROUP`-weighted, sub-quantum-pruned (`prune_subquantum`), and router-local
+adaptive `spraypointd` router FIBs. **All 63 / 63 full campaigns (plus 5 / 5
+Campaign 12 mega-scale smoke VMs) passed.**
 
 See [flowlets.md](flowlets.md) for the dataplane architecture and confounder
 controls, [literature.md](literature.md) for the motivating papers, and
@@ -14,6 +15,8 @@ controls, [literature.md](literature.md) for the motivating papers, and
 [run-sokk02-batch-a.sh](../scripts/run-sokk02-batch-a.sh) /
 [run-sokk02-batch-b.sh](../scripts/run-sokk02-batch-b.sh) /
 [run-sokk02-roce.sh](../scripts/run-sokk02-roce.sh) /
+[run-epyc-c12.sh](../scripts/run-epyc-c12.sh) /
+[run-local-c13.sh](../scripts/run-local-c13.sh) /
 [aggregate_campaigns.py](../scripts/aggregate_campaigns.py) for the runner and
 aggregator scripts.
 
@@ -21,13 +24,13 @@ aggregator scripts.
 
 ## Executive Summary & Architectural Rules
 
-Across 52 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
+Across 63 independent KVM campaigns spanning 5 graph seeds, 5 topology families,
 fabrics up to **128 routers / 384 fabric links / 256 network namespaces in one
-VM**, mixed RPC mice + elephants, Ring-AllReduce barriers, mid-flow link
-failures, AQM/high-BDP sweeps, hop-class-normalized `NHA_GROUP` WCMP sweeps,
-router-local loop-free adaptive decay across live 3-phase workload shifts, and
-in-order IBTA RoCEv2 (`rdma_rxe`) on Linux `7.3.7`, nine clear engineering
-conclusions emerge:
+VM**, mixed RPC mice + elephants, Ring-AllReduce and sharded MoE All-to-All
+barriers, mid-flow link failures, AQM/high-BDP sweeps, hop-class-normalized
+`NHA_GROUP` WCMP sweeps, router-local loop-free adaptive decay across live
+3-phase workload shifts, and equivalent-cost IBTA RoCEv2 (`rdma_rxe`) topology
+showdowns on Linux `7.3.7`, ten clear engineering conclusions emerge:
 
 1. **Use ECN-triggered FlowCut (`flowcut-ecn-only` or `flowcut-ecn-25ms`) as the
    default host dataplane.**
@@ -139,10 +142,34 @@ conclusions emerge:
      the **`#1` mixed goodput + 64 KB mouse p99 FCT (`188.7 Mbps`, `166.5 ms` vs.
      `175.1–215.6 ms` SPF)**—while pinned `4qp-static` remains `14%–17%` faster
      than `4qp-escape` on pure continuous bulk `roce-write`.
+10. **At equivalent cable/transceiver/port CapEx (`clos(H, k)` vs. `regular(H, 2k)`),
+    SprayPoint eliminates all `k` spine chassis, beats 3-tier `fat-tree k=4` by
+    `1.7×–2.1×` raw (`3.4×–4.3×/$`), wins sharded `MoE-8 All-to-All` across every
+    tier (`1.05×–1.43×` faster, `1.16×–1.66×/$`), and crosses over 2-tier Clos by
+    `d = 6–8`.**
+   - `clos(H, k)` and `regular(H, 2k)` use the **exact same $Hk$ cables ($2Hk$
+     transceivers) and $H + 2Hk$ active ports**, while `regular(H, 2k)` removes
+     all $k$ spine switches (`$16k–$32k` lower box CapEx) and doubles per-rack
+     fabric fan-in radix ($2k$ direct links vs. $k$ spine downlinks).
+   - Against small-radix 3-tier `fat-tree k=4` (`20` 4-port switches, `32` cables,
+     `$214.4k` Box), `regular(8,4)` (`8` switches, `16` cables, `$92.8k` Box) +
+     `spraypoint_adp` is **`1.65×` faster on `MoE-8` (`3.41×/$`; `2.12×` faster /
+     `3.71×/$` at `regular(8,6)`)**, **`1.69×` higher on `skewed-permutation`
+     (`3.92×/$`)**, and **`+74%` higher mixed goodput with `-31%` lower mouse
+     `p99` FCT** at less than half the hardware cost.
+   - At `16h / 64L` (`regular(16,8)` `$236.8k` vs. `clos(16,4)` `$268.8k`),
+     `spraypoint_adp` beats `clos(16,4)` outright on `elephant-4` (`113.1` vs.
+     `108.2 Mbps` `4qp-static`, **`1.19×/$`** vs. `63.3 Mbps` expander `spf_ecmp`
+     — a **`+79%` pure SprayPoint routing gain**), `moe-8` (`1,249` vs. `1,312 ms`,
+     **`1.17×/$`**), `skewed-permutation` `8qp-escape` (`241.5` vs. `225.5 Mbps`,
+     **`1.22×/$`**), and `mixed-fct` (`174.3` vs. `167.1 Mbps`, **`1.18×/$`**),
+     while matching `1qp` `skewed-permutation` (`271.4` vs. `271.8 Mbps`,
+     **`1.13×/$`**) and `1qp` `Ring-AllReduce` (`2,001` vs. `1,896 ms`,
+     **`1.08×/$`**).
 
 ---
 
-## Campaign Scoreboard (52 / 52 PASSED)
+## Campaign Scoreboard (63 / 63 PASSED + 5 / 5 C12 Smokes)
 
 | Suite | Campaigns | Config | Status |
 | :--- | :---: | :--- | :---: |
@@ -157,6 +184,8 @@ conclusions emerge:
 | **C9 — Class-normalized WCMP & 5-seed** | 10 | `nd{2,3,4,6,8,16}` vs `u252_d4` & `d4` on `16/6` + `32/{4,6,8}`, `fct-norm-16`, and $K=5$ seeds $\times$ 3 reps | **10 / 10 PASS** |
 | **C10 — Router-local adaptive decay** | 8 | `spraypoint_ad` (`[2..16]`) & `ad12` (`[2..12]`): 3-phase `phaseshift-16`, $K=3$ seeds $\times$ 3 reps, `fct-16`, and `32-d{4,6,8}` | **8 / 8 PASS** |
 | **C11 — RoCEv2 (`rdma_rxe`, Linux `7.3.7`)** | 5 | `regular/16/6` ($K=3$ seeds $\times$ 3 reps + `roce-fct-16`) & `regular/32/6`: `1/4/8 QP` static, BTH `flowcut-cnp`, & zero-gap `escape` | **5 / 5 PASS** |
+| **C12 — Mega-scale EPYC smokes (`prune_subquantum`)** | 5 (smokes) | `prune_subquantum` (`spraypoint_adp`), batched `ip/tc` bringup, `roce-moe-alltoall` (`64r` smoke + `radix-moe` + `levels=2` + `clos` smoke) | **5 / 5 PASS** |
+| **C13 — Equivalent-cost RoCEv2 showdown (`8` & `16` hosts)** | 11 | `regular(8,{4,6})` vs `clos(8,{2,3})` & `fat-tree k=4` (25M); `regular(16,{4,6,8})` vs `clos(16,{2,3,4})` (20M), `672` cells | **11 / 11 PASS** |
 
 ### Real-Kernel Engineering Lessons Encountered & Fixed During Execution
 
@@ -615,6 +644,102 @@ placement remain open physical-testbed work):
 
 ---
 
+## Campaign 12 (Mega-Scale Infrastructure & 5 / 5 Smokes) & Campaign 13 — Equivalent-Cost RoCEv2 Showdown (`8` & `16` Hosts, 11 / 11 PASSED)
+
+Campaign 12 introduced sub-quantum detour pruning (`prune_subquantum` /
+`spraypoint_adp`, dropping `NHA_GROUP` members whose unrounded share falls below
+half a bucket quantum so sparse `regular(N, 4..8)` graphs up to `256` switches
+stay Shortest-Path-pure at rest), batched `ip -batch` / `tc -batch` + threaded
+namespace bringup, and synchronized sharded `roce-moe-alltoall` (`moe-8` hot
+experts). All 5 Campaign 12 KVM smoke VMs (`vm-flowlet-smoke`,
+`campaign-12-smoke-radix-moe`, `campaign-12-smoke-levels2`,
+`campaign-12-smoke-scale-64`, `campaign-12-smoke-clos`) passed on Linux `7.3.7` +
+`rdma_rxe`.
+
+Campaign 13 (`campaign-roce-isocost`, 11 VMs, `672` real-kernel RoCEv2 cells, 2
+interleaved reps/cell) then answered the direct hardware-budget question on `8`
+and `16` hosts: **for a fixed cable/optics/port budget, how does a 2-tier Folded
+Clos (`clos(H, k)`) or 3-tier Fat-Tree (`fat-tree k=4`) compare against the
+same-cost SprayPoint expander (`regular(H, 2k)`)?**
+
+### Hardware Conservation Identity & Reference 400G CapEx
+
+For $H$ single-host racks and $L = Hk$ fabric cables ($2Hk$ optical
+transceivers):
+
+- `clos(H, k)` requires **$H + k$ switches** ($H$ leaves + $k$ spines of radix
+  $H$), $Hk$ cables, and $H + 2Hk$ active ports ($k$ uplinks/rack).
+- `regular(H, 2k)` requires **$H$ switches ($0$ spines — $k$ fewer chassis)**,
+  the **exact same $Hk$ cables ($2Hk$ optics)**, and the **exact same $H + 2Hk$
+  active ports**, while giving every rack **$2k$ direct fabric links** ($2\times$
+  burst/fan-in radix).
+
+| Budget Tier | Fabric | Switches (Spines) | Cables (`2×` Optics) | Active Ports | Modular CapEx (`$k`) | Uniform-Box CapEx (`$k`) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `8h / 16L` | `regular(8,4)` | `8 (0)` | `16 (32)` | `40` | `$60.8k` | `$92.8k` |
+| `8h / 16L` | `clos(8,2)` | `10 (2)` | `16 (32)` | `40` | `$64.8k` | `$108.8k` |
+| `8h / 24L` | `regular(8,6)` | `8 (0)` | `24 (48)` | `56` | `$80.0k` | `$105.6k` |
+| `8h / 24L` | `clos(8,3)` | `11 (3)` | `24 (48)` | `56` | `$86.0k` | `$129.6k` |
+| `8h / 32L (3-tier)` | `fat-tree k=4` | `20 (12)` | `32 (64)` | `72` | `$123.2k` | `$214.4k` |
+| `16h / 32L` | `regular(16,4)` | `16 (0)` | `32 (64)` | `80` | `$121.6k` | `$185.6k` |
+| `16h / 32L` | `clos(16,2)` | `18 (2)` | `32 (64)` | `80` | `$125.6k` | `$201.6k` |
+| `16h / 48L` | `regular(16,6)` | `16 (0)` | `48 (96)` | `112` | `$160.0k` | `$211.2k` |
+| `16h / 48L` | `clos(16,3)` | `19 (3)` | `48 (96)` | `112` | `$166.0k` | `$235.2k` |
+| `16h / 64L` | `regular(16,8)` | `16 (0)` | `64 (128)` | `144` | `$198.4k` | `$236.8k` |
+| `16h / 64L` | `clos(16,4)` | `20 (4)` | `64 (128)` | `144` | `$206.4k` | `$268.8k` |
+
+### Key Empirical Findings (`672` Linux `7.3.7` + `rdma_rxe` RoCEv2 Cells)
+
+1. **Against 3-tier `fat-tree k=4` (same small 4-port switch radix, `8` hosts),
+   SprayPoint wins by `1.7×–2.1×` raw and `3.4×–4.3×` per dollar:**
+   - `fat-tree k=4` (`20` switches, `32` cables, `$214.4k` Box) burns `2.5×` the
+     switches and `2×` the cables on `4`-hop core hairpins: `regular(8,4)`
+     (`$92.8k` Box) + `spraypoint_adp` beats it on `moe-8` (`1,129` vs.
+     `1,864 ms`, **`1.65×` faster / `3.41×/$`**; `regular(8,6)` hits `881 ms` =
+     **`2.12×` faster / `3.71×/$`**), `skewed-permutation` (`140.7` vs.
+     `83.3 Mbps`, **`1.69×` raw / `3.92×/$`**; `177.4 Mbps` at `regular(8,6)`),
+     and `roce-mixed-fct` (`106.9 Mbps / p99 210.9 ms` at `regular(8,6)` vs.
+     `61.6 Mbps / p99 303.8 ms` — **`+74%` goodput & `-31%` tail p99** at half
+     the cost).
+2. **Sharded `MoE-8 All-to-All` (hot-expert fan-in) wins on SprayPoint across all
+   5 iso-optics tiers (`1.05×–1.43×` faster barrier, `1.16×–1.66×/$`):**
+   - Because `regular(H, 2k)` gives hot-expert switches `$2k$` direct ingress
+     links instead of `$k$` spine downlinks: `8h/16L` **`1,129` vs. `1,512 ms`
+     (`1.34×` faster, `1.47×/$`, `8qp-escape`)**; `8h/24L` **`1,016` vs.
+     `1,450 ms` (`1.43×` faster, `1.66×/$`, `4qp-static`)** and `881` vs.
+     `1,166 ms` (`8qp-escape`); `16h/32L` **`2,290` vs. `2,750 ms` (`1.20×`
+     faster, `1.28×/$`, `1qp`)** and `1,851` vs. `2,000 ms` (`4qp-static`);
+     `16h/48L` **`1,810` vs. `2,082 ms` (`1.15×` faster, `1qp`)** and **`1,356`
+     vs. `1,462 ms` (`1.08×` faster, `1.22×/$`, `8qp-escape`)**; `16h/64L`
+     **`1,249` vs. `1,312 ms` (`1.05×` faster, `1.17×/$`, `8qp-escape`)**.
+3. **Radix crossover on `16` hosts (`d = 4 -> 6 -> 8`) & true iso-dollar box
+   match (`~$236k`):**
+   - At sparse `d = 4` (`16h/32L`), `clos(16,2)` (using `16`-port spines) still
+     leads on uniform 2-hop permutations (`290.5` vs. `210.1 Mbps` `4qp`) and
+     topology-blind `0->1->...->15` `Ring-AllReduce` (`2,225` vs. `4,790 ms`,
+     highlighting the value of topology-aware Hamiltonian ring ordering on sparse
+     expanders).
+   - By `d = 8` (`16h/64L`: `regular(16,8)` vs. `clos(16,4)`), `53%` of pairs are
+     `1`-hop neighbors (`1.47` mean hops vs. `2.00` Clos hops), and
+     `spraypoint_adp` beats `clos(16,4)` on `elephant-4` (`113.1` vs.
+     `108.2 Mbps` `4qp-static`, **`1.19×/$`** while expander `spf_ecmp` stalls at
+     `63.3 Mbps` — **`+79%` pure SprayPoint gain**; `74.9` vs. `68.7 Mbps` `1qp`,
+     **`1.24×/$`**), `skewed-permutation` `8qp-escape` (`241.5` vs. `225.5 Mbps`,
+     **`1.22×/$`**), and `mixed-fct` `4qp-static` (`174.3` vs. `167.1 Mbps`,
+     **`1.18×/$`**, `p99 191.6` vs. `187.9 ms`), while tying `1qp`
+     `skewed-permutation` (`271.4` vs. `271.8 Mbps`, **`1.13×/$`**) and `1qp`
+     `Ring-AllReduce` (`2,001` vs. `1,896 ms`, **`1.08×/$`**; and on
+     `regular(8,6)` vs. `clos(8,3)`, `1qp` `Ring-AllReduce` hits **`1,445` vs.
+     `2,080 ms` = `1.44×` faster, `1.66×/$`**).
+   - At the **exact same `~$236k` uniform-box budget** (`regular(16,8)` `$236.8k`
+     vs. `clos(16,3)` `$235.2k`), `regular(16,8)` + `spraypoint_adp` beats
+     `clos(16,3)` across `elephant-4` (`113.1` vs. `105.9 Mbps`), `moe-8`
+     (`1,249–1,408 ms` vs. `1,462–1,637 ms`, **`1.16×–1.22×` faster**), and
+     `1qp`/`8qp` `skewed-permutation` (`271.4` vs. `262.5 Mbps`) while matching
+     mouse `p99` FCT (`191.6` vs. `188.4 ms`).
+
+---
+
 ## Reproducing
 
 Run any single campaign via Nix:
@@ -632,6 +757,9 @@ nix build .#campaign-9-sweep-32-d8 -L
 nix build .#campaign-10-adaptive-phaseshift-16 -L
 nix build .#campaign-11-roce-seed1 -L
 nix build .#campaign-11-roce-fct-16 -L
+nix build .#campaign-12-smoke-scale-64 -L
+nix build .#campaign-13-isocost-sp-16-d8 -L
+nix build .#campaign-13-isocost-clos-16-4 -L
 ```
 
 Or run the wave schedulers and aggregate all results into a unified Markdown
@@ -643,5 +771,7 @@ report:
 ./scripts/run-sokk02-batch-a.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 ./scripts/run-sokk02-batch-b.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 ./scripts/run-sokk02-roce.sh /path/to/repo /var/lib/spraypoint-campaigns/results
+./scripts/run-local-c13.sh /path/to/repo /var/lib/spraypoint-campaigns/results
+./scripts/run-epyc-c12.sh /path/to/repo /var/lib/spraypoint-campaigns/results
 python3 scripts/aggregate_campaigns.py /var/lib/spraypoint-campaigns/results CAMPAIGN_REPORT.md
 ```

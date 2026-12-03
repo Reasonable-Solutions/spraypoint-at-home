@@ -1784,7 +1784,7 @@ def run_cell(
             ring_chunk = (
                 131072
                 if duration_ms <= 3000
-                else (262144 if len(routers) >= 64 else 524288)
+                else (262144 if (len(routers) >= 64 or duration_ms <= 4500) else 524288)
             )
             for dst, _heavy in my_pairs:
                 flow_specs.append(
@@ -3523,6 +3523,34 @@ def main():
                 ],
             ),
         ]
+    elif profile == "campaign-roce-isocost":
+        reps = 2
+        duration_ms = 3000
+        tcp_ccs = ["roce"]
+        isocost_t = [
+            "roce-1qp-static",
+            "roce-1qp-escape",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-escape",
+        ]
+        isocost_coll_t = [
+            "roce-1qp-static",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("elephant-4", "roce-write", isocost_t),
+            ("skewed-permutation", "roce-write", isocost_t),
+            ("ring", "roce-allreduce-ring", isocost_coll_t),
+            ("moe-8", "roce-moe-alltoall", isocost_coll_t),
+            (
+                "skewed-permutation",
+                "roce-mixed-fct",
+                ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
+            ),
+        ]
     elif profile == "full":
         reps = 2
         duration_ms = 3000
@@ -3642,7 +3670,20 @@ def main():
                                     workload == "roce-phase-shift"
                                     and cfg.get("durationMs") is None
                                 )
-                                else duration_ms
+                                else (
+                                    max(duration_ms, 4500)
+                                    if (
+                                        profile == "campaign-roce-isocost"
+                                        and workload
+                                        in (
+                                            "roce-allreduce-ring",
+                                            "roce-moe-alltoall",
+                                            "roce-mixed-fct",
+                                        )
+                                        and cfg.get("durationMs") is None
+                                    )
+                                    else duration_ms
+                                )
                             )
                             rows.append(
                                 run_cell(
