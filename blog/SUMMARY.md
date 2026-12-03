@@ -13,3 +13,4 @@
 - [Killing the Hop Tax (128 Routers & NHA_GROUP WCMP)](09-killing-the-hop-tax.md)
 - [Breaking the Static WCMP Pareto Wall (Normalized & Adaptive Decay)](10-adaptive-wcmp.md)
 - [RoCEv2 on Flat Expanders (Linux 7.3, rdma_rxe, Multi-QP & Escape)](11-rocev2-on-expanders.md)
+- [Same Cables, Zero Spines (Leaf-Spine vs. SprayPoint at the Same Budget)](12-same-budget-zero-spines.md)

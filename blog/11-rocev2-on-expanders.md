@@ -1,6 +1,6 @@
 # Part 11: RoCEv2 on Flat Expanders — Linux 7.3, `rdma_rxe`, BTH PSN FlowCut, and Why Packet Spraying Collapses Go-Back-N
 
-*Part 11 of [SprayPoint at Home](./). Previous: [Part 10: Breaking the Static WCMP Pareto Wall](10-adaptive-wcmp.md).*
+*Part 11 of [SprayPoint at Home](./). Previous: [Part 10: Breaking the Static WCMP Pareto Wall](10-adaptive-wcmp.md). Next: [Part 12: Same Cables, Zero Spines](12-same-budget-zero-spines.md).*
 
 [Part 10](10-adaptive-wcmp.md) ended with a software recipe that finally felt complete—*for TCP and MPTCP*. Over forty-seven real-kernel KVM campaigns, router-local adaptive `NHA_GROUP` decay (`spraypoint_ad`) paired with shallow `fq_codel` ECN and `tc` eBPF `FlowCut` erased SprayPoint’s diffuse hop tax while unlocking `1.6×–3.0×` single-pair MPTCP elephant breakouts.
 

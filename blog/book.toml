@@ -1,6 +1,6 @@
 [book]
 authors = ["Carl Hedgren"]
-description = "An 11-part research log investigating AWS SprayPoint routing outside its asymptotic datacenter regime"
+description = "A 12-part research log investigating AWS SprayPoint routing outside its asymptotic datacenter regime"
 language = "en"
 src = "."
 title = "SprayPoint at Home"
