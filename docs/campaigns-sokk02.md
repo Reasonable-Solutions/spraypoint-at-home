@@ -143,37 +143,41 @@ topology showdowns on Linux `7.3.7`, ten clear engineering conclusions emerge:
      `175.1–215.6 ms` SPF)**—while pinned `4qp-static` remains `14%–17%` faster
      than `4qp-escape` on pure continuous bulk `roce-write`.
 10. **At the same cable/transceiver/port count (`clos(H, k)` vs. `regular(H, 2k)`)
-    in Linux software RoCEv2 (`rdma_rxe`) KVM, SprayPoint eliminates all `k`
-    spine chassis, beats a 4-port 3-tier `fat-tree k=4` by `1.5×–2.1×` raw
-    goodput (`3.4×–4.3×` goodput/$), wins sharded `MoE-8 All-to-All` across every
-    tier (`1.05×–1.43×` faster barrier, `1.14×–1.66×` goodput/$), and crosses
-    over 2-tier Clos by `d = 6–8`.**
+    in Linux software RoCEv2 (`rdma_rxe`) KVM, the three-way comparison cleanly
+    separates SprayPoint routing gain, flat-mesh topology gain, and 2-tier Clos’s
+    remaining ring/shuffle boundary.**
    - `clos(H, k)` and `regular(H, 2k)` use the **exact same $Hk$ cables ($2Hk$
      transceivers) and $H + 2Hk$ active ports**, while `regular(H, 2k)` removes
-     all $k$ spine switches and doubles per-rack fabric fan-in radix ($2k$ direct
-     links vs. $k$ spine downlinks).
-   - Against a 4-port 3-tier `fat-tree k=4` (`20` 4-port switches, `32` cables,
-     `$214.4k` illustrative uniform-box), 5-port `regular(8,4)` (`8` switches:
-     `1` host + `4` fabric ports, `16` cables, `$92.8k` box) + `spraypoint_adp`
-     is **`1.65×` faster on `MoE-8` (`74.6` vs. `50.5 Mbps` = `3.41×` goodput/$)**,
-     **`1.69×` higher on `skewed-permutation` (`3.90×` goodput/$)**, and **`+64%`
-     higher mixed goodput with `-15%` lower mouse `p99` (`257.6` vs. `303.8 ms`)**;
-     7-port `regular(8,6)` (`8` switches: `1` host + `6` fabric ports, `24`
-     cables, `$105.6k` box) reaches **`2.12×` faster `MoE-8` (`3.71×` goodput/$)**
-     and **`+74%` mixed goodput with `-31%` lower mouse `p99` (`210.9 ms`)**.
-   - At `16h / 64L` (`regular(16,8)` vs. `clos(16,4)`, both `64` cables),
-     `spraypoint_adp` beats `clos(16,4)` on `elephant-4` (`113.1` vs.
-     `108.2 Mbps` `4qp-static`, **`1.19×` goodput/$** vs. `63.3 Mbps` expander
-     `spf_ecmp` — a **`+79%` pure SprayPoint routing gain**), `moe-8` (`1,249`
-     vs. `1,312 ms`, `154.4` vs. `149.2 Mbps`, **`1.17×` goodput/$**),
-     `skewed-permutation` `8qp-escape` (`241.5` vs. `225.5 Mbps`, **`1.22×`
-     goodput/$**), and `mixed-fct` (`174.3` vs. `167.1 Mbps`, **`1.18×`
-     goodput/$**), while matching `1qp` `skewed-permutation` (`271.4` vs.
-     `271.8 Mbps`) and `1qp` `Ring-AllReduce` (`2,001` vs. `1,896 ms`). At sparse
-     `d = 4` (`regular(16,4)`), ordering `Ring-AllReduce` along a verified 1-hop
-     Hamiltonian cycle (`0→3→4→6→1→14→8→7→11→9→15→12→13→5→2→10→0`) cuts fabric
-     hop work by `50%` and barrier time from `4.35–5.49 s` to `2.46–2.95 s`,
-     closing most—though not all—of the gap to `clos(16,2)` (`2.23–2.67 s`).
+     all $k$ spine switches and doubles rack-facing fabric ingress capacity
+     ($2k \times 25\text{ Mbit/s}$ vs. $k \times 25\text{ Mbit/s}$ feeding an
+     unshaped host-rack `veth`).
+   - On `16h / 64L` (`regular(16,8)` vs. `clos(16,4)`, `n = 2` interleaved
+     repeats `[r0, r1]`): `spraypoint_adp` isolates a **`+79%` non-overlapping
+     routing gain** on `elephant-4` `4qp-static` (`113.1 Mbps` `[116.2, 110.0]`
+     vs. `63.3 Mbps` `[64.7, 61.9]` on `regular(16,8)` `spf_ecmp`), overlapping
+     `clos(16,4)` (`108.2 Mbps` `[98.8, 117.7]`, `1.19×` goodput/$); on `moe-8`
+     `8qp-escape`, **the flat mesh beats `clos(16,4)` (`1,312 ms` `[1,311, 1,313]`)
+     under either routing policy** (`spf_ecmp` `1,224 ms` `[1,209, 1,238]`,
+     `spraypoint_adp` `1,249 ms` `[1,244, 1,254]`); on `Ring-AllReduce`,
+     `spraypoint_adp` cuts `regular(16,8)` `spf_ecmp`’s `4qp-static` barrier by
+     `31%` (`2,728` vs. `3,942 ms`), while `clos(16,4)` still finishes first
+     (`2,198 ms` `4qp`, `1,896` vs. `2,001 ms` `1qp`).
+   - At sparse `d = 4` (`regular(16,4)`, `16h / 32L`), changing *only* the
+     `Ring-AllReduce` rank order to a verified 1-hop Hamiltonian cycle
+     (`0→3→4→6→1→14→8→7→11→9→15→12→13→5→2→10→0`) cuts fabric hop work roughly in
+     half (`112 → 56 MB` `spf_ecmp` `1qp`, `165 → 79 MB` `spraypoint_adp`
+     `4qp-escape`) and **closes `76%–89%` of the original barrier-time gap**
+     (`4,354 → 2,464 ms` `spf_ecmp` `1qp`; `4,886 → 2,940 ms` `spraypoint_adp`
+     `4qp-escape`; `4,782 → 2,954 ms` `4qp-static`), while `clos(16,2)` retains
+     a **`7%–27%` lead** (`2,225–2,673 ms`, including `2,318` vs. `2,940 ms` on
+     `4qp-escape`).
+   - Under the secondary `1`-host-per-rack-switch constraint where `8` separate
+     edge switches exceed a 4-port spine’s radix and force a 3-tier `fat-tree
+     k=4` (`20` 4-port switches, `32` cables, `$214.4k` box), 5-port
+     `regular(8,4)` (`$92.8k` box) delivers `1.65×` faster `MoE-8` (`3.41×`
+     goodput/$) and `-15%` mouse `p99` (`257.6` vs. `303.8 ms`), while 7-port
+     `regular(8,6)` (`$105.6k` box) reaches `2.12×` faster `MoE-8` (`3.71×`
+     goodput/$) and `-31%` mouse `p99` (`210.9 ms`).
 
 ---
 
@@ -696,70 +700,83 @@ evaluated two distinct comparisons on `8` and `16` hosts:
 | `16h / 64L` | `regular(16,8)` | `16 (0)` | `9p (1 host + 8 fab)` | `64 (128)` | `144` | `$198.4k` | `$236.8k` |
 | `16h / 64L` | `clos(16,4)` | `20 (4)` | `5p leaf / 16p spine` | `64 (128)` | `144` | `$206.4k` | `$268.8k` |
 
-### Key Empirical Findings (`832` Linux `7.3.7` Software `rdma_rxe` KVM Cells)
+### Key Empirical Findings (`832` Linux `7.3.7` Software `rdma_rxe` KVM Cells, `n = 2` Interleaved Repeats)
 
-1. **Against a 4-port 3-tier `fat-tree k=4` (`20` 4p switches, `32` cables,
-   `$214.4k` box), 5-port `regular(8,4)` (`$92.8k`) and 7-port `regular(8,6)`
-   (`$105.6k`) win by `1.48×–2.13×` raw goodput (`3.4×–4.3×` goodput/$):**
-   - **5-port `regular(8,4)` (`1` host + `4` fabric ports, `16` cables, `$92.8k`
-     box):** `moe-8` `8qp-escape` `1,129` vs. `1,864 ms` (`74.6` vs. `50.5 Mbps` =
-     **`1.65×` faster barrier, `3.41×` goodput/$**); `skewed-permutation`
-     `4qp-static` `140.7` vs. `83.3 Mbps` (**`1.69×` raw, `3.90×` goodput/$**);
-     `roce-mixed-fct` `4qp-escape` `100.9` vs. `61.6 Mbps` (**`+64%` goodput,
-     `3.78×` goodput/$**) with **`257.6` vs. `303.8 ms` mouse `p99` (`-15%`)**.
-   - **7-port `regular(8,6)` (`1` host + `6` fabric ports, `24` cables, `$105.6k`
-     box):** `moe-8` `8qp-escape` `881` vs. `1,864 ms` (`92.2` vs. `50.5 Mbps` =
-     **`2.12×` faster barrier, `3.71×` goodput/$**); `skewed-permutation`
-     `4qp-static` `177.4` vs. `83.3 Mbps` (**`2.13×` raw, `4.32×` goodput/$**);
-     `roce-mixed-fct` `4qp-escape` `106.9` vs. `61.6 Mbps` (**`+74%` goodput,
-     `3.52×` goodput/$**) with **`210.9` vs. `303.8 ms` mouse `p99` (`-31%`)**.
-2. **Sharded `MoE-8 All-to-All` (hot-expert fan-in) wins on SprayPoint across all
-   5 same-cable tiers (`1.05×–1.43×` faster barrier, `1.14×–1.66×` goodput/$):**
-   - `8h/16L` (`8qp-escape`): `1,129` vs. `1,512 ms` (`74.6` vs. `59.6 Mbps` =
-     **`1.34×` faster, `1.47×` goodput/$**, `1.57×` inverse-barrier/$);
-   - `8h/24L`: `1,016` vs. `1,450 ms` (`82.0` vs. `60.7 Mbps` = **`1.43×` faster,
-     `1.66×` goodput/$**, `4qp-static`) and `881` vs. `1,166 ms` (`92.2` vs.
-     `74.2 Mbps` = **`1.32×` faster, `1.52×` goodput/$**, `8qp-escape`);
-   - `16h/32L`: `2,290` vs. `2,750 ms` (`93.0` vs. `78.8 Mbps` = **`1.20×` faster,
-     `1.28×` goodput/$**, `1qp`) and `1,851` vs. `2,000 ms` (`110.0` vs.
-     `104.9 Mbps` = **`1.08×` faster, `1.14×` goodput/$**, `4qp-static`);
-   - `16h/48L`: `1,810` vs. `2,082 ms` (`116.0` vs. `100.8 Mbps` = **`1.15×`
-     faster, `1.28×` goodput/$**, `1qp`) and `1,356` vs. `1,462 ms` (`148.0` vs.
-     `135.5 Mbps` = **`1.08×` faster, `1.22×` goodput/$**, `8qp-escape`);
-   - `16h/64L`: `1,249` vs. `1,312 ms` (`154.4` vs. `149.2 Mbps` = **`1.05×`
-     faster, `1.17×` goodput/$**, `8qp-escape`).
-3. **Same-cable radix crossover (`d = 4 -> 6 -> 8`), measured 1-hop
-   `physical-ring` (`Campaign 13D`), and illustrative `~$236k` box comparison:**
-   - **Sparse `d = 4` (`16h/32L`) & measured 1-hop `physical-ring`:** On
-     `regular(16,4)` (`seed = 1`), wiring-blind `0→1→…→15` `Ring-AllReduce` trails
-     `clos(16,2)` (`4,354–5,491 ms` vs. `2,225–2,673 ms`). Ordering ranks along
-     the verified 1-hop Hamiltonian cycle
-     `0→3→4→6→1→14→8→7→11→9→15→12→13→5→2→10→0` (`campaign-13-physring-sp-16-d4`)
-     halves fabric hop work (`112 → 56 MB` on `spf_ecmp`, `165 → 82 MB` on
-     `spraypoint_adp` `4qp-escape`) and cuts barriers by **`38%–43%`** to
-     **`2,464 ms` (`97.0 Mbps` on `spf_ecmp` `1qp`) / `2,855 ms` (`86.3 Mbps` on
-     `spf_ecmp` `4qp-static`)** and **`2,940–2,954 ms` (`81.9–82.5 Mbps` on
-     `spraypoint_adp` `4qp`)**—closing most of the gap to `clos(16,2)` (`2,225` /
-     `2,673 ms`), though `clos(16,2)` retains a `6%–10%` raw lead at `d = 4` (and
-     on uniform `skewed-permutation`, `290.5` vs. `210.1 Mbps`).
-   - **Same-cable `d = 8` (`16h/64L`: `regular(16,8)` vs. `clos(16,4)`, both `64`
-     cables):** `53%` of pairs are `1`-hop neighbors (`1.47` mean hops vs. `2.00`
-     Clos hops), and `spraypoint_adp` beats `clos(16,4)` on `elephant-4` (`113.1`
-     vs. `108.2 Mbps` `4qp-static`, **`1.19×` goodput/$** while expander
-     `spf_ecmp` stalls at `63.3 Mbps` — **`+79%` pure SprayPoint gain**; `74.9`
-     vs. `68.7 Mbps` `1qp`, **`1.24×` goodput/$**), `skewed-permutation`
-     `8qp-escape` (`241.5` vs. `225.5 Mbps`, **`1.22×` goodput/$**), and
-     `mixed-fct` `4qp-static` (`174.3` vs. `167.1 Mbps`, **`1.18×` goodput/$**,
-     `p99 191.6` vs. `187.9 ms`), while tying `1qp` `skewed-permutation` (`271.4`
-     vs. `271.8 Mbps`) and `1qp` `Ring-AllReduce` (`2,001` vs. `1,896 ms`; on
-     `regular(8,6)` vs. `clos(8,3)`, `1qp` `Ring-AllReduce` is **`1,445` vs.
-     `2,080 ms` = `1.44×` faster**).
-   - **Illustrative equal-spend comparison (`~$236k` under uniform-box pricing):**
-     Under `$8k/box + $1.6k/cable`, `regular(16,8)` (`64` cables, `$236.8k`) and
-     `clos(16,3)` (`48` cables, `$235.2k`) cost within `0.7%` of each other, and
-     `regular(16,8)` + `spraypoint_adp` leads across `elephant-4` (`113.1` vs.
-     `105.9 Mbps`), `moe-8` (`1,249–1,408` vs. `1,462–1,637 ms`), and `1qp`/`8qp`
-     `skewed-permutation` (`271.4` vs. `262.5 Mbps`).
+*(Host-to-rack-switch `veth` attachments are unshaped to model aggregate rack
+injection, while switch-to-switch fabric links are shaped at `25 Mbit/s`, `1 ms`
+delay, `64 KB` tail-drop + `fq_codel ce_threshold = 1000 us`.)*
+
+1. **Three-way same-cable centerpiece at `16h / 64L` (`regular(16,8)` vs.
+   `clos(16,4)`, `n = 2` `[r0, r1]`):**
+   - **Routing gain (`elephant-4`, `4qp-static`):** `spraypoint_adp` achieves
+     **`113.1 Mbps` `[116.2, 110.0]`** vs. **`63.3 Mbps` `[64.7, 61.9]`** on
+     `regular(16,8)` `spf_ecmp` (**`+79%` non-overlapping routing uplift**),
+     overlapping `clos(16,4)` (`108.2 Mbps` `[98.8, 117.7]`, **`1.19×`
+     goodput/$**; `1qp-static` `74.9` `[73.7, 76.1]` vs. Clos `68.7` `[65.7,
+     71.8]`).
+   - **Mesh-topology gain (`moe-8`, `8qp-escape`):** Mesh `spf_ecmp` has the
+     lowest observed barrier at **`1,224 ms` `[1,209, 1,238]`** (`162.4 Mbps`),
+     followed by `spraypoint_adp` at **`1,249 ms` `[1,244, 1,254]`** (`154.4
+     Mbps`, **`1.17×` goodput/$**) and `clos(16,4)` at **`1,312 ms` `[1,311,
+     1,313]`** (`149.2 Mbps`)—the flat mesh beats Clos under either routing
+     policy (`0` repeat overlap).
+   - **Claim boundary (`Ring-AllReduce` & `4qp` shuffles):** On `Ring-AllReduce`,
+     `spraypoint_adp` improves over `regular(16,8)` `spf_ecmp` (`2,001` `[1,850,
+     2,152]` vs. `2,224 ms` `[2,519, 1,929]` on `1qp`; **`2,728` `[2,735, 2,722]`
+     vs. `3,942 ms` `[4,331, 3,552]`** on `4qp-static`), while `clos(16,4)`
+     still finishes first (`1,896 ms` `[2,050, 1,742]` `1qp`; `2,198 ms` `[2,315,
+     2,082]` `4qp-static`) and holds a `5%` raw edge on `4qp-static`
+     `skewed-permutation` (`331.7` `[336.2, 327.2]` vs. `314.7 Mbps` `[324.7,
+     304.8]`, `1.08×` SP goodput/$). `1qp`/`8qp-escape` shuffles and `4qp-static`
+     `mixed-fct` (`174.3` `[159.4, 189.2]` vs. `167.1 Mbps` `[176.7, 157.5]`,
+     `p99 191.6` vs. `187.9 ms`) overlap across `n = 2` repeats.
+2. **Sharded `MoE-8 All-to-All` across all 5 same-cable tiers & qualified fan-in
+   hypothesis:**
+   - Across all 5 cable budgets, the flat mesh achieves a lower observed `MoE-8`
+     barrier than same-cable Clos (`8h/16L` `8qp-esc` SP `1,129` `[1,060, 1,198]`
+     vs. Clos `1,512 ms` `[1,471, 1,553]`, `1.47×` goodput/$; `8h/24L` `4qp` SP
+     `1,016` `[1,026, 1,006]` vs. `1,450 ms` `[1,546, 1,354]`, `1.66×/$`, and
+     `8qp-esc` Mesh ECMP `870` `[824, 915]` / SP `881` `[820, 942]` vs. Clos
+     `1,166 ms`; `16h/32L` `1qp` Mesh ECMP `2,141` / SP `2,290` vs. Clos
+     `2,750 ms` and `4qp` SP `1,851` `[1,890, 1,812]` vs. `2,000 ms` `[2,071,
+     1,929]`; `16h/48L` `8qp-esc` SP `1,356` `[1,255, 1,457]` vs. `1,462 ms`
+     `[1,522, 1,402]`; `16h/64L` `8qp-esc` `1,224` / `1,249` vs. `1,312 ms`).
+     Because host `veth` ports are unshaped, doubling rack-facing fabric links
+     (`2k` vs. `k` `25 Mbit/s` links) doubles the rack-ingress capacity ceiling,
+     making hot-expert fan-in a plausible explanation (cell-level link counters
+     average over the `4.5 s` window rather than isolating sub-round downlink
+     saturation).
+3. **Sparse `d = 4` (`16h/32L`) & single-variable 1-hop `physical-ring`
+   experiment (`Campaign 13D`):**
+   - On `regular(16,4)` (`seed = 1`), wiring-blind `0→1→…→15` `Ring-AllReduce`
+     trails `clos(16,2)` (`3,516–4,886 ms` vs. `2,225–2,673 ms`). Changing *only*
+     the rank order to the verified 1-hop Hamiltonian cycle
+     `0→3→4→6→1→14→8→7→11→9→15→12→13→5→2→10→0` (`campaign-13-physring-sp-16-d4`;
+     note stock Ethernet `NCCL` requires explicit rank placement) cuts fabric hop
+     work roughly in half across all four tested rows (`112 → 56 MB`, `136 →
+     67 MB`, `165 → 79 MB`, `152 → 76 MB`) and **closes `76%–89%` of the
+     original barrier-time gap** (`spf_ecmp` `1qp` `4,354 → 2,464 ms` `[2,294,
+     2,635]` = `89%` closed; `spf_ecmp` `4qp` `3,516 → 2,855 ms` = `78%` closed;
+     `spraypoint_adp` `4qp-escape` `4,886 → 2,940 ms` `[2,892, 2,988]` = `76%`
+     closed; `spraypoint_adp` `4qp-static` `4,782 → 2,954 ms` = `87%` closed),
+     while `clos(16,2)` still retains a **`7%–27%` lead** (`2,225` / `2,673` /
+     `2,318` / `2,673 ms`, with `4qp-escape` `2,940` vs. `2,318 ms` = `+27%`
+     longer).
+4. **Secondary multi-variable comparisons (`~$236k` equal-spend & `1`-host/rack
+   4-port `fat-tree k=4`):**
+   - **Illustrative equal-spend (`~$236k` under `$8k/box + $1.6k/cable`):**
+     `regular(16,8)` (`64` cables, `$236.8k`) leads `clos(16,3)` (`48` cables,
+     `$235.2k`) on `4qp` `elephant-4` (`113.1` vs. `105.9 Mbps`) and `moe-8`
+     (`1,249` vs. `1,462 ms`), while `clos(16,3)` retains `4qp` shuffles (`337.7`
+     vs. `314.7 Mbps`) and `1qp` rings (`1,684` vs. `2,001 ms`).
+   - **4-port 3-tier `fat-tree k=4` (`20` 4p switches, `32` cables, `$214.4k`
+     box, forced to 3 tiers specifically by our `1`-host-per-rack-switch pod
+     assumption; varies switch radix, cable count, and topology together):**
+     5-port `regular(8,4)` (`8`×5p, `16` cables, `$92.8k` box) achieves `1.65×`
+     faster `MoE-8` (`3.41×` goodput/$), `1.69×` shuffle (`3.90×/$`), and `-15%`
+     mouse `p99` (`257.6` vs. `303.8 ms`), while 7-port `regular(8,6)` (`8`×7p,
+     `24` cables, `$105.6k` box) reaches `2.12×` faster `MoE-8` (`3.71×/$`),
+     `2.13×` shuffle (`4.32×/$`), and `-31%` mouse `p99` (`210.9 ms`).
 
 ---
 
