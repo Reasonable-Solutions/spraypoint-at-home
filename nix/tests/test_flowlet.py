@@ -589,6 +589,57 @@ class FlowletHarnessTests(unittest.TestCase):
         self.assertAlmostEqual(got["moe_step_p50_ms"], 160.0)
         self.assertAlmostEqual(got["moe_step_p95_ms"], 210.0)
 
+    def test_physical_ring_finds_hamiltonian_cycle_and_clos_fallback(self):
+        from flowlet import find_physical_ring
+
+        # 8-node circulant degree-4 graph with non-sequential chords (0-2, 0-5, ...)
+        # where sequential 0->1 is NOT an edge, so only non-trivial Hamiltonian cycle works.
+        perm = [0, 3, 6, 1, 4, 7, 2, 5]
+        links = []
+        seen_edges = set()
+        for i in range(8):
+            for step in (1, 2):
+                u = perm[i]
+                v = perm[(i + step) % 8]
+                e = (min(u, v), max(u, v))
+                if e not in seen_edges:
+                    seen_edges.add(e)
+                    links.append(
+                        {"id": len(links), "a": {"router": e[0]}, "b": {"router": e[1]}}
+                    )
+        routers = [{"router": i} for i in range(8)]
+        cyc = find_physical_ring(routers, links)
+        self.assertIsNotNone(cyc)
+        self.assertEqual(len(cyc), 8)
+        edge_set = {
+            (
+                min(lnk["a"]["router"], lnk["b"]["router"]),
+                max(lnk["a"]["router"], lnk["b"]["router"]),
+            )
+            for lnk in links
+        }
+        seen_src = set()
+        for s, d, heavy in cyc:
+            self.assertTrue(heavy)
+            u, v = s["router"], d["router"]
+            seen_src.add(u)
+            self.assertIn((min(u, v), max(u, v)), edge_set)
+        self.assertEqual(len(seen_src), 8)
+
+        # Bipartite Clos links (hosts 0..7 only connect to spines 8..9) must return None
+        # from find_physical_ring and fall back cleanly to sequential ring in traffic_pairs.
+        clos_links = [
+            {"id": i * 2 + sp, "a": {"router": i}, "b": {"router": 8 + sp}}
+            for i in range(8)
+            for sp in range(2)
+        ]
+        self.assertIsNone(find_physical_ring(routers, clos_links))
+        fallback = traffic_pairs(routers, "physical-ring", clos_links)
+        self.assertEqual(
+            [(s["router"], d["router"]) for s, d, _ in fallback],
+            [(i, (i + 1) % 8) for i in range(8)],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

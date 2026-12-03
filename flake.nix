@@ -2005,6 +2005,137 @@
             profile = "campaign-roce-isocost";
             customName = "c13-clos-16-4";
           };
+          # Campaign 13D physical 1-hop Hamiltonian ring vs. wiring-blind ring (8 & 16 hosts).
+          campaign-13-physring-sp-8-d4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 8;
+            degree = 4;
+            seed = 1;
+            p = 1;
+            h = 1;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "campaign-roce-physring";
+            customName = "c13-pring-8-d4";
+          };
+          campaign-13-physring-sp-8-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 8;
+            degree = 6;
+            seed = 1;
+            p = 1;
+            h = 1;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "campaign-roce-physring";
+            customName = "c13-pring-8-d6";
+          };
+          campaign-13-physring-sp-16-d4 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 4;
+            seed = 1;
+            p = 1;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "campaign-roce-physring";
+            customName = "c13-pring-16-d4";
+          };
+          campaign-13-physring-sp-16-d6 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 6;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "campaign-roce-physring";
+            customName = "c13-pring-16-d6";
+          };
+          campaign-13-physring-sp-16-d8 = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "regular";
+            routers = 16;
+            degree = 8;
+            seed = 1;
+            p = 2;
+            h = 2;
+            levels = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            strategies = [
+              "spraypoint_adp"
+              "spf_ecmp"
+            ];
+            cores = 8;
+            memorySize = 8192;
+            timeout = 3600;
+            profile = "campaign-roce-physring";
+            customName = "c13-pring-16-d8";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";

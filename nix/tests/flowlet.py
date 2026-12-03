@@ -1340,6 +1340,64 @@ def verify_flowlet_switching(
     return summary, generation + len(checks)
 
 
+def find_physical_ring(routers, links):
+    """Find a deterministic 1-hop Hamiltonian cycle over host-attached routers.
+
+    Returns `[(src_router, dst_router, True), ...]` of length `len(routers)` where
+    every step `(src, dst)` traverses a direct physical fabric link in `links`, or
+    `None` when the host-router subgraph has no Hamiltonian cycle (e.g. bipartite
+    Clos / Fat-Tree fabrics where host routers only connect through spines).
+    """
+    n = len(routers)
+    if n < 3 or not links:
+        return None
+    by_id = {r["router"]: r for r in routers}
+    adj = {rid: set() for rid in by_id}
+    for link in links:
+        a = link["a"]["router"]
+        b = link["b"]["router"]
+        if a in adj and b in adj and a != b:
+            adj[a].add(b)
+            adj[b].add(a)
+    if any(len(nbrs) < 2 for nbrs in adj.values()):
+        return None
+
+    start = routers[0]["router"]
+    visited = {start}
+    path = [start]
+    budget = [250_000]
+
+    def _dfs(cur):
+        if len(path) == n:
+            return start in adj[cur]
+        if budget[0] <= 0:
+            return False
+        budget[0] -= 1
+        for rid, nbrs in adj.items():
+            if rid not in visited:
+                avail = sum(
+                    1 for w in nbrs if w not in visited or w == cur or w == start
+                )
+                if avail < 2:
+                    return False
+        cands = sorted(
+            (u for u in adj[cur] if u not in visited),
+            key=lambda u: (sum(1 for w in adj[u] if w not in visited), u),
+        )
+        for nxt in cands:
+            visited.add(nxt)
+            path.append(nxt)
+            if _dfs(nxt):
+                return True
+            path.pop()
+            visited.remove(nxt)
+        return False
+
+    if not _dfs(start):
+        return None
+    return [(by_id[path[i]], by_id[path[(i + 1) % n]], True) for i in range(n)]
+
+
 def traffic_pairs(routers, pattern, links=None):
     n = len(routers)
     if pattern == "elephant-4":
@@ -1368,6 +1426,11 @@ def traffic_pairs(routers, pattern, links=None):
         return selected
     if pattern == "ring":
         return [(routers[i], routers[(i + 1) % n], True) for i in range(n)]
+    if pattern == "physical-ring":
+        cyc = find_physical_ring(routers, links)
+        if cyc is not None:
+            return cyc
+        return traffic_pairs(routers, "ring", links)
     if pattern == "skewed-permutation":
         # Full cyclic permutation, with 4 spaced heavy pairs.
         heavy = {0, n // 4, n // 2, (3 * n) // 4}
@@ -3540,16 +3603,49 @@ def main():
             "roce-4qp-escape",
             "roce-8qp-escape",
         ]
+        phys_ring = find_physical_ring(host_routers(manifest), manifest["links"])
+        if phys_ring is not None:
+            verification["physical_ring"] = [s["router"] for s, _, _ in phys_ring]
         schedule = [
             ("elephant-4", "roce-write", isocost_t),
             ("skewed-permutation", "roce-write", isocost_t),
             ("ring", "roce-allreduce-ring", isocost_coll_t),
-            ("moe-8", "roce-moe-alltoall", isocost_coll_t),
-            (
-                "skewed-permutation",
-                "roce-mixed-fct",
-                ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
-            ),
+        ]
+        if phys_ring is not None:
+            schedule.append(("physical-ring", "roce-allreduce-ring", isocost_coll_t))
+        schedule.extend(
+            [
+                ("moe-8", "roce-moe-alltoall", isocost_coll_t),
+                (
+                    "skewed-permutation",
+                    "roce-mixed-fct",
+                    ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
+                ),
+            ]
+        )
+    elif profile == "campaign-roce-physring":
+        reps = 2
+        duration_ms = 4500
+        tcp_ccs = ["roce"]
+        phys_ring = find_physical_ring(host_routers(manifest), manifest["links"])
+        assert phys_ring is not None, (
+            "campaign-roce-physring requires a 1-hop Hamiltonian cycle"
+        )
+        verification["physical_ring"] = [s["router"] for s, _, _ in phys_ring]
+        print(
+            f"selected 1-hop physical ring: {verification['physical_ring']}",
+            file=sys.stderr,
+            flush=True,
+        )
+        phys_coll_t = [
+            "roce-1qp-static",
+            "roce-4qp-static",
+            "roce-4qp-escape",
+            "roce-8qp-escape",
+        ]
+        schedule = [
+            ("ring", "roce-allreduce-ring", phys_coll_t),
+            ("physical-ring", "roce-allreduce-ring", phys_coll_t),
         ]
     elif profile == "full":
         reps = 2

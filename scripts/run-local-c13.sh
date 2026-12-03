@@ -87,6 +87,11 @@ run_pool "$MAX_JOBS" \
   campaign-13-isocost-sp-16-d6 \
   campaign-13-isocost-clos-16-3 \
   campaign-13-isocost-sp-16-d8 \
-  campaign-13-isocost-clos-16-4
+  campaign-13-isocost-clos-16-4 \
+  campaign-13-physring-sp-8-d4 \
+  campaign-13-physring-sp-8-d6 \
+  campaign-13-physring-sp-16-d4 \
+  campaign-13-physring-sp-16-d6 \
+  campaign-13-physring-sp-16-d8
 
 echo "[$(date -Is)] Campaign 13 finished! Report: $OUT_DIR/ISOCOST_REPORT.md"

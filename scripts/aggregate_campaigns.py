@@ -1090,23 +1090,94 @@ def write_report(out_dir: Path, report_path: Path):
     #   Modular CapEx ($k) = 2.0 * switches + 0.4 * active_ports + 1.6 * fabric_links + 0.4 * hosts
     #   Uniform-SKU CapEx ($k, 16-port commodity box @ $8k) = 8.0 * switches + 1.6 * fabric_links + 0.4 * hosts
     c13_meta = {
-        "campaign-13-isocost-sp-8-d4": ("8h / 16L", "regular(8,4)", 8, 16, 8),
-        "campaign-13-isocost-clos-8-2": ("8h / 16L", "clos(8,2)", 10, 16, 8),
-        "campaign-13-isocost-sp-8-d6": ("8h / 24L", "regular(8,6)", 8, 24, 8),
-        "campaign-13-isocost-clos-8-3": ("8h / 24L", "clos(8,3)", 11, 24, 8),
+        "campaign-13-isocost-sp-8-d4": (
+            "8h / 16L",
+            "regular(8,4)",
+            8,
+            16,
+            8,
+            "5p (1 host + 4 fab)",
+        ),
+        "campaign-13-isocost-clos-8-2": (
+            "8h / 16L",
+            "clos(8,2)",
+            10,
+            16,
+            8,
+            "3p leaf / 8p spine",
+        ),
+        "campaign-13-isocost-sp-8-d6": (
+            "8h / 24L",
+            "regular(8,6)",
+            8,
+            24,
+            8,
+            "7p (1 host + 6 fab)",
+        ),
+        "campaign-13-isocost-clos-8-3": (
+            "8h / 24L",
+            "clos(8,3)",
+            11,
+            24,
+            8,
+            "4p leaf / 8p spine",
+        ),
         "campaign-13-isocost-fattree-k4": (
             "8h / 32L (3-tier)",
             "fat-tree k=4",
             20,
             32,
             8,
+            "4p (edge 3, agg/core 4)",
         ),
-        "campaign-13-isocost-sp-16-d4": ("16h / 32L", "regular(16,4)", 16, 32, 16),
-        "campaign-13-isocost-clos-16-2": ("16h / 32L", "clos(16,2)", 18, 32, 16),
-        "campaign-13-isocost-sp-16-d6": ("16h / 48L", "regular(16,6)", 16, 48, 16),
-        "campaign-13-isocost-clos-16-3": ("16h / 48L", "clos(16,3)", 19, 48, 16),
-        "campaign-13-isocost-sp-16-d8": ("16h / 64L", "regular(16,8)", 16, 64, 16),
-        "campaign-13-isocost-clos-16-4": ("16h / 64L", "clos(16,4)", 20, 64, 16),
+        "campaign-13-isocost-sp-16-d4": (
+            "16h / 32L",
+            "regular(16,4)",
+            16,
+            32,
+            16,
+            "5p (1 host + 4 fab)",
+        ),
+        "campaign-13-isocost-clos-16-2": (
+            "16h / 32L",
+            "clos(16,2)",
+            18,
+            32,
+            16,
+            "3p leaf / 16p spine",
+        ),
+        "campaign-13-isocost-sp-16-d6": (
+            "16h / 48L",
+            "regular(16,6)",
+            16,
+            48,
+            16,
+            "7p (1 host + 6 fab)",
+        ),
+        "campaign-13-isocost-clos-16-3": (
+            "16h / 48L",
+            "clos(16,3)",
+            19,
+            48,
+            16,
+            "4p leaf / 16p spine",
+        ),
+        "campaign-13-isocost-sp-16-d8": (
+            "16h / 64L",
+            "regular(16,8)",
+            16,
+            64,
+            16,
+            "9p (1 host + 8 fab)",
+        ),
+        "campaign-13-isocost-clos-16-4": (
+            "16h / 64L",
+            "clos(16,4)",
+            20,
+            64,
+            16,
+            "5p leaf / 16p spine",
+        ),
     }
 
     def c13_capex_k(sw, lnk, hosts):
@@ -1118,21 +1189,21 @@ def write_report(out_dir: Path, report_path: Path):
     c13_present = [k for k in c13_meta if k in data]
     if c13_present:
         lines += [
-            "## Campaign 13A — Equivalent-Cost Hardware Bill of Materials (`8` & `16` Hosts)",
+            "## Campaign 13A — Same-Cable & Illustrative CapEx Bill of Materials (`8` & `16` Hosts, Linux `rdma_rxe` KVM)",
             "",
-            "Reference 400G RoCEv2 BoM: Modular CapEx = `$2.0k/switch + $0.4k/port + $1.6k/fabric-cable(2×optics) + $0.4k/host-DAC`; "
-            "Uniform-Box CapEx = `$8.0k/switch + $1.6k/fabric-cable + $0.4k/host-DAC`. Notice that at every matched `(H, L)` tier, "
-            "`regular(H, 2k)` uses **identical cables, transceivers, and total switch ports** as `clos(H, k)` while eliminating **`k` spine switches**.",
+            "Same-cable physical identity: at every matched `(H, L)` tier, `regular(H, 2k)` uses **identical fabric cables (`Hk`), transceivers (`2Hk`), and total active switch ports (`H + 2Hk`)** as `clos(H, k)` while eliminating **`k` spine switches**. "
+            "Illustrative 400G reference CapEx (cheaper DACs/optics vs. pricier long-reach optics shift the box-vs-cable mix): Modular = `$2.0k/switch + $0.4k/port + $1.6k/fabric-cable(2×optics) + $0.4k/host-DAC`; "
+            "Uniform-Box = `$8.0k/switch + $1.6k/fabric-cable + $0.4k/host-DAC`.",
             "",
-            "| Budget Tier | Fabric | Switches (Spines) | Cables (`2×` Optics) | Active Ports | Modular CapEx (`$k`) | Uniform-Box CapEx (`$k`) |",
-            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+            "| Budget Tier | Fabric | Switches (Spines) | Ports / Switch | Cables (`2×` Optics) | Active Ports | Modular CapEx (`$k`) | Uniform-Box CapEx (`$k`) |",
+            "| --- | --- | ---: | --- | ---: | ---: | ---: | ---: |",
         ]
         for cname in c13_present:
-            tier, fname, sw, lnk, hosts = c13_meta[cname]
+            tier, fname, sw, lnk, hosts, p_desc = c13_meta[cname]
             ports, mod_k, box_k = c13_capex_k(sw, lnk, hosts)
             spines = sw - hosts
             lines.append(
-                f"| {tier} | {fname} | {sw} ({spines}) | {lnk} ({2 * lnk}) | {ports} | "
+                f"| {tier} | {fname} | {sw} ({spines}) | {p_desc} | {lnk} ({2 * lnk}) | {ports} | "
                 f"${mod_k:.1f}k | ${box_k:.1f}k |"
             )
         lines.append("")
@@ -1162,14 +1233,16 @@ def write_report(out_dir: Path, report_path: Path):
         ]
         if active_pairs:
             lines += [
-                "## Campaign 13B — Paired Iso-Cost Head-to-Head (`SprayPoint` vs. `Clos` at Same Cable/Optics/Port Budget)",
+                "## Campaign 13B — Paired Same-Cable Head-to-Head (`SprayPoint` vs. `Clos` in Linux `rdma_rxe` KVM)",
+                "",
+                "Performance-per-dollar (`Mbps/$10k Box`) is computed strictly from **measured wall-clock goodput (`Mbps`) divided by Uniform-Box CapEx (`$10k` units)**: `(SprayPoint Mbps / SprayPoint Box $) / (Clos Mbps / Clos Box $)`.",
                 "",
                 "| Tier | Pattern / Workload | Treatment | `Clos` Goodput / Metric | `Expander + ECMP` | `SprayPoint (adp)` | `SprayPoint / Clos` | `SprayPoint` vs `Clos` (`Mbps/$10k` Box) |",
                 "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
             ]
             for tier, ck, sk in active_pairs:
-                _, c_name, c_sw, c_lnk, c_h = c13_meta[ck]
-                _, s_name, s_sw, s_lnk, s_h = c13_meta[sk]
+                _, c_name, c_sw, c_lnk, c_h, _ = c13_meta[ck]
+                _, s_name, s_sw, s_lnk, s_h, _ = c13_meta[sk]
                 _, _, c_box_k = c13_capex_k(c_sw, c_lnk, c_h)
                 _, _, s_box_k = c13_capex_k(s_sw, s_lnk, s_h)
 
@@ -1281,7 +1354,7 @@ def write_report(out_dir: Path, report_path: Path):
             "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |",
         ]
         for cname in c13_present:
-            tier, fname, sw, lnk, hosts = c13_meta[cname]
+            tier, fname, sw, lnk, hosts, _ = c13_meta[cname]
             _, mod_k, box_k = c13_capex_k(sw, lnk, hosts)
             groups = defaultdict(list)
             for row in data[cname]["measurements"]:
@@ -1329,6 +1402,108 @@ def write_report(out_dir: Path, report_path: Path):
                     f"{mod_eff:.1f} / {box_eff:.1f} | {lat_col} | {um:.3f} | "
                     f"{nak_m:.0f} | {fmt_adaptive(rows)} |"
                 )
+        lines.append("")
+
+    # Campaign 13D: Physical 1-hop Hamiltonian ring vs. wiring-blind sequential ring vs. Clos
+    c13_pring_map = [
+        (
+            "8h / 16L",
+            "regular(8,4)",
+            "campaign-13-physring-sp-8-d4",
+            "campaign-13-isocost-clos-8-2",
+        ),
+        (
+            "8h / 24L",
+            "regular(8,6)",
+            "campaign-13-physring-sp-8-d6",
+            "campaign-13-isocost-clos-8-3",
+        ),
+        (
+            "16h / 32L",
+            "regular(16,4)",
+            "campaign-13-physring-sp-16-d4",
+            "campaign-13-isocost-clos-16-2",
+        ),
+        (
+            "16h / 48L",
+            "regular(16,6)",
+            "campaign-13-physring-sp-16-d6",
+            "campaign-13-isocost-clos-16-3",
+        ),
+        (
+            "16h / 64L",
+            "regular(16,8)",
+            "campaign-13-physring-sp-16-d8",
+            "campaign-13-isocost-clos-16-4",
+        ),
+    ]
+    c13_pring_present = [x for x in c13_pring_map if x[2] in data]
+    if c13_pring_present:
+        lines += [
+            "## Campaign 13D — Physical 1-Hop Hamiltonian Ring vs. Wiring-Blind Ring (`roce-allreduce-ring`, Linux `rdma_rxe` KVM)",
+            "",
+            "| Tier | Fabric | Selected 1-Hop Physical Cycle | Strategy | Treatment | Wiring-Blind `ring` | `physical-ring` (1-Hop Cables) | Same-Cable `Clos` (`ring`) | `physical-ring` vs `Clos` |",
+            "| --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |",
+        ]
+        for tier, fname, pk, ck in c13_pring_present:
+            cyc = (data[pk].get("verification") or {}).get("physical_ring") or []
+            cyc_str = (
+                "→".join(str(x) for x in (cyc + [cyc[0]])) if cyc else "-"
+            )
+            p_groups = defaultdict(list)
+            for row in data[pk]["measurements"]:
+                if row["label"].startswith("overhead-"):
+                    continue
+                p_groups[(row["strategy"], row["pattern"], row["treatment"])].append(
+                    row
+                )
+            c_groups = defaultdict(list)
+            if ck in data:
+                for row in data[ck]["measurements"]:
+                    if row["label"].startswith("overhead-"):
+                        continue
+                    c_groups[
+                        (row["strategy"], row["pattern"], row["treatment"])
+                    ].append(row)
+            treatments = sorted({tr for (_, _, tr) in p_groups})
+            for strat in ["spf_ecmp", "spraypoint_adp"]:
+                for tr in treatments:
+                    b_rows = p_groups.get((strat, "ring", tr), [])
+                    h_rows = p_groups.get((strat, "physical-ring", tr), [])
+                    c_rows = c_groups.get(("spf_ecmp", "ring", tr), [])
+                    if not b_rows or not h_rows:
+                        continue
+                    bg, _ = mean_std(
+                        [r["transport"]["received_bps"] / 1e6 for r in b_rows]
+                    )
+                    bb, _ = mean_std(
+                        [r["transport"].get("ring_barrier_ms", 0.0) for r in b_rows]
+                    )
+                    hg, _ = mean_std(
+                        [r["transport"]["received_bps"] / 1e6 for r in h_rows]
+                    )
+                    hb, _ = mean_std(
+                        [r["transport"].get("ring_barrier_ms", 0.0) for r in h_rows]
+                    )
+                    if c_rows:
+                        cg, _ = mean_std(
+                            [r["transport"]["received_bps"] / 1e6 for r in c_rows]
+                        )
+                        cb, _ = mean_std(
+                            [
+                                r["transport"].get("ring_barrier_ms", 0.0)
+                                for r in c_rows
+                            ]
+                        )
+                        c_str = f"{cg:.1f}M ({cb:.0f}ms)"
+                        vs_str = f"{(cb / hb if hb > 0 else 0.0):.2f}× barrier ({(hg / cg if cg > 0 else 0.0):.2f}× goodput)"
+                    else:
+                        c_str = "-"
+                        vs_str = "-"
+                    lines.append(
+                        f"| {tier} | {fname} | `{cyc_str}` | `{strat}` | `{tr}` | "
+                        f"{bg:.1f}M ({bb:.0f}ms) | **{hg:.1f}M ({hb:.0f}ms)** | {c_str} | **{vs_str}** |"
+                    )
         lines.append("")
 
     report_path.write_text("\n".join(lines) + "\n")
