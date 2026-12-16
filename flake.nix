@@ -54,6 +54,7 @@
               "experiments"
               "lean"
               "haskell"
+              "paper"
             ])
             && !(pkgs.lib.hasPrefix "result" top)
             && (top != "docs" || docFixture)
@@ -104,6 +105,55 @@
               ghc -O2 -Wall -Werror -i${./haskell} -outputdir . -o alacarte-test ${./haskell/Main.hs}
               ./alacarte-test | tee "$out"
             '';
+        paperTex = pkgs.texliveMedium.withPackages (
+          ps: with ps; [
+            acmart
+            pgfplots
+            booktabs
+            microtype
+            enumitem
+            multirow
+            latexmk
+            libertine
+            newtx
+            inconsolata
+            hyperxmp
+            totpages
+            environ
+            trimspaces
+            ncctools
+            comment
+            ifmtarg
+            xstring
+            cmap
+            mmap
+            preprint
+            natbib
+            upquote
+          ]
+        );
+        mkPaper =
+          name: entrypoint:
+          pkgs.runCommand "spraypoint-${name}"
+            {
+              nativeBuildInputs = [
+                paperTex
+                pkgs.poppler-utils
+              ];
+            }
+            ''
+              cp -r ${./paper}/. .
+              chmod -R u+w .
+              export HOME="$(mktemp -d)"
+              export TEXMFVAR="$HOME/.texmf-var"
+              export SOURCE_DATE_EPOCH=1700000000
+              latexmk -pdf -interaction=nonstopmode -halt-on-error ${entrypoint}.tex
+              mkdir -p "$out"
+              cp ${entrypoint}.pdf "$out/${name}.pdf"
+              pdfinfo "$out/${name}.pdf" > "$out/pdfinfo.txt"
+            '';
+        paper-hotnets = mkPaper "hotnets-anon" "hotnets";
+        paper-preprint = mkPaper "preprint" "preprint";
       in
       {
         packages = {
@@ -127,7 +177,13 @@
             ];
             text = ''exec mdbook serve ./blog --open "$@"'';
           };
-          inherit spraypoint-sim lean-proofs haskell-alacarte;
+          inherit
+            spraypoint-sim
+            lean-proofs
+            haskell-alacarte
+            paper-hotnets
+            paper-preprint
+            ;
           spraypointd = spraypoint-sim;
           spraypoint-experiments = pkgs.writeShellApplication {
             name = "spraypoint-experiments";
@@ -3006,7 +3062,13 @@
         apps.experiments = flake-utils.lib.mkApp { drv = self.packages.${system}.spraypoint-experiments; };
         formatter = pkgs.nixfmt-tree;
         checks = {
-          inherit spraypoint-sim lean-proofs haskell-alacarte;
+          inherit
+            spraypoint-sim
+            lean-proofs
+            haskell-alacarte
+            paper-hotnets
+            paper-preprint
+            ;
           regime =
             pkgs.runCommand "spraypoint-regime"
               {
