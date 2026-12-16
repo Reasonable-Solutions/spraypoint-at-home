@@ -2,13 +2,14 @@
 
 *Part 14 of [SprayPoint at Home](./). Previous: [Part 13: Loop-Free Multipath à la Carte](13-loop-free-multipath-a-la-carte.md). Next: [Part 15: The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP](15-dag-zoo-and-wcmp-valleys.md).*
 
-Look back at the Haskell sketch in [Part 13](13-loop-free-multipath-a-la-carte.md#2-the-1-bit-safety-combinator-in-50-lines-of-haskell). One line quietly gave away an experiment we had never actually run:
+Look back at the Safe-Haskell trust kernel in [Part 13](13-loop-free-multipath-a-la-carte.md#2-the-1-bit-safety-kernel-in-safe-haskell--gadts). Two lines quietly gave away an experiment we had never actually run:
 
 ```haskell
-newtype PointingDAG g dst = VerifiedDAG (Map Router (NonEmpty Port))
+type DagBuilder = Graph -> Router -> Maybe PointingDAG  -- must pass `verifyPointingDAG`
+verifyPointingDAG :: Graph -> Router -> Map Router Group -> Maybe PointingDAG
 ```
 
-Notice what `PointingDAG g dst` does **not** mention: **AWS’s `(p, h, l)` waypoint rings (`WP0 .. WPℓ -> IR -> OR`)!**
+Notice what `PointingDAG` and `verifyPointingDAG` do **not** mention: **AWS’s `(p, h, l)` waypoint rings (`WP0 .. WPℓ -> IR -> OR`)!**
 
 Every guarantee that made Parts 1–12 work—reverse-Kahn loop-freedom, asynchronous per-router `AdaptiveHopDecay` ($\gamma_r(t)$ via ingress flow conservation $\rho_r$), `spray_dedup` invariant `NHA_GROUP` IDs, pure RCU `PutGroup` updates, zero-L4-inspection coexistence of TCP, MPTCP, and Go-Back-N RoCEv2—depends only on **`POINTING_TABLE` being *some* acyclic destination-rooted sink DAG**.
 

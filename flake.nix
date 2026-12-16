@@ -53,6 +53,7 @@
               "analysis"
               "experiments"
               "lean"
+              "haskell"
             ])
             && !(pkgs.lib.hasPrefix "result" top)
             && (top != "docs" || docFixture)
@@ -94,6 +95,15 @@
           src = leanSrc;
           leanDeps = [ pkgs.leanPackages.mathlib ];
         };
+        haskell-alacarte =
+          pkgs.runCommand "spraypoint-haskell-alacarte"
+            {
+              nativeBuildInputs = [ pkgs.ghc ];
+            }
+            ''
+              ghc -O2 -Wall -Werror -i${./haskell} -outputdir . -o alacarte-test ${./haskell/Main.hs}
+              ./alacarte-test | tee "$out"
+            '';
       in
       {
         packages = {
@@ -117,7 +127,7 @@
             ];
             text = ''exec mdbook serve ./blog --open "$@"'';
           };
-          inherit spraypoint-sim lean-proofs;
+          inherit spraypoint-sim lean-proofs haskell-alacarte;
           spraypointd = spraypoint-sim;
           spraypoint-experiments = pkgs.writeShellApplication {
             name = "spraypoint-experiments";
@@ -2843,7 +2853,7 @@
         apps.experiments = flake-utils.lib.mkApp { drv = self.packages.${system}.spraypoint-experiments; };
         formatter = pkgs.nixfmt-tree;
         checks = {
-          inherit spraypoint-sim lean-proofs;
+          inherit spraypoint-sim lean-proofs haskell-alacarte;
           regime =
             pkgs.runCommand "spraypoint-regime"
               {
@@ -3149,7 +3159,7 @@
                 PYTHONPATH=${./nix/tests} python -m unittest discover -s ${./nix/tests} -p 'test_*.py'
                 touch "$out"
               '';
-          inherit lean-proofs;
+          inherit lean-proofs haskell-alacarte;
         };
         devShells.default = craneLib.devShell {
           packages = with pkgs; [

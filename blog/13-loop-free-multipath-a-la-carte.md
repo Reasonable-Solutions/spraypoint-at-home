@@ -37,69 +37,114 @@ Yet what emerged empirically across Parts 1–12 is that **lifting `Spray -> Poi
 
 ---
 
-## 2. The 1-Bit Safety Combinator (in ~50 Lines of Haskell)
+## 2. The 1-Bit Safety Kernel (in Safe Haskell + GADTs)
 
 Why did [Part 10](10-adaptive-wcmp.md)’s router-local adaptive WCMP work asynchronously across 32 switches with zero inter-router signaling and zero micro-loops, and why did [Part 11](11-rocev2-on-expanders.md) run TCP, MPTCP, and Go-Back-N RoCEv2 simultaneously on the exact same router daemon?
 
-Because the **forwarding invariant** is completely decoupled from both **hop-1 weights** and **host path selection**. Written in the style of *Build Systems à la Carte*, the entire safety architecture fits in a tiny typed interface:
+Because the **forwarding invariant** is completely decoupled from both **hop-1 weights** and **host path selection**. In the spirit of *Build Systems à la Carte*—where the code in the paper should actually compile, be total, and enforce its invariants rather than merely asserting them in comments—we split the architecture into a tiny `-XSafe` trusted kernel ([`haskell/SprayPoint/Kernel.hs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/haskell/SprayPoint/Kernel.hs)) and untrusted `-XSafe` combinators ([`haskell/SprayPoint/Alacarte.hs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/haskell/SprayPoint/Alacarte.hs)), compiled and tested under `ghc -O2 -Wall -Werror`:
 
 ```haskell
-{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE DataKinds, GADTs, Haskell2010, KindSignatures, RankNTypes, Safe #-}
+module SprayPoint.Kernel
+  ( PosWeight, mkPosWeight, Group, pickWeighted
+  , Phase (..), Packet (..), StepOutcome (..), Action (..)
+  , PointingDAG, dagDest, dagRank, dagAction      -- constructors NOT exported!
+  , verifyPointingDAG, refinePointingWeights
+  , RouterFIB (..), stepPacket, tracePacket
+  ) where
 
--- The 1-bit forwarding context: host ingress enters Spray; every fabric hop enters Pointing.
-data Context = Spray | Pointing
+-- 1. Opaque positive WCMP weight (1..=252): zero weights cannot exist, so `pickWeighted` is total.
+newtype PosWeight = UnsafePosWeight { unPosWeight :: Word8 } deriving (Eq, Ord, Show)
+type Group = NonEmpty (Nexthop, PosWeight)
 
--- Positive 1-byte NHA_GROUP weight (1..=255) and local port telemetry (AF_NETLINK IFLA_STATS64).
-newtype PosWeight = PosWeight Word8
-data PortStats    = PortStats { hostRx :: Double, fabricRx :: Map Port Double, fabricTx :: Map Port Double }
+-- 2. Type-level 1-bit context GADT (`'Ingress` = Spray, `'Transit` = Pointing).
+--    Notice `Routed` ONLY carries `Packet 'Transit`: re-entering `'Ingress` is a GHC type error!
+data Phase = Ingress | Transit
 
--- Abstract witness produced ONLY by the reverse-Kahn sink-elimination verifier (Part 1).
--- Every reachable router in `PointingDAG g dst` has a strictly decreasing rank to `dst`.
-newtype PointingDAG g dst = VerifiedDAG (Map Router (NonEmpty Port))
+data Packet (p :: Phase) where
+  AtIngress :: !Router -> !FlowHash -> Packet 'Ingress
+  InTransit :: !Router -> !FlowHash -> Packet 'Transit
 
--- Hop-1 choices are unconstrained positive weights over active fabric neighbors.
-type SprayGroup = NonEmpty (Port, PosWeight)
+data StepOutcome
+  = Delivered !Router
+  | Dropped   !Router
+  | Routed    !Port !(Packet 'Transit)
 
--- A router's forwarding state for destination `dst` is indexed by its verified DAG.
-data RouterFIB g dst = RouterFIB
-  { sprayTable    :: Map Router SprayGroup       -- Table 10000: mutable locally, any positive weights
-  , pointingTable :: PointingDAG g dst           -- Table 10001: immutable between topology changes
+-- 3. Opaque destination-rooted sink DAG: constructible ONLY via reverse-Kahn `verifyPointingDAG`
+--    (or support-shrinking `refinePointingWeights`), certifying `dagRank v < dagRank u` on ALL branches.
+data PointingDAG = VerifiedDAG
+  { dagDest   :: !Router
+  , dagGroups :: !(Map Router Group)
+  , dagRanks  :: !(Map Router Word)
   }
 
--- One-way context transition: Spray enters Pointing after 1 hop; Pointing never re-enters Spray.
--- Termination holds by induction on `PointingDAG` depth for ANY positive `sprayTable` weights.
-step :: RouterFIB g dst -> Router -> Context -> FlowHash -> (Context, Port)
-step fib r Spray    h = (Pointing, pickWeighted (sprayTable fib ! r) h)
-step fib r Pointing h = (Pointing, pickUniform  (unDAG (pointingTable fib) ! r) h)
+verifyPointingDAG :: Graph -> Router -> Map Router Group -> Maybe PointingDAG
+verifyPointingDAG g dst candGroups
+  | not (Set.member dst (graphRouters g)) || Map.member dst candGroups || not allEdgesValid = Nothing
+  | otherwise =
+      let ranks = peel (Map.singleton dst 0)
+      in if Map.size ranks == 1 + Map.size candGroups
+           then Just (VerifiedDAG dst candGroups ranks)
+           else Nothing
+  where
+    validSet u    = Set.fromList (map fst (activeNeighbors g u))
+    allEdgesValid = all (\(u, grp) -> Set.member u (graphRouters g)
+                      && all (\(nh, _) -> Set.member nh (validSet u)) (NE.toList grp))
+                        (Map.toList candGroups)
+    peel settled  =
+      let ready = Map.foldlWithKey' (\acc u grp ->
+            if Map.member u settled then acc
+            else case traverse (\(nh, _) -> Map.lookup (nhNeighbor nh) settled) (NE.toList grp) of
+                   Just rs -> Map.insert u (1 + foldl max 0 rs) acc
+                   Nothing -> acc) Map.empty candGroups
+      in if Map.null ready then settled else peel (Map.union settled ready)
 
--- Orthogonal Axis 1: local, uncoordinated hop-1 weight update (never touches `pointingTable`!).
-type SprayPolicy g = forall dst.
-  Router -> PortStats -> PointingDAG g dst -> SprayGroup
+-- 4. Total single-hop transition: total at `dst` (`Delivered`), no partial `Map.!`,
+--    and `dagRanks` gives finite structural fuel for `tracePacket`.
+data RouterFIB = RouterFIB
+  { sprayGroup  :: !(Maybe Group) -- Table 10000: mutable locally per router without coordination
+  , pointingDAG :: !PointingDAG   -- Table 10001: immutable between topology changes
+  }
 
--- Orthogonal Axis 2: host-side entropy / path-switching scheduler (outer UDP sport).
-data Feedback = EcnCe | AccEcnDelta Word8 | DupAck | BthBecn | AckDrained | IdleGap
-type HostScheduler state = state -> Feedback -> Packet -> (state, FlowHash, PacingDelay)
+stepPacket :: forall (p :: Phase). RouterFIB -> Packet p -> StepOutcome
+stepPacket fib (AtIngress r h)
+  | r == dagDest (pointingDAG fib) = Delivered r
+  | otherwise = maybe (Dropped r)
+      (\grp -> let nh = pickWeighted grp (mixHash h r) in Routed (nhPort nh) (InTransit (nhNeighbor nh) h))
+      (sprayGroup fib)
+stepPacket fib (InTransit r h) = case dagAction (pointingDAG fib) r of
+  Deliver     -> Delivered r
+  Unreachable -> Dropped r
+  Forward grp -> let nh = pickWeighted grp (mixHash h r) in Routed (nhPort nh) (InTransit (nhNeighbor nh) h)
+```
 
--- Orthogonal Axis 3 & 4: L4 transport (never inspected by routers) and dataplane backend.
-data Backend = Sim | LinuxNetlink | VppDpdk
+Then in [`SprayPoint.Alacarte`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/haskell/SprayPoint/Alacarte.hs) (also compiled under `{-# LANGUAGE Safe #-}`, so `unsafeCoerce` and hidden constructors are banned), every policy axis composes over that sealed boundary:
 
--- The factored fabric combinator over an INPUT physical topology `g`:
-data Fabric g state = Fabric
-  { topology      :: g                           -- Input physics (NOT synthesized by routing!)
-  , pointingDags  :: Map Dst (PointingDAG g Dst) -- Verified once per topology change
-  , sprayPolicy   :: SprayPolicy g               -- γ = 1 | NormalizedHopDecay | AdaptiveHopDecay | γ -> ∞
-  , hostScheduler :: HostScheduler state         -- Static | Multi-QP/MPTCP | FlowCut/Escape | PerPacket
-  , transport     :: Transport                   -- CUBIC | DCTCP | BBR | MPTCP | RoCEv2 (rxe / OOO)
-  , backend       :: Backend                     -- Identical ForwardingState IR across all backends
+```haskell
+{-# LANGUAGE Haskell2010, Safe #-}
+module SprayPoint.Alacarte where
+import SprayPoint.Kernel
+
+type DagBuilder      = Graph -> Router -> Maybe PointingDAG               -- must pass `verifyPointingDAG`
+type SprayPolicy     = Graph -> Router -> PortStats -> PointingDAG -> Maybe Group -- reads `PointingDAG` read-only!
+type HostScheduler s = s -> Feedback -> (s, FlowHash)
+
+data Fabric s = Fabric
+  { fabricTopology      :: !Graph               -- Input physics (NOT synthesized by routing!)
+  , fabricDagBuilder    :: !DagBuilder          -- WaypointRings | shortestPathDag | slack1Dag | ...
+  , fabricSprayPolicy   :: !SprayPolicy         -- uniformSpray | capacityHopDecaySpray | adaptiveCapacitySpray
+  , fabricHostScheduler :: !(HostScheduler s)   -- Static | Multi-QP/MPTCP | FlowCut/Escape | PerPacket
+  , fabricTransport     :: !Transport           -- CUBIC | DCTCP | BBR | MPTCP | RoCEv2GoBackN
+  , fabricBackend       :: !Backend             -- Sim | LinuxNetlink | VppDpdk
   }
 ```
 
-Look closely at what the types do—and how literally they map to our actual Rust, Linux, VPP, and eBPF codebase:
+Look closely at what the GHC module boundary and GADT actually enforce—and how literally they map to our Rust, Lean 4, Linux, VPP, and eBPF codebase:
 
-1. **Loop-freedom is discharged once, statically, in `PointingDAG`:**
-   In [`crates/spraypoint-core/src/routing.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/routing.rs), our 18-line reverse-Kahn verifier (`validate_forwarding`, [Part 1](01-spraypoint-from-scratch.md)) peels destination-rooted sinks from `POINTING_TABLE` across *all* nexthop choices simultaneously—independent of flow hashing. Once that proof holds, every packet takes **at most one** hop in `Spray`, transitions irreversibly to `Pointing`, and terminates in at most $\text{depth}(\text{PointingDAG})$ hops.
-2. **`SprayPolicy` cannot break the proof:**
-   Because `SprayPolicy` only returns positive weights for `sprayTable` and has read-only access to `PointingDAG`, router `r0` can run $\gamma_0 = 2$, router `r5` can run $\gamma_5 = 7$, and router `r11` can run $\gamma_{11} = 16$ at the exact same nanosecond with **zero coordination and zero transient micro-loops** ([Part 10](10-adaptive-wcmp.md)). Better yet, keying `spray_dedup` on each destination’s structural `(interface, hop_excess)` signature makes every `SPRAY_TABLE` `NHA_GROUP` ID invariant across $\gamma \in [2, 16]$, so live adaptation compiles down to **pure atomic RCU `PutGroup` (`NLM_F_REPLACE`) writes**—`0` route edits and `0` group deletes.
+1. **The 1-bit transition is enforced at the type level, and loop-freedom is sealed in `SprayPoint.Kernel`:**
+   Because `Routed !Port !(Packet 'Transit)` can *only* wrap `'Transit`, no edit to `stepPacket` or downstream code can transition a fabric-transit packet back into `'Ingress` (`Spray`). And because `VerifiedDAG` is unexported under `-XSafe`, the *only* way to obtain a `PointingDAG` is to pass `verifyPointingDAG` (our reverse-Kahn all-choices sink peeler from [Part 1](01-spraypoint-from-scratch.md), mirrored in [`crates/spraypoint-core/src/routing.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/routing.rs))—or to reweight/prune an existing `PointingDAG` to a non-empty subset of its already-verified nexthops via `refinePointingWeights`. Once verified, `dagRank` strictly decreases on every transit hop, bounding total packet lifetime by `1 + rank` with zero partial `Map.!` lookups.
+2. **`SprayPolicy` is statically incapable of breaking `PointingDAG`:**
+   Because `SprayPolicy` lives in an `-XSafe` client module and only receives `PointingDAG` read-only (`dagRank`, `dagAction`), router `r0` can run $\gamma_0 = 2$, router `r5` can run $\gamma_5 = 7$, and router `r11` can run $\gamma_{11} = 16$ at the exact same nanosecond (`buildRouterFIBs` in [`Alacarte.hs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/haskell/SprayPoint/Alacarte.hs)) with **zero coordination and zero transient micro-loops** ([Part 10](10-adaptive-wcmp.md)). Better yet, keying `spray_dedup` on each destination’s structural `(interface, hop_excess)` signature makes every `SPRAY_TABLE` `NHA_GROUP` ID invariant across $\gamma \in [2, 16]$, so live adaptation compiles down to **pure atomic RCU `PutGroup` (`NLM_F_REPLACE`) writes**—`0` route edits and `0` group deletes.
 3. **`HostScheduler` and `Transport` communicate with routers through one 16-bit integer + 2 ECN bits:**
    Hosts attach [`nix/flowlet/flowlet.bpf.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/flowlet.bpf.c) at `tc clsact`, varying outer UDP source port (`dport = 4799`) or RoCEv2 `grh.flow_label` while propagating RFC 6040 ECN bits (`CE` / `AccECN` / `BTH.BECN`). Switches never inspect TCP, MPTCP, or IBTA BTH headers.
 4. **`Backend` is a pure interpreter of `ForwardingState`:**
