@@ -691,6 +691,41 @@ impl PointingDag {
     }
 }
 
+const fn default_max_weight_252() -> u8 {
+    252
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// Two-counter traffic-class sketch `(sum_d, sum_d2)` for `Strategy::ChernoffReweight`.
+/// Integer-scaled so `RoutingInput` remains deterministically hashable and `Eq`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct FlowSketchSpec {
+    /// Source router ID injecting the traffic class.
+    pub src_router: Id,
+    /// Destination host ID receiving the traffic class.
+    pub dst_host: Id,
+    /// Scaled first moment (`sum_r d_r > 0`, e.g., bytes or Mbps * 1000).
+    pub sum_d: u64,
+    /// Scaled second moment (`sum_r d_r^2 > 0`).
+    pub sum_d2: u64,
+}
+
+/// Pre-resolved controller-computed group weights for a single `(router, dst_host, context)`
+/// entry, validated by every switch daemon against the base strategy's verified DAG.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ResolvedGroupWeight {
+    pub router: Id,
+    pub dst_host: Id,
+    pub context: Context,
+    /// `(link_id, neighbor_id, weight)` entries (strict subset of base group, `1..=max_weight`).
+    pub hops: Vec<(Id, Id, u32)>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Strategy {
@@ -713,6 +748,23 @@ pub enum Strategy {
     /// fallback only for dead-end switches that have zero up/down paths).
     Wcmp,
     SpfEcmp,
+    /// Zero-hyperparameter Chernoff cumulant-generating-function Majorization-Minimization
+    /// weight optimizer over any verified base strategy's permitted forwarding DAG.
+    /// Rewrites only nexthop group weights (`1..=max_weight`) on strict subsets of the
+    /// base strategy's verified DAG, preserving loop-freedom by construction.
+    ChernoffReweight {
+        base: Box<Strategy>,
+        #[serde(default)]
+        sketches: Vec<FlowSketchSpec>,
+        #[serde(default = "default_max_weight_252")]
+        max_weight: u8,
+        #[serde(default = "default_true")]
+        prune_subquantum: bool,
+        /// Optional controller-resolved weights verified locally against the base DAG so
+        /// switch daemons apply weights in `O(1)` without redundantly re-solving the LP.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        resolved: Vec<ResolvedGroupWeight>,
+    },
 }
 impl Strategy {
     pub const fn spraypoint_params(&self) -> Option<(Params, SprayWeights)> {
@@ -723,7 +775,9 @@ impl Strategy {
                 dag: PointingDag::WaypointRings { params },
                 weights,
             } => Some((*params, *weights)),
-            Self::SprayDag { .. } | Self::Wcmp | Self::SpfEcmp => None,
+            Self::SprayDag { .. } | Self::Wcmp | Self::SpfEcmp | Self::ChernoffReweight { .. } => {
+                None
+            }
         }
     }
 
@@ -737,7 +791,7 @@ impl Strategy {
                 Some((PointingDag::WaypointRings { params: *params }, *weights))
             }
             Self::SprayDag { dag, weights } => Some((dag.clone(), *weights)),
-            Self::Wcmp | Self::SpfEcmp => None,
+            Self::Wcmp | Self::SpfEcmp | Self::ChernoffReweight { .. } => None,
         }
     }
 
@@ -749,6 +803,19 @@ impl Strategy {
             Self::SprayDag { dag, .. } => Self::SprayDag { dag, weights },
             Self::Wcmp => Self::Wcmp,
             Self::SpfEcmp => Self::SpfEcmp,
+            Self::ChernoffReweight {
+                base,
+                sketches,
+                max_weight,
+                prune_subquantum,
+                resolved,
+            } => Self::ChernoffReweight {
+                base: Box::new(base.with_spray_weights(weights)),
+                sketches,
+                max_weight,
+                prune_subquantum,
+                resolved,
+            },
         }
     }
 }
@@ -2087,6 +2154,33 @@ fn calculate_observed(
     policy: ConstructionPolicy,
     trace: &mut Option<Vec<ConstructionEvent>>,
 ) -> Result<Calculation, CalculationError> {
+    if let Strategy::ChernoffReweight {
+        base,
+        sketches,
+        max_weight,
+        prune_subquantum,
+        resolved,
+    } = strategy
+    {
+        if *max_weight == 0 {
+            return Err(invalid("chernoff_reweight max_weight must be in 1..=255"));
+        }
+        let mut calc = calculate_observed(topology, hosts, seed, base, policy, trace)?;
+        if !resolved.is_empty() {
+            apply_resolved_group_weights(&mut calc.forwarding, resolved, *max_weight)?;
+        } else {
+            reweight_forwarding_chernoff(
+                topology,
+                hosts,
+                &mut calc.forwarding,
+                sketches,
+                *max_weight,
+                *prune_subquantum,
+                seed,
+            )?;
+        }
+        return Ok(calc);
+    }
     topology.validate(hosts)?;
     let g = topology.graph();
     let (count, spray_weights) = match strategy.spray_config() {
@@ -2444,6 +2538,368 @@ pub fn calculate_spf_ecmp(
     hosts: &[Host],
 ) -> Result<Calculation, CalculationError> {
     calculate(topology, hosts, 0, &Strategy::SpfEcmp)
+}
+
+/// Validate and apply controller-resolved group weights against an already-verified base
+/// `ForwardingState`. Rejects any nexthop not present in the base strategy's permitted group.
+fn apply_resolved_group_weights(
+    state: &mut ForwardingState,
+    resolved: &[ResolvedGroupWeight],
+    max_weight: u8,
+) -> Result<(), CalculationError> {
+    use std::collections::BTreeSet;
+
+    let mut by_router: BTreeMap<Id, Vec<&ResolvedGroupWeight>> = BTreeMap::new();
+    for entry in resolved {
+        by_router.entry(entry.router).or_default().push(entry);
+    }
+
+    for (router, updates) in by_router {
+        let Some(fib_shared) = state.routers.get_mut(&router) else {
+            return Err(invalid("resolved weight references unknown router"));
+        };
+        let fib: &mut RouterFib = fib_shared;
+        let mut next_gid = fib
+            .groups
+            .keys()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
+        let mut dedup: BTreeMap<Vec<Nexthop>, u64> = fib
+            .groups
+            .iter()
+            .map(|(&gid, hops)| (hops.to_vec(), gid))
+            .collect();
+
+        for upd in updates {
+            let old_gid = match fib.table(upd.context).get(&upd.dst_host).map(|e| &e.action) {
+                Some(Action::Group { id }) => *id,
+                _ => continue,
+            };
+            let Some(old_hops) = fib.groups.get(&old_gid).cloned() else {
+                continue;
+            };
+            if upd.hops.is_empty() {
+                return Err(invalid("resolved weight group must be non-empty"));
+            }
+            let mut new_hops: Vec<Nexthop> = Vec::with_capacity(upd.hops.len());
+            for &(link, neighbor, weight) in &upd.hops {
+                if weight == 0 || weight > max_weight as u32 {
+                    return Err(invalid("resolved weight out of 1..=max_weight range"));
+                }
+                let Some(base_hop) = old_hops
+                    .iter()
+                    .find(|h| h.link == link && h.neighbor == neighbor)
+                else {
+                    return Err(invalid(
+                        "resolved weight references nexthop outside verified base DAG",
+                    ));
+                };
+                let mut h = base_hop.clone();
+                h.weight = weight;
+                new_hops.push(h);
+            }
+            new_hops.sort();
+            if new_hops.as_slice() == old_hops.as_ref() {
+                continue;
+            }
+            let gid = *dedup.entry(new_hops.clone()).or_insert_with(|| {
+                let id = next_gid;
+                next_gid = next_gid.saturating_add(1);
+                fib.groups.insert(id, new_hops.as_slice().into());
+                id
+            });
+            let table = match upd.context {
+                Context::Spray => &mut fib.spray,
+                Context::Pointing => &mut fib.pointing,
+            };
+            if let Some(entry) = table.get_mut(&upd.dst_host) {
+                entry.action = Action::Group { id: gid };
+            }
+        }
+
+        let mut used: BTreeSet<u64> = BTreeSet::new();
+        for entry in fib.spray.values().chain(fib.pointing.values()) {
+            if let Action::Group { id } = entry.action {
+                used.insert(id);
+            }
+        }
+        fib.groups.retain(|gid, _| used.contains(gid));
+    }
+    Ok(())
+}
+
+/// Optimize nexthop group weights of an already-calculated, verified `ForwardingState`
+/// using zero-hyperparameter `Chernoff-MM` from 2-counter `(sum_d, sum_d2)` flow sketches.
+fn reweight_forwarding_chernoff(
+    topology: &Topology,
+    hosts: &[Host],
+    state: &mut ForwardingState,
+    sketches: &[FlowSketchSpec],
+    max_weight: u8,
+    prune_subquantum: bool,
+    seed: u64,
+) -> Result<(), CalculationError> {
+    use std::collections::BTreeSet;
+
+    if sketches.is_empty() {
+        return Ok(());
+    }
+
+    let g = topology.graph();
+    let host_router: BTreeMap<Id, Id> = hosts.iter().map(|h| (h.id, h.router)).collect();
+
+    // Map directed physical edges (link_id, from_router, to_router) -> edge_idx
+    let mut edge_index: BTreeMap<(Id, Id, Id), usize> = BTreeMap::new();
+    let mut edge_capacities: Vec<f64> = Vec::new();
+    for (&u, hops) in &g.adj {
+        for hop in hops {
+            let key = (hop.link, u, hop.neighbor);
+            if !edge_index.contains_key(&key) {
+                let cap = topology
+                    .links
+                    .iter()
+                    .find(|l| l.id == hop.link)
+                    .map_or(1.0, |l| l.capacity.max(1) as f64);
+                let idx = edge_capacities.len();
+                edge_index.insert(key, idx);
+                edge_capacities.push(cap);
+            }
+        }
+    }
+
+    // Group positive sketches by destination host
+    let mut by_dst: BTreeMap<Id, Vec<(Id, chernoff_mm::FlowSketch)>> = BTreeMap::new();
+    for sk in sketches {
+        if sk.sum_d == 0 || sk.sum_d2 == 0 {
+            continue;
+        }
+        let Some(&dst_r) = host_router.get(&sk.dst_host) else {
+            continue;
+        };
+        if sk.src_router == dst_r || !state.routers.contains_key(&sk.src_router) {
+            continue;
+        }
+        by_dst.entry(sk.dst_host).or_default().push((
+            sk.src_router,
+            chernoff_mm::FlowSketch::from_moments(sk.sum_d as f64, sk.sum_d2 as f64),
+        ));
+    }
+    if by_dst.is_empty() {
+        return Ok(());
+    }
+
+    // Encode `(router, ctx)` as a compact state id `router * 2 + ctx_bit`
+    let encode_state = |r: Id, ctx: Context| -> usize {
+        (r as usize) * 2
+            + match ctx {
+                Context::Spray => 0,
+                Context::Pointing => 1,
+            }
+    };
+
+    let mut dag_arcs: Vec<chernoff_mm::DagArc> = Vec::new();
+    let mut arc_meta: Vec<(Id, Id, Context, Id, Id)> = Vec::new(); // (dst_host, router, ctx, link, neighbor)
+    let mut dag_demands: Vec<chernoff_mm::DagDemand> = Vec::new();
+
+    for (&dst_host, src_list) in &by_dst {
+        let dst_r = host_router[&dst_host];
+        let mut visited: BTreeSet<(Id, Context)> = BTreeSet::new();
+        let mut stack: Vec<(Id, Context)> = Vec::new();
+        let mut valid_srcs: Vec<(Id, chernoff_mm::FlowSketch)> = Vec::new();
+
+        for &(src_r, sk) in src_list {
+            // Only include pairs whose source has a Group route to dst_host
+            if let Some(fib) = state.routers.get(&src_r) {
+                if let Some(entry) = fib.spray.get(&dst_host) {
+                    if matches!(entry.action, Action::Group { .. }) {
+                        valid_srcs.push((src_r, sk));
+                        stack.push((src_r, Context::Spray));
+                    }
+                }
+            }
+        }
+        if valid_srcs.is_empty() {
+            continue;
+        }
+        for (src_r, sk) in valid_srcs {
+            dag_demands.push(chernoff_mm::DagDemand {
+                dst: dst_host as usize,
+                src_state: encode_state(src_r, Context::Spray),
+                sketch: sk,
+            });
+        }
+
+        while let Some((u, ctx)) = stack.pop() {
+            if u == dst_r || !visited.insert((u, ctx)) {
+                continue;
+            }
+            let Some(fib) = state.routers.get(&u) else {
+                continue;
+            };
+            let Some(entry) = fib.table(ctx).get(&dst_host) else {
+                continue;
+            };
+            let Action::Group { id: gid } = entry.action else {
+                continue;
+            };
+            let Some(hops) = fib.groups.get(&gid) else {
+                continue;
+            };
+            for hop in hops.iter() {
+                let Some(&e_idx) = edge_index.get(&(hop.link, u, hop.neighbor)) else {
+                    continue;
+                };
+                let to_state = if hop.neighbor == dst_r {
+                    None
+                } else {
+                    stack.push((hop.neighbor, Context::Pointing));
+                    Some(encode_state(hop.neighbor, Context::Pointing))
+                };
+                dag_arcs.push(chernoff_mm::DagArc {
+                    dst: dst_host as usize,
+                    from_state: encode_state(u, ctx),
+                    to_state,
+                    edge: e_idx,
+                });
+                arc_meta.push((dst_host, u, ctx, hop.link, hop.neighbor));
+            }
+        }
+    }
+
+    if dag_arcs.is_empty() || dag_demands.is_empty() {
+        return Ok(());
+    }
+
+    let prob = chernoff_mm::DagProblem {
+        edge_capacities,
+        arcs: dag_arcs,
+        demands: dag_demands,
+    };
+    let cfg = chernoff_mm::ChernoffConfig {
+        continuation_scales: vec![0.25, 1.0],
+        stage_iters: 1,
+        polish_iters: 4,
+        multi_starts: 1,
+        seed,
+    };
+    let Ok(sol) = chernoff_mm::solve_dag_sketch(&prob, &cfg) else {
+        // Fallback safely to the verified base forwarding state if LP fails numerically
+        return Ok(());
+    };
+
+    // Collect optimized transition flows per (router, dst_host, ctx)
+    let mut state_flows: BTreeMap<(Id, Id, Context), BTreeMap<(Id, Id), f64>> = BTreeMap::new();
+    for (idx, &(dst_host, router, ctx, link, neighbor)) in arc_meta.iter().enumerate() {
+        *state_flows
+            .entry((router, dst_host, ctx))
+            .or_default()
+            .entry((link, neighbor))
+            .or_insert(0.0) += sol.arc_flows[idx].max(0.0);
+    }
+
+    let budget = max_weight as f64;
+    let prune_cutoff = 0.5 / budget;
+
+    // Install quantized 1..=max_weight groups per router and prune orphaned groups
+    let mut per_router_updates: BTreeMap<Id, Vec<(Id, Context, BTreeMap<(Id, Id), f64>)>> =
+        BTreeMap::new();
+    for ((router, dst_host, ctx), flows) in state_flows {
+        per_router_updates
+            .entry(router)
+            .or_default()
+            .push((dst_host, ctx, flows));
+    }
+
+    for (router, updates) in per_router_updates {
+        let Some(fib_shared) = state.routers.get_mut(&router) else {
+            continue;
+        };
+        let fib: &mut RouterFib = fib_shared;
+        let mut next_gid = fib
+            .groups
+            .keys()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
+        let mut dedup: BTreeMap<Vec<Nexthop>, u64> = fib
+            .groups
+            .iter()
+            .map(|(&gid, hops)| (hops.to_vec(), gid))
+            .collect();
+
+        for (dst_host, ctx, flows) in updates {
+            let old_gid = match fib.table(ctx).get(&dst_host).map(|e| &e.action) {
+                Some(Action::Group { id }) => *id,
+                _ => continue,
+            };
+            let Some(old_hops) = fib.groups.get(&old_gid).cloned() else {
+                continue;
+            };
+            if old_hops.len() <= 1 {
+                continue;
+            }
+            let raw: Vec<f64> = old_hops
+                .iter()
+                .map(|h| flows.get(&(h.link, h.neighbor)).copied().unwrap_or(0.0))
+                .collect();
+            let max_f = raw.iter().copied().fold(0.0f64, f64::max);
+            if max_f <= 1e-12 {
+                continue;
+            }
+            let mut new_hops: Vec<Nexthop> = Vec::with_capacity(old_hops.len());
+            let mut argmax_idx = 0usize;
+            for (k, &f) in raw.iter().enumerate() {
+                if f > raw[argmax_idx] {
+                    argmax_idx = k;
+                }
+            }
+            for (k, (hop, &f)) in old_hops.iter().zip(&raw).enumerate() {
+                let ratio = f / max_f;
+                if prune_subquantum && ratio < prune_cutoff && k != argmax_idx {
+                    continue;
+                }
+                let mut h = hop.clone();
+                h.weight = (ratio * budget).round().clamp(1.0, budget) as u32;
+                new_hops.push(h);
+            }
+            if new_hops.is_empty() {
+                let mut h = old_hops[argmax_idx].clone();
+                h.weight = max_weight as u32;
+                new_hops.push(h);
+            }
+            new_hops.sort();
+            if new_hops.as_slice() == old_hops.as_ref() {
+                continue;
+            }
+            let gid = *dedup.entry(new_hops.clone()).or_insert_with(|| {
+                let id = next_gid;
+                next_gid = next_gid.saturating_add(1);
+                fib.groups.insert(id, new_hops.as_slice().into());
+                id
+            });
+            let table = match ctx {
+                Context::Spray => &mut fib.spray,
+                Context::Pointing => &mut fib.pointing,
+            };
+            if let Some(entry) = table.get_mut(&dst_host) {
+                entry.action = Action::Group { id: gid };
+            }
+        }
+
+        // Prune unreferenced groups to keep kernel nexthop tables minimal
+        let mut used: BTreeSet<u64> = BTreeSet::new();
+        for entry in fib.spray.values().chain(fib.pointing.values()) {
+            if let Action::Group { id } = entry.action {
+                used.insert(id);
+            }
+        }
+        fib.groups.retain(|gid, _| used.contains(gid));
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -3710,5 +4166,120 @@ mod selection_tests {
             "AdaptiveCapacityHopDecay transition must emit ONLY PutGroup operations, got: {:?}",
             plan.operations
         );
+    }
+
+    #[test]
+    fn chernoff_reweight_verifies_and_separates_elephants_on_damaged_clos() {
+        let (mut topo, hosts) = clos_fixture(6, 4);
+        let iface_router: BTreeMap<Id, Id> =
+            topo.interfaces.iter().map(|i| (i.id, i.router)).collect();
+        for lnk in &mut topo.links {
+            let ra = iface_router[&lnk.a];
+            let rb = iface_router[&lnk.b];
+            if (ra == 0 && rb == 7)
+                || (ra == 7 && rb == 0)
+                || (ra == 1 && rb == 6)
+                || (ra == 6 && rb == 1)
+            {
+                lnk.up = false;
+            }
+        }
+        // 4 colliding single-elephant pairs across the damaged 6-leaf x 4-spine Clos
+        let sketches = vec![
+            FlowSketchSpec {
+                src_router: 0,
+                dst_host: 1,
+                sum_d: 100,
+                sum_d2: 10_000,
+            },
+            FlowSketchSpec {
+                src_router: 2,
+                dst_host: 1,
+                sum_d: 100,
+                sum_d2: 10_000,
+            },
+            FlowSketchSpec {
+                src_router: 3,
+                dst_host: 1,
+                sum_d: 100,
+                sum_d2: 10_000,
+            },
+            FlowSketchSpec {
+                src_router: 4,
+                dst_host: 5,
+                sum_d: 100,
+                sum_d2: 10_000,
+            },
+        ];
+        for base in [
+            Strategy::Wcmp,
+            Strategy::SprayDag {
+                dag: PointingDag::ShortestPathDag { max_fanout: None },
+                weights: SprayWeights::CapacityHopDecay {
+                    max_weight: 252,
+                    decay: 2,
+                    prune_subquantum: false,
+                },
+            },
+        ] {
+            let strat = Strategy::ChernoffReweight {
+                base: Box::new(base.clone()),
+                sketches: sketches.clone(),
+                max_weight: 252,
+                prune_subquantum: true,
+                resolved: vec![],
+            };
+            let calc =
+                calculate(&topo, &hosts, 1, &strat).expect("ChernoffReweight should calculate");
+            validate_forwarding(&topo, &hosts, &calc.forwarding)
+                .expect("ChernoffReweight forwarding must pass loop-free verification");
+            // Verify controller-resolved weight roundtrip matches bit-for-bit (including group IDs)
+            let mut resolved = Vec::new();
+            for (&rid, fib) in &calc.forwarding.routers {
+                for &dst_host in fib.spray.keys() {
+                    for ctx in [Context::Spray, Context::Pointing] {
+                        if let Some(Action::Group { id }) =
+                            fib.table(ctx).get(&dst_host).map(|e| &e.action)
+                        {
+                            let hops = fib.groups[id]
+                                .iter()
+                                .map(|h| (h.link, h.neighbor, h.weight))
+                                .collect();
+                            resolved.push(ResolvedGroupWeight {
+                                router: rid,
+                                dst_host,
+                                context: ctx,
+                                hops,
+                            });
+                        }
+                    }
+                }
+            }
+            let strat_resolved = Strategy::ChernoffReweight {
+                base: Box::new(base),
+                sketches: sketches.clone(),
+                max_weight: 252,
+                prune_subquantum: true,
+                resolved,
+            };
+            let calc_res = calculate(&topo, &hosts, 1, &strat_resolved)
+                .expect("resolved ChernoffReweight should calculate");
+            assert_eq!(
+                calc_res.forwarding, calc.forwarding,
+                "controller-resolved ChernoffReweight must reproduce solved FIB bit-for-bit"
+            );
+            // Check that colliding elephant sources 0, 2, 3 heading to dst 1 have coarsened groups
+            // (snapping away from uniform 4-way splitting).
+            let mut total_hops = 0usize;
+            for src in [0u32, 2, 3] {
+                if let Action::Group { id } = calc.forwarding.routers[&src].spray[&1].action {
+                    total_hops += calc.forwarding.routers[&src].groups[&id].len();
+                }
+            }
+            assert!(
+                total_hops <= 4,
+                "ChernoffReweight should coarsen colliding elephant sources (got {total_hops} total nexthops across 3 sources)"
+            );
+        }
     }
 }

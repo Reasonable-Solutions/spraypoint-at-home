@@ -7,9 +7,11 @@ attach the tc eBPF IP-in-UDP flowlet entropy shim (always returning TC_ACT_OK).
 from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
+import math
 import os
 from pathlib import Path
 import platform
+import random
 import resource
 import signal
 import struct
@@ -881,6 +883,43 @@ def build_strategy_map(initial):
     strategy_map = {
         "spf_ecmp": {"kind": "spf_ecmp"},
         "wcmp": {"kind": "wcmp"},
+        "wcmp_chernoff": {
+            "kind": "chernoff_reweight",
+            "base": {"kind": "wcmp"},
+            "sketches": [],
+            "max_weight": 252,
+            "prune_subquantum": True,
+        },
+        "spray_spf_chernoff": {
+            "kind": "chernoff_reweight",
+            "base": {
+                "kind": "spray_dag",
+                "dag": {"mode": "shortest_path_dag"},
+                "weights": {
+                    "mode": "capacity_hop_decay",
+                    "max_weight": 252,
+                    "decay": 2,
+                },
+            },
+            "sketches": [],
+            "max_weight": 252,
+            "prune_subquantum": True,
+        },
+        "spray_spf_chernoff_noisy": {
+            "kind": "chernoff_reweight",
+            "base": {
+                "kind": "spray_dag",
+                "dag": {"mode": "shortest_path_dag"},
+                "weights": {
+                    "mode": "capacity_hop_decay",
+                    "max_weight": 252,
+                    "decay": 2,
+                },
+            },
+            "sketches": [],
+            "max_weight": 252,
+            "prune_subquantum": True,
+        },
     }
     fanout_h = int(initial.get("strategy", {}).get("params", {}).get("h", 2))
     # Pluggable PointingDAG strategies (100% admissible on every connected topology).
@@ -1046,6 +1085,55 @@ def is_adaptive_strategy(strategy_obj):
     )
 
 
+def build_chernoff_sketches(
+    initial_inp, pairs, flows_per_pair, workload, noisy=False, seed=0
+):
+    """Build 2-counter `(sum_d, sum_d2)` flow sketches per active `(src_router, dst_host)`."""
+    host_by_router = {h["router"]: h["id"] for h in initial_inp["hosts"]}
+    has_mix = any(h for _, _, h in pairs) and any(not h for _, _, h in pairs)
+    rng = random.Random(seed)
+    acc = {}
+    qps = max(1, int(flows_per_pair))
+    for src, dst, is_heavy in pairs:
+        s_rid = int(src["router"])
+        d_rid = int(dst["router"])
+        d_hid = host_by_router.get(d_rid)
+        if d_hid is None or s_rid == d_rid:
+            continue
+        pair_vol = 400.0 if (has_mix and is_heavy) else 100.0
+        if noisy:
+            pair_vol *= math.exp(rng.gauss(0.0, 0.25))
+        d_flow = max(1, int(round(pair_vol / qps)))
+        s1, s2 = acc.get((s_rid, d_hid), (0, 0))
+        acc[(s_rid, d_hid)] = (s1 + qps * d_flow, s2 + qps * d_flow * d_flow)
+    # Mixed FCT adds background mice alongside heavy elephants; sketch a sparse
+    # 4-peer-per-host bulk background so the LP stays compact on large fabrics.
+    if workload in ("roce-mixed-fct", "tcp-mixed-fct"):
+        routers = sorted(host_by_router)
+        n_r = len(routers)
+        for idx_s, s_rid in enumerate(routers):
+            for offset in range(1, min(5, n_r)):
+                d_rid = routers[(idx_s + offset) % n_r]
+                d_hid = host_by_router[d_rid]
+                mice_n = 16
+                mice_d = 4
+                s1, s2 = acc.get((s_rid, d_hid), (0, 0))
+                acc[(s_rid, d_hid)] = (
+                    s1 + mice_n * mice_d,
+                    s2 + mice_n * mice_d * mice_d,
+                )
+    return [
+        {
+            "src_router": s_rid,
+            "dst_host": d_hid,
+            "sum_d": s1,
+            "sum_d2": s2,
+        }
+        for (s_rid, d_hid), (s1, s2) in sorted(acc.items())
+        if s1 > 0 and s2 > 0
+    ]
+
+
 def reset_adaptive_routers(manifest):
     with ThreadPoolExecutor(max_workers=_pool_workers()) as pool:
         list(
@@ -1081,6 +1169,41 @@ def snapshot_adaptive_status(manifest):
     }
 
 
+def _extract_resolved_weights(expected):
+    """Extract per-(router, dst_host, context) group weights in canonical (router, dst, ctx) order."""
+    resolved = []
+    for r_str, fib in sorted(
+        expected.get("routers", {}).items(), key=lambda kv: int(kv[0])
+    ):
+        rid = int(r_str)
+        groups = fib.get("groups", {})
+        dsts = sorted(
+            {int(d) for d in fib.get("spray", {})}
+            | {int(d) for d in fib.get("pointing", {})}
+        )
+        for dst in dsts:
+            d_str = str(dst)
+            for ctx in ("spray", "pointing"):
+                entry = (fib.get(ctx) or {}).get(d_str) or {}
+                action = entry.get("action") or {}
+                if action.get("kind") != "group":
+                    continue
+                hops = groups.get(str(action["id"])) or []
+                if hops:
+                    resolved.append(
+                        {
+                            "router": rid,
+                            "dst_host": dst,
+                            "context": ctx,
+                            "hops": [
+                                [int(h["link"]), int(h["neighbor"]), int(h["weight"])]
+                                for h in hops
+                            ],
+                        }
+                    )
+    return resolved
+
+
 def apply_strategy(manifest, initial, strategy, stage):
     inp = copy.deepcopy(initial)
     inp["strategy"] = strategy
@@ -1089,9 +1212,16 @@ def apply_strategy(manifest, initial, strategy, stage):
     command("spraypoint-fixture", "expected", input_path, stage / "expected.json")
     expected = load(stage / "expected.json")
 
+    apply_path = input_path
+    if strategy.get("kind") == "chernoff_reweight" and strategy.get("sketches"):
+        resolved_inp = copy.deepcopy(inp)
+        resolved_inp["strategy"]["resolved"] = _extract_resolved_weights(expected)
+        apply_path = stage / "input_resolved.json"
+        save(apply_path, resolved_inp)
+
     def _apply_one(r):
         rid = r["router"]
-        ctl(rid, "apply", input_path)
+        ctl(rid, "apply", apply_path)
         dumped = ctl(rid, "dump")["state"]["routers"]
         assert ctl(rid, "reconcile")["writes"] == 0, "reconciliation not idempotent"
         return dumped
@@ -1819,6 +1949,32 @@ def run_cell(
     routers = host_routers(manifest)
     pairs = traffic_pairs(routers, pattern, manifest["links"])
     flows_per_pair = treatment["flows_per_pair"]
+    if (
+        strategy_obj
+        and strategy_obj.get("kind") == "chernoff_reweight"
+        and initial_inp is not None
+    ):
+        noisy = strategy_name.endswith("_noisy")
+        det_seed = 202617
+        if noisy:
+            for ch in f"{strategy_name}:{pattern}:{workload}:{flows_per_pair}":
+                det_seed = (det_seed * 131 + ord(ch)) & 0xFFFFFFFF
+        sketches = build_chernoff_sketches(
+            initial_inp,
+            pairs,
+            flows_per_pair,
+            workload,
+            noisy=noisy,
+            seed=det_seed,
+        )
+        sketch_sig = (str(stage), strategy_name, json.dumps(sketches, sort_keys=True))
+        if getattr(run_cell, "_last_chernoff_sig", None) != sketch_sig:
+            cell_strat = copy.deepcopy(strategy_obj)
+            cell_strat["sketches"] = sketches
+            chernoff_stage = sub / "chernoff-fib"
+            chernoff_stage.mkdir()
+            apply_strategy(manifest, initial_inp, cell_strat, chernoff_stage)
+            run_cell._last_chernoff_sig = sketch_sig
     use_mptcp = bool(treatment.get("mptcp", False))
     if use_mptcp:
         set_mptcp_subflows(manifest, int(treatment.get("mptcp_subflows", 4)))

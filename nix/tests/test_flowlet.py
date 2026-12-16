@@ -432,6 +432,9 @@ class FlowletHarnessTests(unittest.TestCase):
             {
                 "spf_ecmp",
                 "wcmp",
+                "wcmp_chernoff",
+                "spray_spf_chernoff",
+                "spray_spf_chernoff_noisy",
                 "spraypoint",
                 "spraypoint_d4",
                 "spraypoint_u252_d4",
@@ -496,7 +499,15 @@ class FlowletHarnessTests(unittest.TestCase):
         )
         clos_initial = {"strategy": {"kind": "spf_ecmp"}}
         self.assertEqual(
-            set(build_strategy_map(clos_initial)), {"spf_ecmp", "wcmp"} | dag_strats
+            set(build_strategy_map(clos_initial)),
+            {
+                "spf_ecmp",
+                "wcmp",
+                "wcmp_chernoff",
+                "spray_spf_chernoff",
+                "spray_spf_chernoff_noisy",
+            }
+            | dag_strats,
         )
 
     def test_aggregate_tcp_transport_phase_shift_breakdown(self):

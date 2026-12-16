@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "crates/chernoff-mm",
   "crates/spraypoint-graph",
   "crates/spraypoint-experiments",
   "crates/spraypoint-core",

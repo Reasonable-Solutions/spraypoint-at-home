@@ -1,0 +1,8 @@
+[package]
+name = "chernoff-mm"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+description = "Zero-hyperparameter Chernoff cumulant-generating-function Majorization-Minimization for oblivious randomized dispatch and multipath routing"
+
+[dependencies]

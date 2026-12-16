@@ -17,3 +17,4 @@
 - [Loop-Free Multipath à la Carte (Factoring Datacenter Fabrics)](13-loop-free-multipath-a-la-carte.md)
 - [Swapping the DAG Underneath (`ShortestPathDag`, `Slack1Dag`, and Waypoint Rings)](14-swapping-the-dag-underneath.md)
 - [The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP](15-dag-zoo-and-wcmp-valleys.md)
+- [Escaping Networking (`Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch)](16-chernoff-mm-oblivious-dispatch.md)
