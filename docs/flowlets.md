@@ -126,6 +126,63 @@ nix build .#flowlet-regular-32-scale -L
   `mptcp-4-ecn-25ms`, `156.4 Mbps` BBR `mptcp-8-static`, `143.8 Mbps` DCTCP
   `mptcp-8-ecn-25ms`), and `flowcut-ecn-only` remained #1 on `skewed-permutation`
   across all three CCs.
+
+### Full Single-Seed Exploratory Matrices (`seed = 1, n = 1`, Part 8 Reference Tables)
+
+#### `elephant-pairs` on `regular/16/6` (CUBIC, `25 Mbit/s` ECN links)
+
+| Treatment (`elephant-pairs`, CUBIC, `regular/16/6`, 25 Mbit/s ECN links) | SprayPoint Goodput | `SPF-ECMP` Goodput | SprayPoint Peak Util | SprayPoint Retx / Reord |
+| --- | ---: | ---: | ---: | --- |
+| `static-1` (1 pinned TCP socket) | `64.62 Mbps` | `89.61 Mbps` | `0.960` | `124 retx / reord=29 (7.3ms)` |
+| `gap-5ms` (idle-gap flowlets) | `79.49 Mbps` | `89.44 Mbps` | `0.750` | `103 retx / reord=29` *(123 switches)* |
+| `flowcut-256k` (EDT pause + ACK drain) | `70.65 Mbps` | `89.42 Mbps` | `0.393` | `198 retx / reord=35` *(127 cuts / 52 ACK-drained)* |
+| `flowcut-ecn` (RFC 6040 CE/ECE + 5 ms gap) | `77.88 Mbps` | `89.68 Mbps` | `0.682` | `150 retx / reord=29` *(110 ECN triggers)* |
+| `mptcp-4-static` (4 subflows, 1 socket) | `128.75 Mbps` (`1.45×`) | `88.76 Mbps` | `0.876` | `115 retx / reord=29 (10.0ms)` |
+| `mptcp-4-ecn-25ms` (`1 ms` ECN) | `134.62 Mbps` (`1.57×`) | `85.88 Mbps` | `0.686` | `37 retx / reord=24 (9.3ms)` *(272/653 ACK-drained)* |
+| `per-packet` (1 socket + RACK-TLP) | `135.10 Mbps` (`1.57×`) | `86.14 Mbps` | `0.820` | `232 retx / reord=173` *(151.37 Mbps / 1.68× on BBR)* |
+| `mptcp-8-ecn-only` (8 subflows + ECN FlowCut) | `144.55 Mbps` (`1.63×`) | `88.51 Mbps` | `0.715` | `62 retx / reord=14 (13.1ms)` *(462/997 ACK-drained)* |
+| `mptcp-8-ecn-25ms` (`1 ms` ECN) | `161.79 Mbps` (`1.87×`) | `86.30 Mbps` | `0.693` | `74 retx / reord=18 (9.6ms)` *(920/1,499 ACK-drained)* |
+| `mptcp-8-static` (`1 ms` ECN) | **`175.28 Mbps` (`1.97×`)** | `89.10 Mbps` | `0.835` | `16 retx / reord=24 (12.1ms)` *(128.44 @ 5 ms CoDel)* |
+| `static-16` (16 parallel sockets) | **`193.21 Mbps` (`2.26×`)** | `85.52 Mbps` | `0.891` | `901 retx / reord=103` *(`211.33` @ `1 ms` ECN; `232.48 / 3.24×` in `tcp-sat-bbr`)* |
+
+#### `elephant-pairs` Across CUBIC, DCTCP, and BBR (`5 ms` CoDel vs. `1 ms` ECN + `25 ms` Fallback)
+
+| `elephant-pairs` on `regular/16/6` | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| `SPF-ECMP` ceiling (`static-1` / `mptcp-8-static` @ `1 ms` ECN) | `80.48` / `89.10 Mbps` | `89.18` / `87.02 Mbps` | `90.37` / `78.90 Mbps` |
+| SprayPoint `static-1` (`1 ms` ECN) | `57.42 Mbps` (`21 retx`) | `88.31 Mbps` (`29 retx`) | `90.41 Mbps` (`427 retx`) |
+| SprayPoint `mptcp-4-ecn-only` (`5 ms` CoDel, `gap=0`: HoL stall) | `67.08 Mbps` (`45.1ms`) | `84.95 Mbps` (`17.7ms`) | `40.11 Mbps` (`65.8ms`) |
+| SprayPoint `mptcp-4-ecn-25ms` (`1 ms` ECN + `25 ms` fallback) | **`134.62 Mbps`** (`1.57×`, `9.3ms`) | **`125.90 Mbps`** (`1.44×`, `11.8ms`) | **`111.99 Mbps`** (`1.35×`, `22.0ms`) |
+| SprayPoint `mptcp-8-ecn-only` (`5 ms` CoDel, `gap=0`) | `144.55 Mbps` (`1.63×`, `62 retx`) | `112.80 Mbps` (`1.39×`, `143 retx`) | **`118.80 Mbps`** (`1.59×`, `163 retx`) |
+| SprayPoint `mptcp-8-static` (`5 ms` CoDel → `1 ms` ECN) | `128.44 →` **`175.28 Mbps`** (`1.97×`, `16 retx`) | `126.79 →` **`159.18 Mbps`** (`1.83×`, `25 retx`) | `75.36 →` `104.60 Mbps` (`1.33×`) |
+| SprayPoint `static-16` (`5 ms` CoDel → `1 ms` ECN) | `190.44 →` **`211.33 Mbps`** (`185 retx`) | `174.75 →` **`207.01 Mbps`** (`135 retx`) | `154.14 →` **`183.80 Mbps`** (`9,147 retx`) |
+
+#### `skewed-permutation` on `regular/16/6` (Goodput / Peak Util / Retx)
+
+| Treatment | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| SprayPoint `flowcut-64k` (`flowcut`, blind byte cuts) | `71.25 Mbps` / `0.174` / `597` | — | `197.97 Mbps` / `0.452` / `2,865` |
+| SprayPoint `flowcut-ecn` (`ordered-chaos`, `5 ms` gap + ECN) | `194.31 Mbps` / `0.426` / `941` (`g=4,798`) | `187.26 Mbps` / `0.490` / `1,576` (`g=5,496`) | `220.21 Mbps` / `0.454` / `3,154` (`g=4,410`) |
+| SprayPoint `flowcut-ecn-only` (`ordered-chaos`, `gap=0`) | **`219.51 Mbps`** / `0.523` / `629` (`g=0`) | `211.78 Mbps` / `0.469` / `1,247` (`g=0`) | **`239.98 Mbps`** / `0.598` / `1,280` (`g=0`) |
+| SprayPoint `flowcut-ecn-only` (`1 ms` ECN, `dctcp-mptcp`) | `214.06 Mbps` / `0.459` / `81` (`9.1ms`) | **`222.17 Mbps`** / `0.440` / `310` (`10.1ms`) | `239.43 Mbps` / `0.514` / `345` (`15.1ms`) |
+| SprayPoint `flowcut-ecn-25ms` (`1 ms` ECN, `dctcp-mptcp`) | `213.90 Mbps` / `0.501` / `122` (`g=52`, `8.1ms`) | `222.14 Mbps` / `0.509` / `286` (`g=64`, `9.4ms`) | `230.03 Mbps` / `0.493` / `368` (`g=256`, `12.8ms`) |
+| SprayPoint `mptcp-8-static` (`1 ms` ECN, `dctcp-mptcp`) | `178.72 Mbps` / `0.661` / `80` | `159.57 Mbps` / `0.626` / `66` | `161.42 Mbps` / `0.519` / `575` |
+| SprayPoint `static-16` (`1 ms` ECN, `dctcp-mptcp`) | `178.48 Mbps` / `0.543` / `526` | `193.42 Mbps` / `0.481` / `735` | `185.30 Mbps` / `0.889` / `8,355` |
+| `SPF-ECMP` `static-1` / `flowcut-ecn-only` (`1 ms` ECN) | **`291.51` / `278.32 Mbps`** (`0.82–0.87`) | **`290.28` / `282.71 Mbps`** (`0.86–0.91`) | **`272.14` / `294.36 Mbps`** (`0.92–0.97`) |
+
+#### 32-Switch Exploratory Scale (`flowlet-regular-32-scale`, `regular/32/6`, 96 links, `25 Mbit/s`)
+
+| Workload & Treatment on `regular/32/6` (`1 ms` ECN) | CUBIC | DCTCP | BBR |
+| --- | ---: | ---: | ---: |
+| `elephant-pairs` — `SPF-ECMP` ceiling (`static-1` / `mptcp-8-static`) | `81.90` / `87.71 Mbps` (`0.87–0.98`) | `89.54` / `88.37 Mbps` (`0.96–0.97`) | `90.74` / `81.42 Mbps` (`0.94–0.97`) |
+| `elephant-pairs` — SprayPoint `static-1` | `76.95 Mbps` (`0.847`, `67 retx`) | `86.65 Mbps` (`0.930`, `3 retx`) | `67.86 Mbps` (`0.989`, `305 retx`, `21.2ms`) |
+| `elephant-pairs` — SprayPoint `flowcut-ecn-only` | `76.81 Mbps` (`0.536`, `16 retx`) | `82.89 Mbps` (`0.543`, `29 retx`) | `90.66 Mbps` (`0.635`, `8.5ms`, `+34%`) |
+| `elephant-pairs` — SprayPoint `mptcp-4-ecn-25ms` | `159.99 Mbps` (`1.82×`, `47 retx`) | `123.65 Mbps` (`1.45×`, `97 retx`) | `131.57 Mbps` (`1.62×`, `82 retx`) |
+| `elephant-pairs` — SprayPoint `mptcp-8-ecn-25ms` | `146.94 Mbps` (`1.69×`, `65 retx`) | `143.81 Mbps` (`1.65×`, `88 retx`) | `132.85 Mbps` (`1.83×`, `101 retx`) |
+| `elephant-pairs` — SprayPoint `mptcp-8-static` | **`173.19 Mbps`** (`1.97×`, `13 retx`) | **`162.53 Mbps`** (`1.84×`, `11 retx`) | **`156.37 Mbps`** (`1.92×`, `+107%` vs 16r) |
+| `elephant-pairs` — SprayPoint `static-16` | **`206.50 Mbps`** (`2.30×`, `125 retx`) | **`208.56 Mbps`** (`2.40×`, `245 retx`) | **`192.03 Mbps`** (`5.22× SPF static-16`) |
+| `skewed-permutation` (32 pairs) — SprayPoint `static-1` | `217.71 Mbps` (`0.611`, `93 retx`) | `170.50 Mbps` (`0.604`, `55.8ms`) | `207.11 Mbps` (`0.803`, `2,049 retx`, `168.6ms`) |
+| `skewed-permutation` (32 pairs) — SprayPoint `flowcut-ecn-only` | **`222.55 Mbps`** (`0.400`, `107 retx`) | **`222.00 Mbps`** (`0.382`, `25.6ms`, `+30%`) | **`233.53 Mbps`** (`0.374`, `186 retx`, `72.0ms`) |
 - **47-campaign `sokk-02` verification suite ([campaigns-sokk02.md](campaigns-sokk02.md))**:
   all 47 campaigns passed across 5 graph seeds (3 within-seed reps each = 15 runs/cell), Clos/Fat-Tree
   hardware-budget showdowns (`regular/16/6` delivers `2.1–3.0×` more goodput per

@@ -6,9 +6,9 @@ In May 2026, AWS published [*RNG: Flat Datacenter Networks at Scale*](https://ar
 
 Clos networks buy uniform bisection bandwidth with spine switches that attach zero servers, impose fixed radix boundaries on cluster expansion, and double the optics count per server uplink. A flat degree-$d$ expander attaches hosts to every switch and wires switches directly to one another. The spare path diversity is already in the physical graph; the hard part is routing over it.
 
-Shortest-path ECMP (`SPF-ECMP`) leaves most of an expander idle when a few rack pairs collide. If two switches have one 2-hop path and four 3-hop paths between them, `SPF-ECMP` sends 100% of their traffic over the 2-hop path. Conversely, forwarding along non-shortest paths without packet state creates forwarding loops.
+Shortest-path ECMP (`SPF-ECMP`) leaves most of an expander idle when a few rack pairs collide: if two switches have one 2-hop path and four 3-hop paths between them, `SPF-ECMP` sends 100% of their traffic over the 2-hop path. Conversely, forwarding along non-shortest paths without packet state creates forwarding loops.
 
-We wanted to test whether SprayPoint works outside AWS’s 1,000-switch, degree-64 regime: on small and sparse graphs, under link and router faults, and with real kernel packets. First we needed a deterministic reference calculator and an all-choices loop verifier we could trust.
+We wanted to test whether SprayPoint works outside AWS’s 1,000-switch, degree-64 regime: on small and sparse graphs, under link and router faults, and with real kernel packets. First we needed a deterministic reference calculator and an all-choices loop verifier.
 
 ---
 
@@ -55,14 +55,14 @@ Three details in Section 5 matter when translating the paper into [`crates/spray
 
 At hyperscale ($n = 1000, d = 64, p = 4, h = 2$), neighborhoods expand fast enough that the paper’s level rule—the smallest integer $\ell \ge 1$ with $2 d^2 p^\ell \ge n$—rarely runs short of candidates.
 
-On an 8-router cube or a damaged degree-4 graph, boundary cases appear immediately. A parent in $\text{WP}_{i-1}$ can have fewer than $p$ unassigned neighbors, or $\text{WP}_\ell$ can absorb a cut so `IR` is empty while `OR` still holds unattached routers. Falling back to `SPF-ECMP` when construction stalls would contaminate every failure experiment by quietly substituting Dijkstra for SprayPoint.
+On an 8-router cube or a damaged degree-4 graph, boundary cases appear immediately. A parent in $\text{WP}_{i-1}$ can have fewer than $p$ unassigned neighbors, or $\text{WP}_\ell$ can absorb a cut so `IR` is empty while `OR` still holds unattached routers. Falling back to `SPF-ECMP` when construction stalls would contaminate every failure experiment by substituting Dijkstra for SprayPoint.
 
-Version 1 of [`algorithm.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/algorithm.md) enforces two rules:
+Version 1 of [`docs/algorithm.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/algorithm.md) enforces two rules:
 
 1. **Typed `Unsupported` rejections, never fallback:** Under the default `Strict` policy, fewer than $p$ waypoint candidates returns `Unsupported { reason: "insufficient waypoint candidates" }`, and a non-empty `OR` with an empty `IR` returns `Unsupported { reason: "outer ring has no inner-ring target" }`. Link failures never silently recompute `design_degree` or retune $\ell$.
 2. **Separating `Unsupported` from `InvalidForwarding`:** `Unsupported` is an explicit refusal to emit a FIB. If the calculator does emit a `ForwardingState`, that state must be valid and loop-free across every ECMP choice; any violation is a calculator bug (`InvalidForwarding`), not a topology property.
 
-To bootstrap a small deterministic fixture that passes strict construction across every single-link and single-router fault, we scanned seeds on the 8-node, degree-3 hypercube at $(p, h, \ell) = (1, 1, 1)$. Seed `72555` passed every fault and became [`scenarios/cube.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scenarios/cube.json), documented as a feasibility fixture rather than evidence that arbitrary small seeds succeed.
+Scanning seeds on the 8-node, degree-3 hypercube at $(p, h, \ell) = (1, 1, 1)$ yielded seed `72555`, which passed every single-link and single-router fault and became [`scenarios/cube.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scenarios/cube.json)—documented as a feasibility fixture rather than evidence that arbitrary small seeds succeed.
 
 ---
 
@@ -70,7 +70,7 @@ To bootstrap a small deterministic fixture that passes strict construction acros
 
 Sampling 256 random flows per host pair only checks the branches a hash function happens to visit. Instead, `spraypoint-core` pairs route calculation with an independent all-choices graph verifier ([`crates/spraypoint-core/src/verify.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/verify.rs)).
 
-The verifier first checks that every installed interface, link, neighbor, ingress context, and host prefix matches the active topology, and that disconnected components receive `Unreachable` entries. For each reachable destination host, it builds the reverse graph of every installed `Pointing` nexthop and peels sinks backward from the destination using Kahn’s algorithm:
+The verifier checks that every installed interface, link, neighbor, ingress context, and host prefix matches the active topology, and that disconnected components receive `Unreachable` entries. For each reachable destination host, it builds the reverse graph of every installed `Pointing` nexthop and peels sinks backward from the destination using Kahn’s algorithm:
 
 ```rust
 let mut resolved = 0;
@@ -108,8 +108,8 @@ Nothing in `spraypoint-core` uses `DefaultHasher`, `HashMap` iteration order, wa
 
 We ran `proptest` over the calculator and event runner ([`docs/testing.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/testing.md)) without filtering generated topologies by SprayPoint admissibility. Across 1,024 path-plus-extra-edge topologies and 256 stateful 64-event timelines (interleaving router/link/interface faults, stale views, interrupted `ReconcilePlan` prefixes, and restorations):
 
-- Strict SprayPoint succeeded on `160` tiny-graph scenarios and returned typed `Unsupported` on `864`, with zero `InvalidForwarding` errors.
-- `SPF-ECMP` succeeded on all `1,280` scenarios.
+- Strict SprayPoint succeeded on 160 tiny-graph scenarios and returned typed `Unsupported` on 864, with zero `InvalidForwarding` errors.
+- `SPF-ECMP` succeeded on all 1,280 scenarios.
 - Every interrupted reconciliation prefix converged to the target FIB on retry and emitted zero operations on repeat.
 - Injecting a deliberate SPF bug confirmed that `proptest` shrinks the failing timeline and writes a standalone replay file to `target/spraypoint-failures/<digest>.json`.
 
@@ -117,7 +117,7 @@ We ran `proptest` over the calculator and event runner ([`docs/testing.md`](http
 
 ## 5. Cutting 1,000-Router Simulation from 25 s to 4.1 s
 
-On the paper-scale benchmark—1,000 routers, degree 64, `p = 4, h = 2`, 16,000 permutation flows ([`docs/performance.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/performance.md))—two tables across 1,000,000 `(router, destination)` pairs serialize to `295,333,146` bytes (~295 MB) of canonical JSON. Our initial implementation (`mqzpypox`) produced result digest `537ec34e5471d1adc3008ad39483bd2a237277efd2b53801d535c2c3878ffdfe` in `24.94 s` at `1,892 MiB` peak RSS.
+On the paper-scale benchmark—1,000 routers, degree 64, $p = 4, h = 2$, 16,000 permutation flows ([`docs/performance.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/performance.md))—two tables across 1,000,000 `(router, destination)` pairs serialize to 295.3 MB of canonical JSON. Our initial implementation (`mqzpypox`) produced result digest `537ec34e5471d1adc3008ad39483bd2a237277efd2b53801d535c2c3878ffdfe` in 24.94 s at 1,892 MiB peak RSS.
 
 Using that canonical digest and 120 differential edge-case scenarios as an exact byte oracle, three optimization passes cut runtime by 6× and memory by 4.8×:
 
@@ -130,10 +130,10 @@ Using that canonical digest and 120 differential edge-case scenarios as an exact
 
 Four implementation details stood out:
 
-- **Partitioning over sorting:** Ranking ~60 neighbors on a degree-64 parent to pick $p = 4$ does not require sorting all 60 hashes. `ranked.select_nth_unstable(count)` partitions the top $p$ in linear time while preserving deterministic tie-breaking (verified by a modulo-collision unit test).
-- **Dropping `Vec` headers across 1M groups:** Replacing `Vec<Nexthop>` with a single-allocation `Arc<[Nexthop]>` wrapper (`SharedSlice<Nexthop>`) shared across co-located hosts cut heap allocations by 68% (`5.65M → 1.81M`).
-- **`rkyv 0.8.18` zero-copy archives:** Serializing the 295.3 MB FIB to a validated `rkyv` archive shrank it by 61% (`114.1 MB`) and dropped cold read + validation from `753.8 ms` to `73.0 ms` (10.3×), though full deserialization took `323 ms`—worthwhile only when consumers query archived bytes in place.
-- **A `serde_json` map-key trap:** Round-trip deserialization of `SimulationResult` caught a failure in `ForwardingOperation::SetIngress`, an internally tagged `#[serde(tag = "op")]` enum holding a `BTreeMap<u32, Context>`. `serde_json` buffers internally tagged payloads through `serde_json::Value`, coercing integer map keys into strings (`invalid type: string "0", expected u32`). A custom key decoder (`woxlmnyu`) fixed round-tripping without altering the wire format.
+- **Partitioning over sorting:** Ranking ~60 neighbors on a degree-64 parent to pick $p = 4$ does not require sorting all 60 hashes; `ranked.select_nth_unstable(count)` partitions the top $p$ in linear time while preserving deterministic tie-breaking.
+- **Dropping `Vec` headers across 1M groups:** Replacing `Vec<Nexthop>` with a single-allocation `Arc<[Nexthop]>` wrapper (`SharedSlice<Nexthop>`) shared across co-located hosts cut heap allocations by 68% (5.65M to 1.81M).
+- **`rkyv 0.8.18` zero-copy archives:** Serializing the 295.3 MB FIB to a validated `rkyv` archive shrank it by 61% (114.1 MB) and dropped cold read + validation from 753.8 ms to 73.0 ms (10.3×), though full deserialization took 323 ms—worthwhile only when consumers query archived bytes in place.
+- **A `serde_json` map-key trap:** Round-trip deserialization of `SimulationResult` caught a failure in `ForwardingOperation::SetIngress`, an internally tagged `#[serde(tag = "op")]` enum holding a `BTreeMap<u32, Context>`. `serde_json` buffers internally tagged payloads through `serde_json::Value`, coercing integer map keys into strings (`invalid type: string "0", expected u32`); a custom key decoder fixed round-tripping without altering the wire format.
 
 Across all three passes, the 1,000-router CLI digest remained `537ec34e5471d1adc3008ad39483bd2a237277efd2b53801d535c2c3878ffdfe`.
 

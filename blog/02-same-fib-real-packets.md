@@ -14,7 +14,7 @@ We built the packet-forwarding backends around three rules:
 
 ## 1. Unmodified Linux 6.18 via Netlink (`spraypoint-linux`)
 
-Standard Linux policy routing expresses two-context (`Spray` vs. `Pointing`) forwarding without custom kernel modules or router eBPF ([`docs/linux.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/linux.md); [Part 11](11-rocev2-on-expanders.md) later bumps this initial Linux `6.18` / VPP `26.02` stack to Linux `7.3.7` / VPP `26.10`).
+Standard Linux policy routing expresses two-context (`Spray` vs. `Pointing`) forwarding without custom kernel modules or router eBPF ([`docs/linux.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/linux.md); [Part 11](11-rocev2-on-expanders.md) later bumps this initial Linux 6.18 / VPP 26.02 stack to Linux 7.3.7 / VPP 26.10).
 
 Each router namespace runs `spraypointd` over a reserved slice of netlink IDs:
 
@@ -28,7 +28,7 @@ Each router namespace runs `spraypointd` over a reserved slice of netlink IDs:
 
 Binding policy rules by ingress interface (`iif`) handles source-router revisits natively: packets entering `r0` from host `h0` hit table `10000` (`Spray`); if hop 2 bounces from `r1` back through `r0` on a fabric port, `iif` selects table `10001` (`Pointing`) instead of re-spraying. Both tables end in low-priority `unreachable` routes so missing prefixes never fall through to Linux’s `main` table.
 
-In `vm-cube-8`, an 8-router KVM cube tests all `27` operation prefixes of an interrupted netlink install, then steps through `82` link and router failure/restoration checkpoints across SprayPoint and `SPF-ECMP`, capturing UDP probes with `tcpdump` on every router and reconstructing paths by IP ID and TTL against `ForwardingState`.
+In `vm-cube-8`, an 8-router KVM cube tests all 27 operation prefixes of an interrupted netlink install, then steps through 82 link and router failure/restoration checkpoints across SprayPoint and `SPF-ECMP`, capturing UDP probes with `tcpdump` on every router and reconstructing paths by IP ID and TTL against `ForwardingState`.
 
 ---
 
@@ -38,12 +38,12 @@ To test a polling userspace dataplane with one VM per router and DPDK-owned `vir
 
 1. **Table `10002` recursive group carriers:** Host prefixes in tables `10000` and `10001` resolve recursively through `/32` carrier prefixes (`198.19.0.0/16`) in private table `10002`, preserving shared group identity across route dumps and mid-plan crashes. We avoid `resolve-via-host` (which VPP 26.02 omits on read-back) and recognize VPP’s auto-imported neighbors by their `attached_export` FIB source.
 2. **Adding a flow-hash getter to VPP 26.02 ([`nix/vpp-flow-hash.patch`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/vpp-flow-hash.patch)):** Upstream VPP exposes binary API setters for IPv4 flow-hash flags, but no getter. Rather than scraping CLI text or trusting cached state, we patched a read-only `spraypoint_get_ip4_flow_hash` RPC into VPP. Injecting hash-flag drift fails convergence despite matching route digests, repairs in four VAPI writes, and re-converges to zero writes.
-3. **DPDK 26.03 mempool ops limit:** Booting VPP 26.02 against DPDK 26.03 failed because built-in DPDK drivers filled all `16` slots of `RTE_MEMPOOL_MAX_OPS_IDX` before VPP registered its two buffer allocators—and VPP ignored the registration failure. Raising the limit to `32` and checking return codes fixed startup.
+3. **DPDK 26.03 mempool ops limit:** Booting VPP 26.02 against DPDK 26.03 failed because built-in DPDK drivers filled all 16 slots of `RTE_MEMPOOL_MAX_OPS_IDX` before VPP registered its two buffer allocators—and VPP ignored the registration failure. Raising the limit to 32 and checking return codes fixed startup.
 4. **Excluding VFIO NICs from `dhcpcd`:** On 16-router multi-VM boots, guest `dhcpcd` raced with `vfio-pci` binding. Filtering fabric MACs out of DHCP kept management interfaces kernel-owned and fabric ports attached to DPDK.
 
-Across the 84-checkpoint multi-VM cube suite, VPP forwarded `1,146,880` flows, dropped all `112` probes to isolated routers, verified source-router revisits in `Pointing`, and recovered cleanly across both `spraypointd` and VPP restarts by matching interfaces on MAC address rather than ephemeral `sw_if_index`.
+Across the 84-checkpoint multi-VM cube suite, VPP forwarded 1,146,880 flows, dropped all 112 probes to isolated routers, verified source-router revisits in `Pointing`, and recovered across both `spraypointd` and VPP restarts by matching interfaces on MAC address rather than ephemeral `sw_if_index`.
 
-An alternating-order throughput check (`nix build .#vpp-performance`) also calibrated expectations for nested virtualization: over QEMU/VDE virtual switches on a shared laptop CPU, kernel Linux beat polling VPP on multi-stream TCP (`2.23–3.55 Gbit/s` vs. `1.01–1.30 Gbit/s`), and `iperf 3.21`’s un-retried UDP control handshake aborted 9 of 108 runs under load (retained explicitly as `setup_failed`).
+An alternating-order throughput check (`nix build .#vpp-performance`) also calibrated expectations for nested virtualization: over QEMU/VDE virtual switches on a shared laptop CPU, kernel Linux beat polling VPP on multi-stream TCP (2.23–3.55 Gbit/s vs. 1.01–1.30 Gbit/s), and `iperf` 3.21’s un-retried UDP control handshake aborted 9 of 108 runs under load (retained explicitly as `setup_failed`).
 
 ---
 
@@ -78,13 +78,13 @@ IPv4, IPv6, ARP, and malformed LLC frames go straight to `error-drop`, and inter
 
 ## 4. Four Cracks at 128 Routers
 
-With simulator and packet backends aligned, we swept parameters on 128-router regular graphs across degrees 4, 8, and 16: `7,200` constructions, `13,200` paired traffic runs, and `208` router-by-router update schedules ([`docs/sweeps/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/README.md)).
+With simulator and packet backends aligned, we swept parameters on 128-router regular graphs across degrees 4, 8, and 16: 7,200 constructions, 13,200 paired traffic runs, and 208 router-by-router update schedules ([`docs/sweeps/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/README.md)).
 
-On 16-flow equal-demand permutations, SprayPoint cut median peak link load to `0.615×` SPF at degree 8 (`p=4, h=2, L=1`) and `0.480×` SPF at degree 16 (`p=4, h=4, L=1`), winning 20 of 20 cases at a cost of 47–70% more hop work. The same sweep exposed four problems:
+On 16-flow equal-demand permutations, SprayPoint cut median peak link load to 0.615× SPF at degree 8 ($p = 4, h = 2, \ell = 1$) and 0.480× SPF at degree 16 ($p = 4, h = 4, \ell = 1$), winning 20 of 20 cases at a cost of 47–70% more hop work. The same sweep exposed four problems:
 
-1. **All-pairs and elephants reversed the win:** The degree-16 configuration that scored `0.480×` SPF on equal permutations rose to `1.707×` SPF on all-pairs (losing 20/20) and `1.200×` SPF when one elephant carried 75% of each pair’s demand.
-2. **Extra waypoint levels failed construction:** Requesting `L=2` at `p=4` failed `0/20` constructions even on intact degree-8 and degree-16 graphs (`insufficient waypoint candidates`).
-3. **Screening 100 fault cases missed held-out failures:** Degree-8 `p=4, h=2, L=1` passed `100/100` screening topologies, then failed `4/4` fresh held-out graphs when two links adjacent to one router went down.
-4. **Converged loop-freedom did not prevent update micro-loops:** Stepping router-by-router from a pre-fault FIB to a newly verified post-fault FIB produced transient loops in `40/96` SprayPoint schedules and `31/108` SPF schedules across ascending, descending, and hashed router orders. In [`docs/sweeps/transient-loop.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/transient-loop.json), mixed old/new `POINTING_TABLE` state looped 2.34% of demand until step 126. ([Part 10](10-adaptive-wcmp.md) later shows that asynchronous updates to `SPRAY_TABLE` weights *alone* are loop-free over a fixed `POINTING_TABLE`, whereas hitless `POINTING_TABLE` topology transitions—via `oFIB` reverse-topological staging or two-epoch tags—remain an open control-plane problem.)
+1. **All-pairs and elephants reversed the win:** The degree-16 configuration that scored 0.480× SPF on equal permutations rose to 1.707× SPF on all-pairs (losing 20/20) and 1.200× SPF when one elephant carried 75% of each pair’s demand.
+2. **Extra waypoint levels failed construction:** Requesting $\ell = 2$ at $p = 4$ failed 20 of 20 constructions even on intact degree-8 and degree-16 graphs (`insufficient waypoint candidates`).
+3. **Screening 100 fault cases missed held-out failures:** Degree-8 ($p = 4, h = 2, \ell = 1$) passed 100/100 screening topologies, then failed 4/4 fresh held-out graphs when two links adjacent to one router went down.
+4. **Converged loop-freedom did not prevent update micro-loops:** Stepping router-by-router from a pre-fault FIB to a newly verified post-fault FIB produced transient loops in 40/96 SprayPoint schedules and 31/108 SPF schedules across ascending, descending, and hashed router orders. In [`docs/sweeps/transient-loop.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/transient-loop.json), mixed old/new `POINTING_TABLE` state looped 2.34% of demand until step 126. ([Part 10](10-adaptive-wcmp.md) later shows that asynchronous updates to `SPRAY_TABLE` weights *alone* are loop-free over a fixed `POINTING_TABLE`, whereas hitless `POINTING_TABLE` topology transitions—via `oFIB` reverse-topological staging or two-epoch tags—remain an open control-plane problem.)
 
 To understand why connected graphs reject SprayPoint without guessing from random samples, [Part 3](03-every-eight-node-graph.md) enumerates every connected non-isomorphic graph up to 8 vertices.

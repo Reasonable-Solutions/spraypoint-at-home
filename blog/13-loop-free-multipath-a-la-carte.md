@@ -2,13 +2,13 @@
 
 *Part 13 of [SprayPoint at Home](./). Previous: [Part 12: Same Cables, Zero Spines](12-same-budget-zero-spines.md). Next: [Part 14: Swapping the DAG Underneath](14-swapping-the-dag-underneath.md).*
 
-Twelve posts, 12,112 small graphs, millions of flow-hash draws, two router dataplanes, and 85 KVM VMs (across Campaigns 1–13) into this project, it helps to step back and ask what we actually built.
+Twelve posts, 12,112 small graphs, millions of flow-hash draws, two router dataplanes, and 68 KVM campaigns into this project, it helps to step back and ask what we actually built.
 
 It began as a literal implementation of Section 5 of AWS’s [*RNG: Flat Datacenter Networks at Scale*](https://arxiv.org/html/2604.15261v3) (`arXiv:2604.15261v3`). Between [Part 8](08-ordered-chaos-at-home.md) and [Part 12](12-same-budget-zero-spines.md), the codebase stopped looking like a single-purpose expander protocol and started looking like Swierstra’s *Data Types à la Carte* (2008) or Mokhov, Mitchell, and Peyton Jones’s *Build Systems à la Carte* (2018)—where Make, Shake, Bazel, and Excel factor into orthogonal choices (**scheduler** $\times$ **rebuilder**) over a fixed task graph.
 
-Calling this *"Datacenter Fabrics à la Carte"* would overstate the claim: no routing knob turns a flat expander into a Leaf-Spine Clos. Physical wiring $G$ is an input, like the dependency graph in a build system. What factors cleanly around the 1-bit `Spray -> Pointing` transition is **loop-free multipath routing and transport over a fixed graph $G$**.
+Calling this *"Datacenter Fabrics à la Carte"* would overstate the claim: no routing knob turns a flat expander into a Leaf-Spine Clos. Physical wiring $G$ is an input, like the dependency graph in a build system. What factors around the 1-bit `Spray -> Pointing` transition is **loop-free multipath routing and transport over a fixed graph $G$**.
 
-This post lays out that factoring: the 1-bit safety kernel (mechanized in Safe Haskell and Lean 4), the five orthogonal policy axes (`DagBuilder` $\times$ `SprayPolicy` $\times$ `HostScheduler` $\times$ `Transport` $\times$ `Backend`) that compose over it, the four interface contracts where naive composition failed in Parts 1–12, the physical limits that do not factor away, and the three open questions in this synthesis that drive Parts 14–16.
+This post lays out that factoring: the 1-bit safety kernel (mechanized in Safe Haskell and Lean 4), the five orthogonal policy axes (`DagBuilder` $\times$ `SprayPolicy` $\times$ `HostScheduler` $\times$ `Transport` $\times$ `Backend`) that compose over it, the four interface contracts where naive composition failed in Parts 1–12, the physical limits that do not factor away, and the three open questions in this synthesis that drive Parts 14–17.
 
 ---
 
@@ -133,9 +133,9 @@ data Fabric s = Fabric
 
 Four properties of the GHC module boundary map directly to the Rust, Lean 4, Linux, VPP, and eBPF codebase:
 
-1. **Type-level 1-bit transition and sealed `PointingDAG`:** `Routed !Port !(Packet 'Transit)` can only wrap `'Transit`, so transit packets cannot re-enter `'Ingress`. Because `VerifiedDAG` is unexported under `-XSafe`, every `PointingDAG` must pass `verifyPointingDAG` (reverse-Kahn sink peeling, mirrored in [`crates/spraypoint-core/src/routing.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/routing.rs) and mechanized in Lean 4 in [`lean/SpraypointProofs/ContextSafety.lean`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/lean/SpraypointProofs/ContextSafety.lean): `no_forwarding_cycle`, `spray_only_at_head`, `spray_trace_hops_le_succ_rank`) or reweight/prune a verified `PointingDAG` via `refinePointingWeights`. Every transit hop strictly decreases `dagRank`, bounding packet lifetime by `1 + rank`.
+1. **Type-level 1-bit transition and sealed `PointingDAG`:** `Routed !Port !(Packet 'Transit)` can only wrap `'Transit`, so transit packets cannot re-enter `'Ingress`. Because `VerifiedDAG` is unexported under `-XSafe`, every `PointingDAG` must pass `verifyPointingDAG` (reverse-Kahn sink peeling, mirrored in [`crates/spraypoint-core/src/routing.rs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/crates/spraypoint-core/src/routing.rs) and mechanized in Lean 4 in [`lean/SpraypointProofs/ContextSafety.lean`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/lean/SpraypointProofs/ContextSafety.lean): `no_forwarding_cycle`, `spray_only_at_head`, `spray_trace_hops_le_succ_rank`) or reweight/prune a verified `PointingDAG` via `refinePointingWeights`. Every transit hop strictly decreases `dagRank`, bounding packet lifetime by $1 + \text{rank}$.
 2. **`SprayPolicy` cannot invalidate `PointingDAG`:** `SprayPolicy` receives `PointingDAG` read-only (`dagRank`, `dagAction`), so routers can hold arbitrary heterogeneous $(\gamma_0, \dots, \gamma_{n-1})$ concurrently (`buildRouterFIBs` in [`Alacarte.hs`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/haskell/SprayPoint/Alacarte.hs)) without loops. Keying `spray_dedup` on `(interface, hop_excess)` keeps `SPRAY_TABLE` `NHA_GROUP` IDs invariant across $\gamma \in [2, 16]$, reducing live adaptation to atomic RCU `PutGroup` (`NLM_F_REPLACE`) swaps.
-3. **Narrow host-to-switch interface:** Endpoints vary a 16-bit outer UDP source port (`dport = 4799` in [`nix/flowlet/flowlet.bpf.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/flowlet.bpf.c)) or RoCEv2 `grh.flow_label` and read 2 RFC 6040 ECN bits (`CE` / `AccECN` / `BTH.BECN`); switches inspect zero L4 headers.
+3. **Narrow host-to-switch interface:** Endpoints vary a 16-bit outer UDP source port (`dport = 4799` in [`nix/flowlet/flowlet.bpf.c`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/nix/flowlet/flowlet.bpf.c)) or RoCEv2 `grh.flow_label` and read two RFC 6040 ECN bits (`CE` / `AccECN` / `BTH.BECN`); switches inspect zero L4 headers.
 4. **Pure `ForwardingState` backends:** `spraypoint-sim`, `spraypoint-linux`, and `spraypoint-vpp` interpret the same canonical `ForwardingState` IR with live read-back reconciliation ([Part 2](02-same-fib-real-packets.md)).
 
 ```text
@@ -165,20 +165,20 @@ Four properties of the GHC module boundary map directly to the Rust, Lean 4, Lin
 
 ## 3. Five Orthogonal Axes Over a Fixed Graph $G$
 
-Across Parts 1–12, we held **Axis 0 (`DagBuilder`)** fixed to AWS’s `(p, h, l)` `WaypointRings` (using `SPF-ECMP` on Clos where `WaypointRings` rejects `0/1`) and varied Axes 1–4. Along **Axis 1 (`SprayPolicy`)**, hop-excess decay $\gamma$ (`NormalizedHopDecay` class mass $M_\Delta = B \cdot \gamma^{-\Delta} / c_\Delta$) spans a continuous spectrum:
+Across Parts 1–12, we held **Axis 0 (`DagBuilder`)** fixed to AWS’s $(p, h, \ell)$ `WaypointRings` (using `SPF-ECMP` on Clos where `WaypointRings` rejects 0/1) and varied Axes 1–4. Along **Axis 1 (`SprayPolicy`)**, hop-excess decay $\gamma$ (`NormalizedHopDecay` class mass $M_\Delta = B \cdot \gamma^{-\Delta} / c_\Delta$) spans a continuous spectrum:
 - **$\gamma = 1$ (unweighted):** Uniform spray across all $d$ ports (AWS RNG’s paper regime), paying ~50–70% extra hop work on diffuse matrices.
-- **Static $\gamma \in (1, \infty)$ (`nd2..nd16`):** Traces the static hop-tax vs. elephant-breakout Pareto curve.
-- **Router-local $\gamma_r(t) \in [2, 16]$ (`spraypoint_ad`):** Adapts per router from ingress flow conservation $\rho_r = U_{\text{rx,other}} / \max(I_{\text{host}}, 0.55)$.
+- **Static $\gamma \in (1, \infty)$:** Traces the static hop-tax vs. elephant-breakout Pareto curve.
+- **Router-local $\gamma_r(t) \in [2, 16]$:** Adapts per router from ingress flow conservation $\rho_r = U_{\text{rx,other}} / \max(I_{\text{host}}, 0.55)$.
 - **$\gamma \to \infty$ (pruned):** Concentrates hop-1 weight on $\Delta = 0$ shortest-path neighbors, recovering `SPF-ECMP` at the boundary.
 
 | Input Graph $G$ | Axis 1: `SprayPolicy` | Axis 2: `HostScheduler` | Axis 3: `Transport` | Resulting Regime |
 | :--- | :--- | :--- | :--- | :--- |
-| **Healthy Leaf-Spine (Clos)** | Degenerate ($\Delta = 0$ ECMP) | `static-1` / multi-QP | TCP / RoCEv2 | **Clos ECMP:** uniform 2-hop symmetry; leads `Ring-AllReduce` (`2,198` vs. `2,728 ms` on 64 cables, [Part 12](12-same-budget-zero-spines.md)), spends half its cable ends on zero-host spines. |
+| **Healthy Leaf-Spine (Clos)** | Degenerate ($\Delta = 0$ ECMP) | `static-1` / multi-QP | TCP / RoCEv2 | **Clos ECMP:** uniform 2-hop symmetry; leads `Ring-AllReduce` ([Part 12](12-same-budget-zero-spines.md)), spends half its cable ends on zero-host spines. |
 | **Large Expander** ($n \sim 1000, d \sim 64$) | Unweighted ($\gamma = 1$) | High flow count / per-packet | OOO-tolerant NIC / UEC | **AWS RNG Regime:** high path diversity ([Part 1](01-spraypoint-from-scratch.md)), relying on NIC hardware to absorb hop-delay spread. |
-| **Flat Expander** (`16–128` switches) | `NormalizedHopDecay` (`nd4–nd8`) | `flowcut-ecn-only` (`gap = 0`) | TCP (`CUBIC` / `DCTCP` / `BBR`) | **Weighted FlowCut TCP:** erases `61%–86%` of hop tax, beats `SPF-ECMP` on `regular/32/8` permutations (`357.4` vs. `354.0 Mbps`), mouse `p99` within `1.1–1.9 ms` of SPF ([Parts 8–10](10-adaptive-wcmp.md)). |
-| **Flat Expander** (`16–32` switches) | `AdaptiveHopDecay` (`spraypoint_ad`) | `mptcp-8-ecn-25ms` (elephants) + `flowcut-ecn-only` (mice/perm) | Mixed TCP + MPTCP | **Adaptive TCP Fabric:** `+22%–41%` over `SPF-ECMP` on 3-phase shifts, separating hotspot routers from mouse routers ([Part 10](10-adaptive-wcmp.md)). |
-| **Flat Expander** (`8–32` switches) | `AdaptiveHopDecay` (`spraypoint_ad`) | `roce-4qp-static` (bulk) / `roce-{4,8}qp-escape` (collectives & mixed) | In-order RoCEv2 (`rdma_rxe`) | **Spine-Free Software RoCEv2:** `2.3×–4.0×` elephant breakouts over Mesh `SPF-ECMP`, `356.3` vs. `346.9 Mbps` 16r permutation, `166.5 ms` mixed mouse `p99` ([Parts 11–12](11-rocev2-on-expanders.md)). |
-| **Flat Expander** | **Same `spraypoint_ad` daemon** | Per-application choice | **TCP + MPTCP + RoCEv2** | **Shared Lossy-ECN Fabric:** one router FIB and one `1 ms` `fq_codel` ECN queue serve all three transports without PFC silos ([Part 11](11-rocev2-on-expanders.md)). |
+| **Flat Expander** (16–128 switches) | `NormalizedHopDecay` ($\gamma \in [4, 8]$) | `flowcut-ecn-only` | TCP (CUBIC / DCTCP / BBR) | **Weighted FlowCut TCP:** erases most hop tax, matches or beats `SPF-ECMP` on $d = 8$ permutations and mouse p99 ([Parts 8–10](10-adaptive-wcmp.md)). |
+| **Flat Expander** (16–32 switches) | `AdaptiveHopDecay` | MPTCP (elephants) + FlowCut (mice/perm) | Mixed TCP + MPTCP | **Adaptive TCP Fabric:** +22–41% over `SPF-ECMP` on 3-phase shifts by separating hotspot switches from transit switches ([Part 10](10-adaptive-wcmp.md)). |
+| **Flat Expander** (8–32 switches) | `AdaptiveHopDecay` | Multi-QP static (bulk) / PSN-escape (RPCs & collectives) | In-order RoCEv2 (`rdma_rxe`) | **Spine-Free Software RoCEv2:** 2.3–4.0× elephant breakouts over Mesh `SPF-ECMP`, competitive permutation and mixed RPC p99 ([Parts 11–12](11-rocev2-on-expanders.md)). |
+| **Flat Expander** | **Same adaptive daemon** | Per-application choice | **TCP + MPTCP + RoCEv2** | **Shared Lossy-ECN Fabric:** one router FIB and one 1 ms `fq_codel` ECN queue serve all three transports without PFC silos ([Part 11](11-rocev2-on-expanders.md)). |
 
 ---
 
@@ -186,47 +186,30 @@ Across Parts 1–12, we held **Axis 0 (`DagBuilder`)** fixed to AWS’s `(p, h, 
 
 Nearly every failure mode across Parts 2–11 came from violating an interface contract at one of four boundaries:
 
-### 4.1 `DagBuilder` Admissibility and the $q(1 - q)$ Variance Trap (Parts 3–6)
-- **`WaypointRings` rejects connected graphs ([Part 3](03-every-eight-node-graph.md)):** Across all `12,112` connected graphs ($n \le 8$), `WaypointRings` rejected `297,134` constructions even under `bounded-small-v1` (and `0/1` on 2-tier Clos), with non-monotonic behavior in $p$ and `256/256` vs. `60/256` splits on co-expansion witnesses. Note the boundary in `SprayPoint.Kernel`: those rejections came from `WaypointRings` failing to produce a candidate DAG, not from `verifyPointingDAG` requiring rings.
-- **Permitted paths vs. flat LP variance ([Parts 4–5](05-the-flat-optimum-trap.md)):** Factoring $R/P = (A/P) \times (E/A) \times (R/E)$ showed `Pointing` matched the physical optimum ($A/P = 1.000$) in `7/8` panel cases while uniform weights doubled expected load ($E/A = 2.022$); installing flat LP/QP splits parked probabilities near $q = 1/2$, maximizing $q(1 - q)$ Bernoulli collision variance until iterated coarsening pushed splits toward $\{0, 1\}$.
-- **Surrogate-loss mismatch ([Part 6](06-when-lower-error-lies.md)):** Lowering held-out log error by `14%` dropped `bridge32` win/loss accuracy from `100%` to `33.3%`, and lowering Wasserstein-1 error by `41%` gave `0%` `p95` pinball gain—motivating online router-local feedback over offline traffic-matrix predictors.
-
-### 4.2 Radix Drift, Static Pareto Limits, and Egress Self-Feedback (Parts 9–10)
-- Unnormalized `16 : 4 : 1` drifts to `79.2%` detours at $d = 32$; dividing by hop-class multiplicity $c_\Delta$ (`NormalizedHopDecay`, $B = 252$) restored approximate radix invariance (`+4%` to `+10.7%` at $d = 8$).
-- Static `nd16` starves elephants (`-45%` to `-55%`) while static `nd2` taxes permutations and mice (`+22–31 ms` `p99`).
-- Egress-only utilization sensors oscillate on their own detour spillover; ingress flow conservation $\rho_r = U_{\text{rx,other}} / \max(I_{\text{host}}, 0.55)$ removes that feedback loop.
-
-### 4.3 Host Reordering Contracts and Shallow ECN (Parts 8, 11)
-- Standing `960 ms` `netem` bufferbloat collapsed CUBIC flowlets (`240 → 87 Mbps`) until bounded by `1 ms` `fq_codel` ECN.
-- Disabling idle-gap timers (`gap_ns = 0`) eliminated thousands of gratuitous switches per run, lifting `1 QP` RoCEv2 goodput `+43%–53%` and tightening seed SD 7×.
-- Against in-order `rdma_rxe`, `MODE_PER_PACKET` collapsed goodput by `91%–99%`; multi-subflow MPTCP bloated 64 KB mouse `p99` by `2.5×–4.5×`; and `roce-4qp-static` beat `roce-4qp-escape` by `14%–17%` on continuous bulk writes by avoiding `2–4 ms` drain pauses.
-
-### 4.4 Kernel and Pipeline Substrates (Parts 2, 7, 9, 11)
-- Asynchronous router-by-router `POINTING_TABLE` updates still produce transient micro-loops ([Part 2](02-same-fib-real-packets.md)); Linux `NHA_GROUP` `nexthop_is_good_nh()` requires `nud permanent` `/31` neighbors at 128 routers ([Part 9](09-killing-the-hop-tax.md)); Linux `7.3.7` required modulo-8 RFC 9768 `AccECN` tracking, `netem -> tbf` ordering, and `rdma dev set ... netns` ([Part 11](11-rocev2-on-expanders.md)); and `regime-v1` hit `"10" < "2"` JSON key ordering at `diameter >= 10` ([Part 7](07-changing-engines-in-mid-air.md)).
+1. **`DagBuilder` admissibility and the $q(1 - q)$ variance trap ([Parts 3–6](05-the-flat-optimum-trap.md)):** `WaypointRings` rejected 297,134 small-graph trials and 2-tier Clos because uncoordinated ring recruitment left $G - N[d]$ components disconnected—not because `verifyPointingDAG` required rings. On accepted graphs, `Pointing` matched the physical fractional optimum ($A/P = 1.000$) in 7/8 panel cases, while flat LP/QP split weights maximized $q(1 - q)$ Bernoulli collision variance and regression surrogates degraded parity decisions around 1.000.
+2. **Radix drift, static Pareto limits, and egress self-feedback ([Parts 9–10](10-adaptive-wcmp.md)):** Fixed per-port decay drifts toward detours as switch radix $d$ grows until divided by hop-class multiplicity $c_\Delta$. No global static $\gamma$ serves hotspot ingress switches and diffuse transit switches simultaneously, and egress-only utilization sensors oscillate on their own spillover unless replaced by ingress flow conservation $\rho_r$.
+3. **Host reordering tolerances and zero-idle-gap ECN cuts ([Parts 8, 11](11-rocev2-on-expanders.md)):** Standing queue bloat breaks TCP reordering windows unless bounded by shallow 1 ms ECN; idle-gap flowlet timers gratuitously re-roll uncongested RPC mice; per-packet spraying collapses Go-Back-N `rdma_rxe`; and multi-subflow MPTCP hurts 64 KB mice while accelerating bulk elephants.
+4. **Kernel and pipeline substrates ([Parts 2, 7, 9, 11](02-same-fib-real-packets.md)):** Router-by-router `POINTING_TABLE` updates still permit transient micro-loops; Linux `NHA_GROUP` calls `nexthop_is_good_nh()` unconditionally (requiring `nud permanent` `/31` neighbors at 128 routers); Linux 7.3.7 required modulo-8 RFC 9768 `AccECN` tracking and per-netns `rdma_rxe` moves; and canonical JSON round-trips tripped `"10" < "2"` key sorting at diameter $\ge 10$.
 
 ---
 
 ## 5. What Does Not Factor Away: Physical Wiring and 1-Bit Ceilings
 
 [Part 12](12-same-budget-zero-spines.md)’s 64-cable comparison (`regular(16,8)` vs. `clos(16,4)`) separated what software routing can and cannot change:
-1. **Routing gain (inside the combinator):** SprayPoint lifted `4`-QP elephants `+79%` over `Mesh SPF-ECMP` (`113.1` vs. `63.3 Mbps`) into parity with `clos(16,4)` (`108.2 Mbps`).
-2. **Mesh-topology gain (outside the combinator):** On `MoE-8` bursts, the flat mesh beat `clos(16,4)` under *either* routing policy (`1,224` and `1,249 ms` vs. `1,312 ms`) by terminating all 128 cable ends on server racks (`8` links/rack, `53%` 1-hop adjacency).
-3. **Clos symmetry edge (outside the combinator):** `clos(16,4)` still led `4`-QP `Ring-AllReduce` (`2,198` vs. `2,728 ms`), and on 32 cables (`regular(16,4)` vs. `clos(16,2)`), walking a 1-hop physical cable cycle (`0→3→4→…→10→0`) halved fabric hop work and closed `76%–89%` of the gap while `clos(16,2)` retained a `7%–27%` lead because expander racks double as transit switches.
+- **Routing gain (inside the combinator):** SprayPoint lifted 4-QP elephants +79% over Mesh `SPF-ECMP` into parity with `clos(16,4)`.
+- **Mesh-topology gain (outside the combinator):** On `MoE-8` bursts, the flat mesh beat `clos(16,4)` under *either* routing policy by terminating all 128 cable ends on server racks.
+- **Clos symmetry edge (outside the combinator):** `clos(16,4)` still led 4-QP `Ring-AllReduce`, and on 32 cables walking a 1-hop physical cable cycle closed 76–89% of the ring gap while `clos(16,2)` kept a 7–27% lead because expander racks double as transit switches.
 
 The 1-bit combinator itself has two structural limits:
-- **At most one non-DAG bounce:** Irreversible `'Ingress -> 'Transit` transition after hop 1 allows at most one valley/detour bounce before monotone descent down `PointingDAG` (and Parts 1–12 left `POINTING_TABLE` weights uniform `1 : 1`, leaving `refinePointingWeights` unused).
+- **At most one non-DAG bounce:** Irreversible `'Ingress -> 'Transit` transition after hop 1 allows at most one valley/detour bounce before monotone descent down `PointingDAG` (and Parts 1–12 left `POINTING_TABLE` weights uniform 1:1, leaving `refinePointingWeights` unused).
 - **1-byte weight quantization (`1..=252`):** Retaining unpruned detours at $w_v \ge 1$ introduces an $O(c_\Delta)$ floor once $\gamma^\Delta c_\Delta > 252$, requiring `prune_subquantum = true` or hierarchical groups at $d \ge 32$.
 
 ---
 
-## 6. Playbook Summary and Three Open Cracks Launching Parts 14–16
+## 6. Three Open Questions Launching Parts 14–17
 
-For a fixed wiring budget $G$:
-1. **Pick $G$ for workload symmetry vs. rack fan-in:** Leaf-Spine favors wiring-blind `Ring-AllReduce`; flat expanders favor cable/switch efficiency, 1-hop adjacency, and skewed/MoE traffic once paired with non-minimal routing.
-2. **Factor the software stack around `Spray -> Pointing`:** Verify `POINTING_TABLE` once per topology event (`verifyPointingDAG`), run `100 ms` `PutGroup`-only adaptive decay on `SPRAY_TABLE`, share one `1 ms` `fq_codel` ECN queue across protocols, and match host entropy to flow type (`flowcut-ecn-only` for TCP mice/permutations, `mptcp-4/8` for TCP elephants, `roce-4qp/8qp-static` for bulk RDMA writes, `roce-{1,4,8}qp-escape` for RDMA RPCs and collectives).
+Writing `SprayPoint.Kernel` and `SprayPoint.Alacarte` down explicitly exposes three places where Parts 1–12 stopped short of what the 1-bit boundary permits:
 
-Writing `SprayPoint.Kernel` and `SprayPoint.Alacarte` down explicitly also exposes **three places where Parts 1–12 stopped short of what the 1-bit boundary permits**:
-
-1. **Swapping `DagBuilder` ([Part 14](14-swapping-the-dag-underneath.md)):** `verifyPointingDAG` accepts *any* destination-rooted sink DAG, never mentioning `(p, h, l)` waypoint rings. If we replace `WaypointRings` with 100%-admissible sink DAGs (`ShortestPathDag`, `Slack1Dag`), do the `297,134` small-graph rejections and the `0/1` Clos failure disappear—and where do AWS’s waypoint rings still win up to $n = 1{,}000$?
-2. **Damaged Clos/Fat-Trees vs. Google WCMP ([Part 15](15-dag-zoo-and-wcmp-valleys.md)):** On a damaged 3-tier Fat-Tree where surviving pod Aggs tie at $\Delta = 0$ with unequal surviving Core links, hop-only decay and `1 : 1` `POINTING_TABLE` weights ignore downstream capacity, whereas Google WCMP (Zhou et al., EuroSys 2014) reweights capacity but bans valley paths. Can tier-free `CapacityHopDecay` + `refinePointingWeights` unify Google WCMP with loop-free valley routing?
-3. **Hyperparameter-free variational dispatch ([Part 16](16-chernoff-mm-oblivious-dispatch.md)):** Can Part 5’s $k = 1.5$ threshold-coarsening grid be replaced by an exact cumulant-generating-function Majorization-Minimization solver (`Chernoff-MM`) driven by two counters `(sum_d, sum_d2)`—and what happens when `0/1` corner pinning meets closed-loop elastic multi-QP RoCEv2?
+1. **Swapping `DagBuilder` ([Part 14](14-swapping-the-dag-underneath.md)):** `verifyPointingDAG` accepts *any* destination-rooted sink DAG, never mentioning $(p, h, \ell)$ waypoint rings. If we replace `WaypointRings` with 100%-admissible sink DAGs (`ShortestPathDag`, `Slack1Dag`), do the 297,134 small-graph rejections and the 0/1 Clos failure disappear—and where do AWS’s waypoint rings still win up to $n = 1{,}000$?
+2. **Damaged Clos/Fat-Trees vs. Google WCMP ([Part 15](15-dag-zoo-and-wcmp-valleys.md)):** On a damaged 3-tier Fat-Tree where surviving pod Aggs tie at $\Delta = 0$ with unequal surviving Core links, hop-only decay and 1:1 `POINTING_TABLE` weights ignore downstream capacity, whereas Google WCMP (Zhou et al., EuroSys 2014) reweights capacity but bans valley paths. Can tier-free `CapacityHopDecay` + `refinePointingWeights` unify Google WCMP with loop-free valley routing?
+3. **Hyperparameter-free variational dispatch ([Part 16](16-chernoff-mm-oblivious-dispatch.md) & [Part 17](17-closing-the-clos-loop.md)):** Can Part 5’s $k = 1.5$ threshold-coarsening grid be replaced by an exact cumulant-generating-function Majorization-Minimization solver (`Chernoff-MM`) driven by two counters `(sum_d, sum_d2)` ([Part 16](16-chernoff-mm-oblivious-dispatch.md))—and how does that framework behave on damaged RoCEv2 fabrics and under formal Lean 4 WCMP subsumption ([Part 17](17-closing-the-clos-loop.md))?

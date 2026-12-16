@@ -1,11 +1,12 @@
-# `sokk-02` & Local KVM 68-Campaign Real-Kernel Evaluation Report
+# `sokk-02` & Local KVM 85-Campaign Real-Kernel Evaluation Report
 
-This document summarizes the 68-campaign real-kernel evaluation suite executed
+This document summarizes the 85-campaign real-kernel evaluation suite executed
 across `sokk-02` (32-thread Xeon, 256 GiB RAM) and local NixOS KVM VMs covering
 Linux 6.18 and Linux 7.3.7 host-side `tc` eBPF FlowCut + RFC 6040 ECN + Linux
 MPTCP + Linux software IBTA RoCEv2 (`rdma_rxe`) over unweighted, hop-class-normalized
-`NHA_GROUP`-weighted, sub-quantum-pruned (`prune_subquantum`), and router-local
-adaptive `spraypointd` router FIBs. **All 68 / 68 full campaigns (plus 5 / 5
+`NHA_GROUP`-weighted, sub-quantum-pruned (`prune_subquantum`), router-local
+adaptive, pluggable `PointingDag`, tier-free `CapacityHopDecay`, and two-counter
+`Chernoff-MM` `spraypointd` router FIBs. **All 85 / 85 full campaigns (plus 5 / 5
 Campaign 12 mega-scale smoke VMs) passed.**
 
 See [flowlets.md](flowlets.md) for the dataplane architecture and confounder
@@ -181,7 +182,7 @@ topology showdowns on Linux `7.3.7`, ten clear engineering conclusions emerge:
 
 ---
 
-## Campaign Scoreboard (68 / 68 PASSED + 5 / 5 C12 Smokes)
+## Campaign Scoreboard (85 / 85 PASSED + 5 / 5 C12 Smokes)
 
 | Suite | Campaigns | Config | Status |
 | :--- | :---: | :--- | :---: |
@@ -198,6 +199,10 @@ topology showdowns on Linux `7.3.7`, ten clear engineering conclusions emerge:
 | **C11 — RoCEv2 (`rdma_rxe`, Linux `7.3.7`)** | 5 | `regular/16/6` ($K=3$ seeds $\times$ 3 reps + `roce-fct-16`) & `regular/32/6`: `1/4/8 QP` static, BTH `flowcut-cnp`, & zero-gap `escape` | **5 / 5 PASS** |
 | **C12 — Mega-scale EPYC smokes (`prune_subquantum`)** | 5 (smokes) | `prune_subquantum` (`spraypoint_adp`), batched `ip/tc` bringup, `roce-moe-alltoall` (`64r` smoke + `radix-moe` + `levels=2` + `clos` smoke) | **5 / 5 PASS** |
 | **C13 — Same-cable & CapEx RoCEv2 showdown (`8` & `16` hosts)** | 16 | `11` iso-cable/Fat-Tree VMs + `5` physical-ring (`physical-ring` vs `ring`) VMs on `regular(8,{4,6})` & `regular(16,{4,6,8})` (25M), `832` cells | **16 / 16 PASS** |
+| **C14 — Pluggable `PointingDag` ablation (`ShortestPathDag` & `Slack1Dag`)** | 8 | `7` expander VMs (`164` cells, TCP/MPTCP/RoCEv2) + `clos(16,4)` ECMP recovery VM (`21` cells) | **8 / 8 PASS** |
+| **C15 — 6-DAG Pointing Zoo (`Slack1`, `BalancedSPF`, `SRLG`, `Harmonic`, `MARA-MC`)** | 3 | `roce-16-d6`, `roce-32-d6`, `tcp-32-d8` (`70` compared cells vs. AWS `spraypoint_adp`) | **3 / 3 PASS** |
+| **C16 — Damaged Clos & Fat-Tree vs. Google WCMP (`CapacityHopDecay`)** | 3 | Damaged `clos(16,4)`, `fat-tree k=4`, `fat-tree k=6` (`63` RoCEv2 cells) | **3 / 3 PASS** |
+| **C17 — Two-Counter `Chernoff-MM` (`ChernoffReweight`) on Damaged RoCEv2** | 3 | Damaged `clos(16,4)`, `fat-tree k=4`, `fat-tree k=6` (`756` RoCEv2 cells, `n = 2` interleaved reps) | **3 / 3 PASS** |
 
 ### Real-Kernel Engineering Lessons Encountered & Fixed During Execution
 
@@ -559,6 +564,19 @@ multiplicity from swamping shortest paths:
     `1,640 ms` = `+7.4%` on `flowcut-ecn-25ms`). `nd6` cut 64 KB mouse p99 FCT
     to **`72.7 ms` CUBIC** (vs. `71.6 ms` SPF) and **`65.3 ms` BBR** (vs. `63.4 ms` SPF).
 
+### Campaign 9A Full Matrix: $\gamma \in \{2, 3, 4, 6, 8, 16\}$ Across $d = 4, 6, 8$ (`32` Switches, `15 Mbit/s`)
+
+| Fabric & CC (`skewed-permutation`, `flowcut-ecn-only`) | Unweighted | `d4` (`16:4:1`) | `u252_d4` (8-bit ctrl) | `nd2` | `nd4` | `nd6` | **`nd8`** | `nd16` | `spf_ecmp` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`regular/32/4` BBR** | `186.1` | `235.6` | `238.3` | `226.1` | `252.4` | `253.4` | `258.5` | `263.2` | **`278.0`** |
+| **`regular/32/4` DCTCP** | `189.2` | `238.9` | `241.7` | `220.4` | `248.9` | `254.1` | `254.4` | `256.4` | **`268.0`** |
+| **`regular/32/6` BBR** | `252.8` | `308.3` | `315.7` | `296.1` | `331.1` | `338.8` | `339.3` | `341.2` | **`350.4`** |
+| **`regular/32/6` CUBIC** | `230.9` | `298.9` | `309.8` | `296.3` | `322.5` | `327.6` | `338.2` | `337.8` | **`346.5`** |
+| **`regular/32/6` DCTCP** | `242.8` | `312.0` | `314.4` | `297.6` | `329.1` | `332.8` | `334.8` | `340.3` | **`349.1`** |
+| **`regular/32/8` BBR** | `273.7` | `324.6` | `330.1` | `312.4` | `337.1` | `342.0` | **`350.2`** | **`353.2`** | `348.7` |
+| **`regular/32/8` CUBIC** | `253.5` | `315.1` | `312.7` | `307.0` | `336.5` | `340.2` | `347.5` | `341.4` | **`363.9`** |
+| **`regular/32/8` DCTCP** | `261.3` | `306.1` | `321.7` | `307.0` | `338.7` | `342.5` | **`357.4`** | `352.6` | `354.0` |
+
 ---
 
 ## Campaign 10 — Router-Local Loop-Free Adaptive Decay (`AdaptiveHopDecay`)
@@ -601,6 +619,57 @@ open future work).
     on `elephant-pairs` `mptcp-8` (`126.6 ± 9.0` BBR = `1.53×` SPF, `157.1 ± 9.0`
     CUBIC = `1.78×` SPF, `138.3 ± 4.3` DCTCP `mptcp-8-ecn-25ms` = `1.60×` SPF,
     `ad12` `159.9 ± 19.9` = `1.80×` SPF).
+
+### Campaign 10 Full Reference Tables
+
+#### Campaign 10A: 12-Second 3-Phase Shift (`Hotspot 0–4s -> Diffuse 4–8s -> Hotspot 8–12s`, `regular/16/6`, 3-rep mean)
+
+| CC & Treatment | **`spraypoint_ad` (`[2..16]`)** (`P1 → P2 → P3` Mbps) | Live Router $\gamma_r$ (`P1 → P2 → P3`) | Static (`nd2` / `nd4` / `nd6` / `nd16`) | Unweighted `spraypoint` | `spf_ecmp` (`P1 → P2 → P3`) | `ad` vs. `spf_ecmp` |
+| :--- | :---: | :---: | :---: | :---: | :---: | ---: |
+| **BBR `flowcut-ecn-25ms`** | `171.2 ± 2.4` (`98.7 → 318.5 → 96.4`) | `2..16 → 7..16 → 2..16` | `160.0` / `167.3` / `170.1` / **`171.5`** | `140.3 ± 0.4` | `170.8 ± 0.7` (`93.9 → 326.2 → 92.2`) | `+0.2%` |
+| **BBR `mptcp-8-ecn-25ms`** | **`179.5 ± 8.2`** (`125.5 → 309.2 → 103.7`) | `2..16 → 3..16 → 2..16` | `160.7` / `172.6` / `169.1` / `156.6` | `142.6 ± 2.0` | `144.7 ± 8.4` (`86.0 → 280.9 → 67.1`) | **`+24.1%`** |
+| **BBR `static-16`** | `244.5 ± 10.1` (`184.3 → 366.8 → 183.6`) | `2..16 → 2..16 → 2..16` | `234.5` / `228.5` / `227.8` / `180.3` | **`247.6 ± 19.5`** | `187.0 ± 8.7` (`100.4 → 366.7 → 96.4`) | **`+30.7%`** |
+| **CUBIC `flowcut-ecn-25ms`** | `161.6 ± 0.7` (`88.7 → 307.4 → 88.7`) | `2..16 → 5..16 → 2..16` | `145.8` / `156.4` / `160.4` / `164.8` | `133.4 ± 2.3` | **`165.8 ± 2.3`** (`91.8 → 314.1 → 91.5`) | `-2.5%` |
+| **CUBIC `mptcp-4-ecn-25ms`** | **`200.0 ± 1.9`** (`151.0 → 307.6 → 141.5`) | `2..16 → 2..16 → 2..16` | `194.8` / `192.7` / `184.5` / `182.2` | `152.7 ± 4.8` | `161.6 ± 3.5` (`92.1 → 302.8 → 89.8`) | **`+23.8%`** |
+| **CUBIC `mptcp-8-ecn-25ms`** | **`199.4 ± 8.0`** (`155.9 → 300.3 → 141.9`) | `2..16 → 2..16 → 2..16` | `194.4` / `193.3` / `190.4` / `183.8` | `170.6 ± 22.8` | `163.7 ± 9.0` (`91.6 → 310.3 → 89.1`) | **`+21.8%`** (`ad12`: `199.9`) |
+| **CUBIC `static-16`** | `271.3 ± 10.1` (`212.9 → 404.8 → 196.2`) | `2..16 → 2..16 → 2..16` | `266.8` / `253.7` / `245.8` / `220.0` | **`282.1 ± 9.4`** | `198.2 ± 3.7` (`97.8 → 402.9 → 94.2`) | **`+36.9%`** (`ad12`: `272.2`) |
+| **DCTCP `flowcut-ecn-25ms`** | `166.9 ± 0.9` (`94.1 → 312.4 → 94.2`) | `2..16 → 5..16 → 2..16` | `153.1` / `163.2` / `163.1` / `169.1` | `136.0 ± 1.5` | **`169.9 ± 1.4`** (`92.6 → 325.0 → 92.1`) | `-1.8%` |
+| **DCTCP `mptcp-4-ecn-25ms`** | **`190.8 ± 4.3`** (`153.6 → 286.9 → 131.9`) | `2..16 → 2..16 → 2..16` | `188.2` / `175.8` / `186.9` / `169.3` | `173.0 ± 6.1` | `152.4 ± 9.9` (`93.2 → 274.4 → 89.5`) | **`+25.2%`** |
+| **DCTCP `mptcp-8-ecn-25ms`** | **`197.4 ± 5.7`** (`150.8 → 300.8 → 140.4`) | `2..16 → 2..16 → 2..16` | `185.6` / `184.4` / `188.4` / `178.3` | `176.1 ± 10.6` | `162.3 ± 4.2` (`91.5 → 308.1 → 87.3`) | **`+21.6%`** |
+| **DCTCP `static-16`** | `271.0 ± 10.6` (`212.6 → 386.2 → 214.3`) | `2..16 → 2..16 → 2..16` | `267.8` / `242.4` / `248.1` / `234.9` | **`283.4 ± 13.7`** | `191.8 ± 9.3` (`97.5 → 385.2 → 92.6`) | **`+41.3%`** (`ad12`: `273.9`) |
+
+#### Campaign 10C: 32-Switch Cross-Radix Scale (`d = 4, 6, 8`, `15 Mbit/s`, 2 reps/cell)
+
+| 32-Switch Fabric & CC | Metric / Workload | Static `nd2` | Static `nd16` | **`spraypoint_ad` (`[2..16]`)** | `spf_ecmp` |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| **`regular/32/4` BBR** | `skewed-perm` (`flowcut`) / `elephant` (`static-16`) | `231.6` / `108.0` | `271.0` / `73.9` | **`269.7` / `96.2 Mbps`** | `288.7` / `55.3` |
+| **`regular/32/4` CUBIC** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `218.1` / `91.8` | `254.9` / `50.7` | `245.9` / `90.4` (`ad12`: **`255.2 / 92.7`**) | `270.5` / `52.4` |
+| **`regular/32/4` DCTCP** | `skewed-perm` (`flowcut`) / `elephant` (`static-16`) | `222.2` / `98.8` | `255.9` / `73.4` | **`255.5` / `98.5 Mbps`** | `269.1` / `54.1` |
+| **`regular/32/6` BBR** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `306.8` / `75.0` | `347.4` / `54.6` | **`341.5` / `99.8 Mbps`** | `354.4` / `45.1` |
+| **`regular/32/6` CUBIC** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `290.7` / `121.1` | `340.5` / `61.9` | **`321.9` / `110.8 Mbps`** (`ad12`: `328.2`) | `338.5` / `51.6` |
+| **`regular/32/6` DCTCP** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `295.1` / `135.5` | `343.4` / `68.1` | **`335.9` / `127.3 Mbps`** | `344.1` / `51.4` |
+| **`regular/32/8` BBR** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `323.2` / `101.4` | `357.7` / `76.1` | **`358.0` / `114.4 Mbps`** | `362.2` / `45.1` |
+| **`regular/32/8` CUBIC** | `skewed-perm` (`flowcut`) / `elephant` (`mptcp-8-static`) | `312.8` / `123.8` | `350.8` / `73.9` | `339.1` / **`126.5`** (`ad12`: `344.8` / **`135.1`**) | `348.6` / `52.5` |
+| **`regular/32/8` DCTCP** | `skewed-perm` (`static-1` / `flowcut`) / `elephant` (`mptcp-8`) | `305.8` / `312.6` / `132.1` | `351.5` / `361.7` / `67.0` | `350.6` / `338.8` / `129.7` (`ad12`: **`360.3 / 134.0`**) | `329.5` / `358.9` / `52.5` |
+
+#### Campaign 10D & 10B: Mixed FCT, `Ring-AllReduce`, and $K = 3$ Multi-Seed (`regular/16/6`, 25 Mbit/s)
+
+| Workload & Metric | CC | Static `nd2` | Static `nd4` | Static `nd8` / `nd16` | **`spraypoint_ad` (`[2..16]`)** | `spf_ecmp` |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `Ring-AllReduce` (`flowcut-ecn-25ms`) | CUBIC | `2,145 ms` | `1,891 ms` | `1,753 ms` (`nd8`) | `1,773 ms` (`0.752` util) | `1,824 ms` (`0.863`) |
+| `Ring-AllReduce` (`flowcut-ecn-25ms`) | DCTCP | `2,193 ms` | `1,861 ms` | `1,792 ms` (`nd8`) | `1,652 ms` (`0.764` util) | **`1,563 ms`** (`0.819`) |
+| `Ring-AllReduce` (`flowcut-ecn-only`) | BBR | `2,144 ms` | `2,106 ms` | `1,762 ms` (`nd8`) | `1,746 ms` (`0.849` util) | **`1,687 ms`** (`0.775`) |
+| `Ring-AllReduce` (`mptcp-4-ecn-25ms`) | BBR / DCTCP | `2,679` / `2,634` | `2,444` / `2,328` | `2,351` / `2,168` (`nd8`) | **`2,304` / `2,058 ms`** | `2,574` / `2,108` |
+| `tcp-mixed-fct` 64 KB mice p99 (`ecn-only`) | CUBIC | `97.1 ms` | `84.1 ms` | `77.0 ms` (`nd8`) | `75.6 ms` (`0.693` util) | **`65.5 ms`** (`0.905`) |
+| `tcp-mixed-fct` 64 KB mice p99 (`ecn-only`) | BBR | `75.0 ms` | `70.1 ms` | `64.0 ms` (`nd8`) | `64.2 ms` (`0.785` util) | **`58.0 ms`** (`0.965`) |
+| `tcp-mixed-fct` 64 KB mice p99 (`ecn-25ms`) | DCTCP | `103.2 ms` | `92.5 ms` | `84.4 ms` (`nd8`) | `88.7 ms` (`0.763` util) | **`81.6 ms`** (`0.928`) |
+| $K=3$ seeds `skewed-perm` (`ecn-only`) | BBR | `268.9 ± 5.8` | — | `308.4 ± 9.8` (`nd16`) | `307.3 ± 10.3 Mbps` | **`314.4 ± 9.1`** |
+| $K=3$ seeds `all-pairs` (`ecn-only`) | BBR | `350.7 ± 29.3` | — | `402.6 ± 32.9` (`nd16`) | `403.4 ± 29.8 Mbps` | **`422.5 ± 43.6`** |
+| $K=3$ seeds `elephant-pairs` (`mptcp-8-static`) | BBR | `122.2 ± 10.6` | — | `104.9 ± 7.7` (`nd16`) | **`126.6 ± 9.0 Mbps`** | `82.6 ± 1.1` |
+| $K=3$ seeds `skewed-perm` (`ecn-25ms`) | CUBIC | `257.5 ± 8.3` | — | `299.4 ± 6.1` (`nd16`) | `294.1 ± 7.4 Mbps` | **`303.9 ± 9.2`** |
+| $K=3$ seeds `elephant-pairs` (`mptcp-8-static`) | CUBIC | `156.7 ± 14.4` | — | `119.7 ± 5.7` (`nd16`) | **`157.1 ± 9.0 Mbps`** | `88.5 ± 0.2` |
+| $K=3$ seeds `skewed-perm` (`ecn-only`) | DCTCP | `271.5 ± 8.6` | — | `308.5 ± 10.6` (`nd16`) | `303.1 ± 9.6 Mbps` | **`312.5 ± 11.8`** |
+| $K=3$ seeds `elephant-pairs` (`mptcp-8-ecn-25ms` / `static`) | DCTCP | `122.5` / `154.1` | — | `116.3` / `108.0` (`nd16`) | **`138.3 ± 4.3`** / `152.3 ± 4.4` (`ad12`: **`159.9`**) | `86.6` / `88.9` |
 
 ---
 
@@ -653,6 +722,46 @@ placement remain open physical-testbed work):
     (`202.3 Mbps` `escape` / `207.9 Mbps` `flowcut-cnp` vs. `170.0 Mbps` SPF —
     `+64%–68%` in hotspot phases while matching `346–354 vs 352 Mbps` diffuse)
     and `8qp-escape` (`187.4` vs. `142.0 Mbps` SPF, `+32.0%`).
+
+### Campaign 11 Full RoCEv2 Reference Tables
+
+#### Multi-Seed Throughput ($K = 3$, `regular/16/6` @ 25M) and 32-Switch Scale (`regular/32/6` @ 15M)
+
+| Pattern & Fabric | Treatment | `spf_ecmp` | Unweighted `spraypoint` | `spraypoint_nd4` | **`spraypoint_ad` (`[2..16]`)** |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `16r` `elephant-pairs` ($K=3$) | `roce-1qp-per-packet` | `37.0 ± 1.4` | `1.0 ± 0.0` | `3.1 ± 1.2` | `7.5 ± 2.9` |
+| `16r` `elephant-pairs` ($K=3$) | `roce-1qp-flowcut-cnp` | `52.2 ± 0.1` | `42.5 ± 0.9` | `50.8 ± 0.7` | `51.4 ± 0.7` |
+| `16r` `elephant-pairs` ($K=3$) | `roce-1qp-escape` | **`79.9 ± 0.3`** | `60.9 ± 2.3` | `77.6 ± 0.9` | `75.9 ± 0.3` |
+| `16r` `elephant-pairs` ($K=3$) | `roce-1qp-static` | `84.7 ± 0.7` | `72.7 ± 11.9` | **`85.0 ± 1.0`** | `83.8 ± 1.7` |
+| `16r` `elephant-pairs` ($K=3$) | `roce-4qp-static` | `78.4 ± 0.4` | **`147.4 ± 21.9`** | `101.9 ± 6.9` (`108.9` esc) | `130.8 ± 13.7` |
+| `16r` `elephant-pairs` ($K=3$) | `roce-8qp-static` | `61.4 ± 0.3` | **`165.3 ± 11.6`** | `100.1 ± 4.6` (`103.7` esc) | `142.1 ± 10.9` |
+| `16r` `skewed-perm` ($K=3$) | `roce-1qp-flowcut-cnp` | `193.1 ± 4.8` | `132.7 ± 1.3` | `174.7 ± 3.0` | `184.6 ± 4.3` |
+| `16r` `skewed-perm` ($K=3$) | `roce-1qp-escape` | **`242.3 ± 9.2`** | `162.0 ± 3.5` | `218.5 ± 6.3` | `233.5 ± 4.9` |
+| `16r` `skewed-perm` ($K=3$) | `roce-1qp-static` | `261.5 ± 38.0` | `195.1 ± 27.4` | **`266.6 ± 32.9`** | `259.5 ± 34.6` |
+| `16r` `skewed-perm` ($K=3$) | `roce-4qp-escape` | **`313.5 ± 7.4`** | `249.6 ± 2.8` | `304.7 ± 4.6` | `307.2 ± 8.2` |
+| `16r` `skewed-perm` ($K=3$) | `roce-4qp-static` | `346.9 ± 15.0` | `281.9 ± 10.4` | `340.9 ± 29.9` | **`356.3 ± 15.6`** |
+| `16r` `all-pairs` ($K=3$) | `roce-1qp-static` / `escape` | **`376.7` / `317.1`** | `206.4` / `198.3` | `309.7` / `285.0` | `325.6` / `286.9` |
+| `32r` `elephant-pairs` (`15M`) | `roce-1qp` / `4qp` / `8qp-static` | `51.5` / `40.9` / `30.6` | `48.5` / `107.3` / **`121.2`** | `51.4` / `87.5` / `102.5` | `51.0` / `99.4` / `114.0` |
+| `32r` `skewed-perm` (`15M`) | `roce-1qp-escape` / `4qp-static` | `278.4` / **`338.4`** | `161.6` / `263.9` | `250.3` / `322.1` | `267.6` / `337.6` |
+
+#### Campaign 11C: `Ring-AllReduce`, Mixed 64 KB RPC Mice, and 12s Phase Shifts (`regular/16/6`, 3-rep mean)
+
+| Workload & Metric | Treatment | `spf_ecmp` | Unweighted `spraypoint` | `spraypoint_nd4` | **`spraypoint_ad` (`[2..16]`)** |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `Ring-AllReduce` goodput / barrier | `roce-1qp-per-packet` | `36.2` / `7,003 ms` | `0.0` / `7,008 ms` | `0.6` / `7,007 ms` | `11.7` / `7,004 ms` |
+| `Ring-AllReduce` goodput / barrier | `roce-1qp-static` | `55.8` / `5,834 ms` | `47.3` / `6,304 ms` | **`65.1` / `5,818 ms`** | `51.4` / `6,038 ms` |
+| `Ring-AllReduce` goodput / barrier | `roce-1qp-escape` | `58.0` / `5,835 ms` | `66.2` / `5,793 ms` | **`63.9` / `5,678 ms`** | `59.0` / `5,788 ms` |
+| `Ring-AllReduce` goodput / barrier | `roce-4qp-static` | `69.1` / `5,988 ms` | **`88.4` / `5,474 ms`** | `85.2` / `5,640 ms` | `77.9` / `5,873 ms` |
+| `Ring-AllReduce` goodput / barrier | `roce-4qp-escape` | `76.1` / `5,773 ms` | `82.6` / `5,686 ms` | **`86.4` / `5,693 ms`** | `83.1` / `5,725 ms` |
+| `Ring-AllReduce` goodput / barrier | `roce-8qp-escape` | `75.9` / `5,887 ms` | **`95.8` / `5,326 ms`** | `90.6` / `5,568 ms` | `83.2` / `5,854 ms` |
+| `roce-mixed-fct` goodput & mice p50/p99 | `roce-1qp-per-packet` | `64.3` (`30.4 / 1465 ms`) | `3.7` (`2162 / 2732 ms`) | `7.6` (`1065 / 2082 ms`) | `15.5` (`435 / 1916 ms`) |
+| `roce-mixed-fct` goodput & mice p50/p99 | `roce-1qp-static` | **`199.0`** (`22.5 / 198.9 ms`) | `136.8` (`26.6 / 404.3 ms`) | `171.4` (`24.5 / 236.2 ms`) | `175.1` (`23.5 / 217.1 ms`) |
+| `roce-mixed-fct` goodput & mice p50/p99 | `roce-1qp-escape` | **`183.6`** (`22.5 / 180.7 ms`) | `117.3` (`33.8 / 289.0 ms`) | `151.3` (`24.5 / 227.1 ms`) | `168.9` (`22.9 / 198.4 ms`) |
+| `roce-mixed-fct` goodput & mice p50/p99 | `roce-4qp-static` | `150.7` (`86.9 / 208.5 ms`) | **`188.2`** (`35.9 / 190.1 ms`) | `179.8` (`57.3 / 198.4 ms`) | `185.2` (`38.3 / 179.9 ms`) |
+| `roce-mixed-fct` goodput & mice p50/p99 | `roce-8qp-escape` | `159.3` (`32.0 / 175.1 ms`) | `187.7` (`37.5 / 182.4 ms`) | `186.6` (`30.9 / 170.4 ms`) | **`188.7` (`34.5 / 166.5 ms`)** |
+| `12s Phase-Shift` (`P1 / P2 / P3` Mbps) | `roce-4qp-escape` (`0` gap) | `170.0` (`78.7 / 352.6 / 78.7`) | `190.5` (`134.3 / 296.6 / 140.5`) | `187.9` (`108.1 / 347.5 / 108.0`) | **`202.3`** (`128.9 / 346.0 / 131.9`) |
+| `12s Phase-Shift` (`P1 / P2 / P3` Mbps) | `roce-4qp-flowcut-cnp` | `170.0` (`79.1 / 352.3 / 78.6`) | `188.6` (`136.5 / 287.6 / 141.7`) | `194.0` (`116.4 / 350.2 / 115.3`) | **`207.9`** (`133.1 / 354.1 / 136.4`) |
+| `12s Phase-Shift` (`P1 / P2 / P3` Mbps) | `roce-8qp-escape` (`0` gap) | `142.0` (`65.1 / 296.1 / 64.6`) | **`200.5`** (`148.6 / 289.3 / 163.7`) | `165.3` (`103.2 / 292.8 / 99.9`) | `187.4` (`128.6 / 300.9 / 132.6`) |
 
 ---
 
@@ -777,6 +886,191 @@ delay, `64 KB` tail-drop + `fq_codel ce_threshold = 1000 us`.)*
      mouse `p99` (`257.6` vs. `303.8 ms`), while 7-port `regular(8,6)` (`8`×7p,
      `24` cables, `$105.6k` box) reaches `2.12×` faster `MoE-8` (`3.71×/$`),
      `2.13×` shuffle (`4.32×/$`), and `-31%` mouse `p99` (`210.9 ms`).
+
+### Campaign 13 Full Per-Repeat Reference Tables (`n = 2` Interleaved `[r0, r1]`)
+
+#### Three-Way Comparison on `16` Racks, `64` Cables (`regular(16,8)` vs. `clos(16,4)`)
+
+| Workload on `16` Racks, `64` Cables (`n = 2` `[r0, r1]`) | Mesh `SPF-ECMP` (`regular(16,8)`) | SprayPoint (`regular(16,8)`) | Leaf-Spine (`clos(16,4)`) |
+| :--- | :--- | :--- | :--- |
+| **Elephants, `4` static QPs** | `63.3 Mbps` `[64.7, 61.9]` | **`113.1 Mbps` `[116.2, 110.0]`** | `108.2 Mbps` `[98.8, 117.7]` |
+| **Elephants, `1` static QP** | **`78.4 Mbps` `[78.7, 78.0]`** | `74.9 Mbps` `[73.7, 76.1]` | `68.7 Mbps` `[65.7, 71.8]` |
+| **`MoE-8`, `8` QPs + escape** | **`1,224 ms` `[1,209, 1,238]`** (`162.4M`) | `1,249 ms` `[1,244, 1,254]` (`154.4M`) | `1,312 ms` `[1,311, 1,313]` (`149.2M`) |
+| **Ring, `1` static QP** | `2,224 ms` `[2,519, 1,929]` (`108.3M`) | `2,001 ms` `[1,850, 2,152]` (`117.6M`) | **`1,896 ms` `[2,050, 1,742]`** (`123.2M`) |
+| **Ring, `4` static QPs** | `3,942 ms` `[4,331, 3,552]` (`62.9M`) | `2,728 ms` `[2,735, 2,722]` (`88.2M`) | **`2,198 ms` `[2,315, 2,082]`** (`107.5M`) |
+| **Skewed shuffle, `4` static QPs** | `307.4 Mbps` `[343.1, 271.7]` | `314.7 Mbps` `[324.7, 304.8]` | **`331.7 Mbps` `[336.2, 327.2]`** |
+| **Skewed shuffle, `1` static / `8` esc.** | `286.9` `[305, 269]` / `241.7` `[254, 230]` | `271.4` `[300, 243]` / `241.5` `[222, 261]` | `271.8` `[262, 281]` / `225.5` `[243, 208]` |
+| **Mixed `64 KB` RPCs, `4` static QPs** | `149.3M` `[141, 158]`, `p99 193 ms` `[198, 187]` | **`174.3M`** `[159, 189]`, `p99 192 ms` `[184, 199]` | `167.1M` `[177, 158]`, `p99 188 ms` `[179, 197]` |
+
+#### Synthetic `MoE-8 All-to-All` Across All 5 Same-Cable Tiers (`n = 2` `[r0, r1]`)
+
+| Same-Cable Tier | Treatment | Leaf-Spine (`Clos`) | Mesh `SPF-ECMP` | SprayPoint (`adp`) | SP Goodput / `$` (Box) |
+| :--- | :--- | :--- | :--- | :--- | ---: |
+| **8 racks, 16 cables** | `8` QPs + esc. | `1,512 ms` `[1471, 1553]` (`59.6M`) | `1,197 ms` `[1245, 1149]` (`72.3M`) | **`1,129 ms` `[1060, 1198]`** (`74.6M`) | `1.47×` |
+| **8 racks, 24 cables** | `4` static / `8` esc. | `1,450` `[1546, 1354]` / `1,166` `[1169, 1163]` | `1,160` `[1318, 1001]` / **`870` `[824, 915]`** | **`1,016` `[1026, 1006]`** / `881` `[820, 942]` | `1.66×` / `1.52×` |
+| **16 racks, 32 cables** | `1` static / `4` static | `2,750` `[2660, 2839]` / `2,000` `[2071, 1929]` | **`2,141` `[2044, 2238]`** / `1,905` `[1990, 1820]` | `2,290` `[2233, 2346]` / **`1,851` `[1890, 1812]`** | `1.28×` / `1.14×` |
+| **16 racks, 48 cables** | `1` static / `8` esc. | `2,082` `[1941, 2224]` / `1,462` `[1522, 1402]` | `2,190` `[2341, 2039]` / `1,506` `[1658, 1354]` | **`1,810` `[1639, 1982]`** / **`1,356` `[1255, 1457]`** | `1.28×` / `1.22×` |
+| **16 racks, 64 cables** | `8` QPs + esc. | `1,312 ms` `[1311, 1313]` (`149.2M`) | **`1,224 ms` `[1209, 1238]`** (`162.4M`) | `1,249 ms` `[1244, 1254]` (`154.4M`) | `1.17×` |
+
+#### `Campaign 13D` 1-Hop `physical-ring` (`16` Racks, `32` Cables, `n = 2` `[r0, r1]`)
+
+| Policy & QPs | Wiring-Blind `0→1→…→15` (`[r0, r1]`, Hop Work) | 1-Hop `physical-ring` (`[r0, r1]`, Hop Work) | Same-Cable `clos(16,2)` (`[r0, r1]`) |
+| :--- | :--- | :--- | :--- |
+| **Mesh `SPF-ECMP`, `1` static QP** | `4,354 ms` `[4095, 4612]` (`58.2M`, `112 MB`) | `2,464 ms` `[2294, 2635]` (`97.0M`, `56 MB`) | **`2,225 ms` `[2041, 2409]`** (`107.8M`) |
+| **Mesh `SPF-ECMP`, `4` static QPs** | `3,516 ms` `[3695, 3338]` (`71.0M`, `136 MB`) | `2,855 ms` `[3038, 2672]` (`86.3M`, `67 MB`) | **`2,673 ms` `[2810, 2536]`** (`91.7M`) |
+| **SprayPoint, `4` QPs + escape** | `4,886 ms` `[4890, 4883]` (`50.3M`, `165 MB`) | `2,940 ms` `[2892, 2988]` (`81.9M`, `79 MB`) | **`2,318 ms` `[2349, 2287]`** (`102.3M`) |
+| **SprayPoint, `4` static QPs** | `4,782 ms` `[4966, 4599]` (`50.0M`, `152 MB`) | `2,954 ms` `[2777, 3130]` (`82.5M`, `76 MB`) | **`2,673 ms` `[2810, 2536]`** (`91.7M`) |
+
+#### 4-Port 3-Tier Fat-Tree (`fat-tree k=4`) Under `1`-Host-per-Rack-Switch (`n = 2` `[r0, r1]`)
+
+| Workload (`8` Rack Switches) | 4-Port Fat-Tree (`20`×4p, `32` cables, `$214.4k`) | 5-Port SprayPoint (`8`×5p, `16` cables, `$92.8k`) | 7-Port SprayPoint (`8`×7p, `24` cables, `$105.6k`) |
+| :--- | :--- | :--- | :--- |
+| **`MoE-8`, `8` QPs + escape** | `1,864 ms` `[1732, 1997]` (`50.5M`) | `1,129 ms` `[1060, 1198]` (`74.6M`, `3.41×` / `$`) | **`881 ms` `[820, 942]`** (`92.2M`, `3.71×` / `$`) |
+| **Skewed shuffle, `4` static QPs** | `83.3 Mbps` `[76.0, 90.6]` | `140.7 Mbps` `[118.3, 163.1]` (`3.90×` / `$`) | **`177.4 Mbps` `[178.2, 176.6]`** (`4.32×` / `$`) |
+| **Mixed `64 KB` RPCs, `4` QPs + esc.** | `61.6M`, `p99 303.8 ms` `[302.5, 305.0]` | `100.9M`, `p99 257.6 ms` `[258.6, 256.7]` (`-15%`) | **`106.9M`, `p99 210.9 ms`** `[231.8, 190.0]` (`-31%`) |
+
+---
+
+## Campaign 14 — Pluggable `PointingDag` Ablation (`ShortestPathDag` & `Slack1Dag`, 8 / 8 PASSED)
+
+Executed via [run-sokk02-dag.sh](../scripts/run-sokk02-dag.sh) (`185` compared cells across 7 expanders + healthy `clos(16, 4)`), paired with offline [`dag_ablation.rs`](../crates/spraypoint-experiments/examples/dag_ablation.rs):
+
+### Offline Admissibility & Multi-Scale Reference Tables (`dag_ablation.rs`)
+
+| $n$ | Connected Graphs | `WaypointRings` Strict ($p=1, h=1, \ell=1$) | `WaypointRings` Bounded ($p=2, h=2, \ell=1$) | `ShortestPathDag` | `Slack1Dag` | `Slack1Dag + nd4` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 0 (`0.00%`) | 1 (`100.00%`) | 1 (`100.00%`) | 1 (`100.00%`) | 1 (`100.00%`) |
+| 3 | 2 | 0 (`0.00%`) | 2 (`100.00%`) | 2 (`100.00%`) | 2 (`100.00%`) | 2 (`100.00%`) |
+| 4 | 6 | 1 (`16.67%`) | 6 (`100.00%`) | 6 (`100.00%`) | 6 (`100.00%`) | 6 (`100.00%`) |
+| 5 | 21 | 1 (`4.76%`) | 20 (`95.24%`) | 21 (`100.00%`) | 21 (`100.00%`) | 21 (`100.00%`) |
+| 6 | 112 | 7 (`6.25%`) | 101 (`90.18%`) | 112 (`100.00%`) | 112 (`100.00%`) | 112 (`100.00%`) |
+| 7 | 853 | 26 (`3.05%`) | 716 (`83.94%`) | 853 (`100.00%`) | 853 (`100.00%`) | 853 (`100.00%`) |
+| 8 | 11,117 | 286 (`2.57%`) | 9,284 (`83.51%`) | 11,117 (`100.00%`) | 11,117 (`100.00%`) | 11,117 (`100.00%`) |
+| **Total** | **12,112** | **321 (`2.65%`)** | **10,130 (`83.64%`)** | **12,112 (`100.00%`)** | **12,112 (`100.00%`)** | **12,112 (`100.00%`)** |
+
+| Fabric & Workload (`ok / seeds`, Experiment C uncapped) | `spf_ecmp` peak (hops) | `wp_uni` rel (hops, fan) | `spf_dag_uni` rel (hops, fan) | `slack1_uni` rel (hops, fan) | `wp_nd4` rel (hops) | `spf_dag_nd4` rel (hops) | `slack1_nd4` rel (hops) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `regular(16, 6)` `perm-16` (`4/5`) | `0.0183` (`1.53h`) | `0.892×` (`2.60h`, `1.54`) | **`0.817×`** (`2.51h`, `1.89`) | `0.899×` (`2.60h`, `2.39`) | `1.031×` (`1.77h`) | `0.949×` (`1.76h`) | **`0.888×`** (`1.81h`) |
+| `regular(16, 6)` `all-pairs-4` (`4/5`) | `0.0267` (`1.61h`) | `1.573×` (`2.68h`, `1.54`) | **`1.535×`** (`2.56h`, `1.89`) | `1.758×` (`2.68h`, `2.39`) | `1.180×` (`1.87h`) | **`1.151×`** (`1.84h`) | `1.160×` (`1.87h`) |
+| `regular(32, 6)` `perm-16` (`5/5`) | `0.0306` (`2.01h`) | `0.785×` (`3.29h`, `1.51`) | **`0.665×`** (`3.01h`, `1.93`) | `0.685×` (`3.20h`, `2.48`) | `0.912×` (`2.28h`) | **`0.796×`** (`2.26h`) | `0.863×` (`2.24h`) |
+| `regular(32, 6)` `all-pairs-4` (`5/5`) | `0.0744` (`2.04h`) | `1.607×` (`3.28h`, `1.51`) | **`1.367×`** (`3.01h`, `1.93`) | `1.443×` (`3.21h`, `2.48`) | `1.108×` (`2.30h`) | **`1.018×`** (`2.28h`) | `1.126×` (`2.27h`) |
+| `regular(32, 8)` `perm-16` (`5/5`) | `0.0228` (`1.74h`) | `0.725×` (`3.02h`, `1.64`) | **`0.656×`** (`2.74h`, `2.11`) | `0.696×` (`2.93h`, `3.03`) | `0.851×` (`2.04h`) | `0.898×` (`2.00h`) | **`0.837×`** (`2.03h`) |
+| `regular(128, 8)` `perm-16` (`5/5`) | `0.0346` (`2.56h`) | `0.676×` (`3.73h`, `1.53`) | `0.639×` (`3.54h`, `2.23`) | **`0.623×`** (`3.85h`, `3.13`) | `0.935×` (`2.86h`) | **`0.890×`** (`2.79h`) | `0.920×` (`2.81h`) |
+| `regular(128, 8)` `hub-16` (`5/5`) | `0.3010` (`2.53h`) | `1.219×` (`3.74h`, `1.53`) | **`1.133×`** (`3.52h`, `2.23`) | `1.243×` (`3.82h`, `3.13`) | `1.104×` (`2.84h`) | **`1.031×`** (`2.76h`) | `1.087×` (`2.78h`) |
+| `regular(128, 16)` `perm-16` (`5/5`) | `0.0278` (`1.96h`) | `0.468×` (`3.33h`, `2.98`) | `0.481×` (`2.95h`, `3.19`) | **`0.464×`** (`3.27h`, `5.57`) | `0.808×` (`2.25h`) | `0.808×` (`2.23h`) | **`0.776×`** (`2.26h`) |
+| `regular(128, 16)` `hub-16` (`5/5`) | `0.1624` (`1.97h`) | `1.226×` (`3.36h`, `2.98`) | **`1.036×`** (`2.97h`, `3.19`) | `1.169×` (`3.29h`, `5.57`) | `1.021×` (`2.26h`) | **`1.015×`** (`2.24h`) | `1.058×` (`2.26h`) |
+| `regular(1000, 64)` `perm-16` (`1/1`) | `0.0200` (`1.95h`) | `0.400×` (`3.65h`, `1.93`) | `0.450×` (`2.95h`, `4.63`) | **`0.350×`** (`3.36h`, `18.26`) | `0.900×` (`2.23h`) | `0.900×` (`2.19h`) | **`0.850×`** (`2.24h`) |
+| `regular(1000, 64)` `hub-16` (`1/1`) | `0.3020` (`1.95h`) | `1.368×` (`3.65h`, `1.93`) | **`1.000×`** (`2.95h`, `4.63`) | `1.199×` (`3.36h`, `18.26`) | `1.056×` (`2.23h`) | `1.060×` (`2.18h`) | **`1.030×`** (`2.23h`) |
+
+| Case (Experiment D, `max_fanout = h`) | `spf_ecmp` peak (hops) | `wp_uni` rel (hops, fan) | `spf_dag(h)` rel (hops, fan) | `slack1(h)` rel (hops, fan) | `wp_nd4` rel (hops) | `spf_dag(h)_nd4` rel (hops) | `slack1(h)_nd4` rel (hops) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `regular(128, 8)` `h=2` `perm-16` (`5/5`) | `0.0346` (`2.56h`) | **`0.676×`** (`3.73h`, `1.53`) | `0.681×` (`3.54h`, `1.56`) | `0.690×` (`3.85h`, `1.71`) | `0.935×` (`2.86h`) | **`0.879×`** (`2.79h`) | `0.950×` (`2.83h`) |
+| `regular(128, 8)` `h=2` `hub-16` (`5/5`) | `0.3010` (`2.53h`) | `1.219×` (`3.74h`, `1.53`) | **`1.157×`** (`3.52h`, `1.56`) | `1.331×` (`3.82h`, `1.71`) | `1.104×` (`2.84h`) | **`1.038×`** (`2.76h`) | `1.106×` (`2.80h`) |
+| `regular(128, 16)` `h=4` `perm-16` (`5/5`) | `0.0278` (`1.96h`) | `0.468×` (`3.33h`, `2.98`) | `0.489×` (`2.95h`, `2.17`) | **`0.463×`** (`3.27h`, `2.89`) | `0.808×` (`2.25h`) | `0.810×` (`2.23h`) | **`0.791×`** (`2.26h`) |
+| `regular(128, 16)` `h=4` `hub-16` (`5/5`) | `0.1624` (`1.97h`) | `1.226×` (`3.36h`, `2.98`) | **`1.040×`** (`2.97h`, `2.17`) | `1.200×` (`3.28h`, `2.89`) | `1.021×` (`2.26h`) | **`1.007×`** (`2.24h`) | `1.057×` (`2.26h`) |
+| `regular(1000, 64)` `h=2` `perm-16` (`3/3`) | `0.0217` (`1.95h`) | **`0.356×`** (`3.65h`, `1.93`) | `0.432×` (`2.95h`, `1.88`) | `0.385×` (`3.35h`, `1.91`) | `0.820×` (`2.23h`) | `0.820×` (`2.19h`) | **`0.787×`** (`2.24h`) |
+| `regular(1000, 64)` `h=2` `hub-16` (`3/3`) | `0.3020` (`1.94h`) | `1.478×` (`3.65h`, `1.93`) | **`1.129×`** (`2.95h`, `1.88`) | `1.226×` (`3.36h`, `1.91`) | `1.053×` (`2.23h`) | **`1.028×`** (`2.18h`) | `1.065×` (`2.24h`) |
+
+### Campaign 14 Per-VM Kernel Results (`8 / 8 PASS`, `185` Cells)
+
+| Campaign (`cells`, duration) | `spray_slack1_adp` vs. AWS | `spray_spf_adp` vs. AWS | Geomean vs. `spf_ecmp` (`sl1` / `spf` / `AWS`) | Mice `p99` vs. AWS (`sl1` / `spf`) | Cell Wins (`sl1` / `spf` / `AWS` / `ecmp`) |
+| :--- | ---: | ---: | :--- | :--- | :--- |
+| **`roce-16-d6`** (`25c`, 16m) | **`+1.40%`** | `+0.66%` | **`+13.3%`** / `+12.5%` / `+11.7%` | **`-7.87%`** / `-6.85%` | **`9`** / `6` / `6` / `4` |
+| **`roce-16-d8`** (`25c`, 15m) | `+0.96%` | **`+1.58%`** | `+10.9%` / **`+11.6%`** / `+9.8%` | **`-6.31%`** / `-1.95%` | `6` / **`7`** / `6` / `6` |
+| **`tcp-16-d6`** (`12c`, 34m) | **`+1.55%`** | `+0.63%` | **`+17.8%`** / `+16.7%` / `+16.0%` | — | **`6`** / `3` / `2` / `1` |
+| **`tcp-fct-16`** (`36c`, 37m) | `-0.16%` | **`+2.20%`** | `-2.0%` / **`+0.4%`** / `-1.8%` | `-3.81%` / **`-4.80%`** | `5` / `6` / `3` / **`22`** |
+| **`tcp-32-d6`** (`21c`, 18.5m) | **`+2.03%`** | `-2.60%` | **`+41.5%`** / `+35.1%` / `+38.7%` | — | **`9`** / `0` / `6` / `6` |
+| **`tcp-32-d8`** (`21c`, 18.3m) | `-2.43%` | `-4.23%` | `+45.4%` / `+42.7%` / **`+49.0%`** | — | `4` / `1` / **`10`** / `6` |
+| **`roce-32-d6`** (`24c`, 18.8m) | `-2.32%` | `-2.49%` | `+14.5%` / `+14.3%` / **`+17.2%`** | — | `2` / `5` / **`9`** / `8` |
+| **`clos-16-4`** (`21c`, 9.5m) | *AWS inadmissible* | *AWS inadmissible* | `-0.6%` / **`+0.1%`** / *N/A* | — | **`8`** / `5` / *N/A* / **`8`** |
+| **All 7 Expanders (`164c`)** | **`+0.03%`** | `-0.39%` | **`+16.72%`** / `+16.22%` / `+16.68%` | `-4.64%` / **`-4.71%`** | `41` / `28` / `42` / `53` |
+
+---
+
+## Campaigns 15 & 16 — 9-Constructor Pointing-DAG Zoo (`70` Cells) & Damaged Clos / Fat-Tree vs. Google WCMP (`63` Cells)
+
+Executed via [run-sokk02-zoo.sh](../scripts/run-sokk02-zoo.sh) and [run-sokk02-clos-wcmp.sh](../scripts/run-sokk02-clos-wcmp.sh), paired with [`dag_zoo_bench.rs`](../crates/spraypoint-experiments/examples/dag_zoo_bench.rs) and [`clos_wcmp_ablation.rs`](../crates/spraypoint-experiments/examples/clos_wcmp_ablation.rs):
+
+### Campaign 15: 6-DAG Kernel Comparison (`3 / 3 PASS`, `70` Cells vs. AWS `spraypoint_adp`)
+
+| DAG Constructor | `roce-16-d6` (`25c`) | `roce-32-d6` (`24c`) | `tcp-32-d8` (`21c`) | **Grand Total (`70c`)** | Cell Wins |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **`spray_slack1_adp` (`Slack1Dag`)** | **`+0.58%`** (`+5.2%` ele) | `-2.30%` | **`+0.52%`** (`+2.2%` ele) | **`-0.44%`** | **`17`** (AWS: `25`) |
+| `spray_bal_adp` (`BalancedSpfDag`, `h = 2`) | `-1.83%` (`-3.7%` mice `p99`) | `-5.05%` | `-1.58%` | `-2.87%` | `9` |
+| `spray_srlg_adp` (`SrlgDiverseDag`, `d = 2`) | `+0.05%` (`-0.7%` mice `p99`) | `-6.83%` | `-3.87%` | `-3.53%` | `8` |
+| `spray_harm_adp` (`HarmonicDag`) | `-5.36%` (`+4.0%` ele) | `-7.68%` (`-1.5%` ele) | `-12.12%` | `-8.22%` | `6` |
+| `spray_mara_adp` (`MaraDag` MC) | `-12.38%` | `-9.07%` | `-22.85%` | `-14.58%` | `5` |
+
+### Offline 20-Seed Fluid-Flow Damaged Clos & Fat-Tree Ablation (`clos_wcmp_ablation.rs`)
+
+| Topology & Failure Regime (20 seeds) | Workload | `wcmp_updown` (unreach%) | `spf_ecmp` | `hop_nd4` (hop-only) | **`cap_d2` (WCMP + valley)** | `cap_d16` |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| `clos(16, 4)` disjoint cut | `single-pair` | `1.000×` (`0%`) | `1.000×` | `0.981×` | **`0.936×`** (`+6.8%` max-flow) | `1.000×` |
+| `clos(16, 4)` `k = 8` random cuts | `skew-perm` | `1.000×` (`0%`) | `1.000×` | `0.997×` | **`0.988×`** (`8%` valley) | `1.000×` |
+| `fat-tree k=4` `k = 1` Agg–Core | `all-pairs` | `1.000×` (`0%`) | `1.333×` | `1.333×` | **`1.000×`** (`0%` valley) | `1.000×` |
+| `fat-tree k=4` `k = 4` Agg–Core | `skew-perm` | `1.000×` (`1.2%` drop) | `0.967×` | **`0.961×`** | `0.975×` (`0.0%` drop) | `1.000×` |
+| `fat-tree k=4` `k = 4` Agg–Core | `all-pairs` | `1.000×` (`0.7%` drop) | `0.997×` | `0.994×` | **`0.988×`** (`0.0%` drop) | `1.000×` |
+| `fat-tree k=6` `k = 8` Agg–Core | `all-pairs` | `1.000×` (`0%`) | `1.527×` | `1.530×` | **`0.995×`** (`0%` valley) | `1.000×` |
+| `fat-tree k=6` `k = 12` Agg–Core | `all-pairs` | `1.000×` (`0%`) | `1.321×` | `1.322×` | **`0.981×`** (`3%` valley) | `1.000×` |
+| `fat-tree k=6` `k = 12` Agg–Core | `ring` | `1.000×` (`0%`) | `0.719×` | **`0.714×`** | `0.987×` (`1%` valley) | `1.000×` |
+
+### Campaign 16: Damaged Clos & Fat-Trees in Linux `7.3.7` KVM (`3 / 3 PASS`, `63` RoCEv2 Cells)
+
+| Damaged Fabric (`21` RoCEv2 cells each) | Strategy | Geomean vs. `wcmp` | Ring Barrier (`vs. wcmp`) | MoE-8 Barrier (`vs. wcmp`) | `64 KB` Mice `p99` | Wins |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **`clos(16, 4)`** (`8` disjoint leaf–spine cuts) | `wcmp` (Google) | `0.00%` | `3,148 ms` | `1,559 ms` | `190.8 ms` | **`8`** |
+| | `spf_ecmp` | `-2.38%` | `3,064 ms` (`+1.8%`) | `1,664 ms` (`-6.2%`) | `191.6 ms` | `1` |
+| | **`spray_spf_adp`** | **`+0.82%`** | **`2,736 ms` (`+12.9%`)** | `1,516 ms` (`+1.3%`) | `193.8 ms` | `1` |
+| | **`spray_spf_cap_d2`** | `+0.01%` | `2,770 ms` (`+14.4%`) | **`1,492 ms` (`+3.0%`)** | **`187.7 ms`** | `5` |
+| | `spray_spf_cap_adp` | `-1.08%` | `2,881 ms` (`+7.7%`) | `1,511 ms` (`+1.5%`) | `190.9 ms` | `1` |
+| **`fat-tree k=4`** (`4` asym. Agg–Core cuts, `1:2`) | `wcmp` (Google) | `0.00%` | `2,989 ms` | `1,927 ms` | `283.6 ms` | **`9`** |
+| | `spf_ecmp` | **`+0.39%`** | `2,876 ms` (`+4.0%`) | `1,895 ms` (`+2.0%`) | **`269.5 ms`** | `4` |
+| | `spray_spf_adp` | `+0.13%` | `2,829 ms` (`+5.7%`) | **`1,835 ms` (`+5.2%`)** | `303.7 ms` | `2` |
+| | **`spray_spf_cap_adp`** | `+0.34%` | **`2,813 ms` (`+6.2%`)** | `1,877 ms` (`+2.4%`) | `273.5 ms` | `3` |
+| **`fat-tree k=6`** (`45` sw, `6` Agg–Core cuts, `1:3:3`) | `wcmp` (Google) | `0.00%` | `3,185 ms` | `2,358 ms` | `235.9 ms` | **`7`** |
+| | `spf_ecmp` | **`+2.59%`** | `2,715 ms` (`+15.2%`) | **`2,297 ms` (`+1.6%`)** | `226.3 ms` | `6` |
+| | **`spray_spf_adp`** | `+0.77%` | **`2,668 ms` (`+16.2%`)** | `2,305 ms` (`+1.3%`) | `226.2 ms` | `4` |
+| | `spray_spf_cap_adp` | `-1.47%` | `3,170 ms` (`-1.2%`) | `2,355 ms` (`-0.4%`) | **`217.4 ms`** | `1` |
+
+---
+
+## Campaign 17 — Two-Counter `Chernoff-MM` (`ChernoffReweight`) on Damaged Clos & Fat-Trees (`3 / 3 PASS`, `756` RoCEv2 Cells)
+
+Executed via [run-sokk02-chernoff-wcmp.sh](../scripts/run-sokk02-chernoff-wcmp.sh) (`252` cells/topology $\times$ 3 damaged fabrics = `756` cells, `n = 2` interleaved reps, `0` QP errors, `0.0000` OOO):
+
+### Static 1-QP & 4-QP Highlights (`rdma_rxe`, `n = 2` Interleaved Reps)
+
+| Topology & Static Cell | `wcmp` | `spf_ecmp` | `cap_d2` | `wcmp_ch` | `spray_ch` | `spray_ch_noisy` (±25%) | Best Ch vs. WCMP |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Fat-Tree `k=4`** `skewed-perm / 1qp` (Mbps) | `98.21` | `95.65` | `96.44` | `125.49` | **`127.24`** | `114.23` (`+16.3%`) | **`+29.6%`** |
+| **Fat-Tree `k=4`** `ring / 1qp` p50 (ms) | `233.54` | `214.58` | `211.67` | **`183.83`** | `250.01` | `210.04` (`-10.1%`) | **`-21.3%`** |
+| **Fat-Tree `k=4`** `mixed-fct / 1qp` mice p99 (ms) | `361.98` | `380.99` | `378.46` | `304.70` | `303.55` | **`270.08`** (`-25.4%`) | `-16.1%` |
+| **Fat-Tree `k=4`** `mixed-fct / 4qp` mice p99 (ms) | `273.49` | `274.74` | `285.54` | **`231.17`** | `240.24` | `276.65` | **`-15.5%`** |
+| **Fat-Tree `k=4`** `moe-8 / 1qp` p50 (ms) | `297.93` | `314.51` | `311.90` | `322.76` | **`282.37`** | `318.91` | **`-5.2%`** |
+| **Clos(16, 4)** `elephant-4 / 4qp` (Mbps) | `127.68` | `130.30` | `132.71` | `129.30` | **`148.99`** | `133.12` | **`+16.7%`** |
+| **Clos(16, 4)** `ring / 4qp` p50 (ms) | `313.94` | `312.88` | `269.19` | `353.92` | **`253.98`** | `279.39` | **`-19.1%`** |
+| **Clos(16, 4)** `mixed-fct / 1qp` mice p99 (ms) | `250.49` | `194.59` | `235.29` | **`188.28`** | `262.82` | `230.42` | **`-24.8%`** |
+| **Clos(16, 4)** `skewed-perm / 4qp` (Mbps) | `413.73` | **`428.00`** | `383.18` | `325.37` | `286.76` | `232.77` | `-21.4%` *(elastic cap)* |
+| **Fat-Tree `k=6`** `moe-8 / 1qp` p50 (ms) | `503.09` | `467.72` | `507.40` | **`460.62`** | `519.56` | `511.37` | **`-8.4%`** |
+| **Fat-Tree `k=6`** `ring / 1qp` p50 (ms) | `650.15` | `651.35` | `628.81` | **`616.63`** | `620.57` | `675.85` | **`-5.2%`** |
+| **Fat-Tree `k=6`** `skewed-perm / 4qp` (Mbps) | `355.40` | `357.83` | **`371.77`** | `244.51` | `252.14` | `238.46` | `-29.1%` *(elastic cap)* |
+
+### Means Across All 252 Cells per Topology (Static + FlowCut Escape Combined)
+
+| Topology | Strategy | Write Mbps | Ring p50 ms | MoE p50 ms | Mixed Mice p99 ms | Peak Util |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Fat-Tree `k=4`** | `wcmp` | `105.68` | `286.66` | **`262.90`** | `304.28` | `0.661` |
+| **Fat-Tree `k=4`** | `spray_spf_cap_d2` | `104.45` | `277.55` | `264.67` | `312.50` | `0.666` |
+| **Fat-Tree `k=4`** | `wcmp_chernoff` | `110.87` (`+4.9%`) | **`271.61`** (`-5.2%`) | `294.16` | `262.53` (`-13.7%`) | `0.669` |
+| **Fat-Tree `k=4`** | **`spray_spf_chernoff`** | **`113.02`** (`+6.9%`) | `292.23` | `269.22` | **`262.29`** (`-13.8%`) | `0.665` |
+| **Clos(16, 4)** | `wcmp` | **`224.49`** | `326.75` | **`201.88`** | `201.49` | `0.645` |
+| **Clos(16, 4)** | `spray_spf_cap_d2` | `216.61` | **`303.41`** | `207.42` | **`197.48`** | `0.649` |
+| **Clos(16, 4)** | `wcmp_chernoff` | `197.22` | `361.72` | `293.88` | `205.18` | `0.677` |
+| **Clos(16, 4)** | `spray_spf_chernoff` | `181.69` | `307.05` | `257.84` | `252.90` | `0.657` |
+| **Fat-Tree `k=6`** | `wcmp` | `190.03` | `366.01` | `325.86` | **`230.62`** | `0.688` |
+| **Fat-Tree `k=6`** | `spray_spf_cap_d2` | **`191.66`** | **`349.78`** | `330.76` | `232.94` | `0.693` |
+| **Fat-Tree `k=6`** | `wcmp_chernoff` | `162.57` | `359.71` (`-1.7%`) | **`316.65`** (`-2.8%`) | `247.57` | `0.730` |
+| **Fat-Tree `k=6`** | `spray_spf_chernoff` | `163.92` | `366.11` | `329.69` | `239.44` | `0.723` |
 
 ---
 
