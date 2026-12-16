@@ -10,7 +10,7 @@ Nothing in that diagnosis mentions packets, switches, or graphs.
 
 It is a **domain-general stochastic optimization problem**: *given heterogeneous resources, eligible assignments, and static oblivious dispatch probabilities $x_{ij} \in [0, 1]$ (which cannot react dynamically to each arriving item), how do you minimize the realized expected peak $\mathbb{E}[\max_j L_j(x)]$?* The exact same trap appears in GPU pool scheduling, consistent-hashing shard weights (Maglev/Envoy/Ceph CRUSH), warehouse fulfillment dispatch, WAN traffic engineering, and RoCEv2 Ethernet WCMP tables.
 
-This post replaces Part 5’s ad-hoc threshold-coarsening grid (`allocation-variance-v1` and `allocation-iterated-v1`) with its exact variational generalization—**Chernoff cumulant-generating-function Majorization-Minimization (`Chernoff-MM`)**—tests it head-to-head against classic scheduling algorithms and exact MILP oracles outside networking, brings it back onto Part 5’s frozen 32-case network panel, stress-tests it under noisy/drifting telemetry with a **two-counter `(sum_d, sum_d2)` sketch**, and validates it live in real Linux `7.3.7` KVM RoCEv2 on damaged Clos and Fat-Tree fabrics (**Campaign 17**).
+This post replaces Part 5’s ad-hoc threshold-coarsening grid (`allocation-variance-v1` and `allocation-iterated-v1`) with its exact variational generalization—**Chernoff cumulant-generating-function Majorization-Minimization (`Chernoff-MM`)**—tests it head-to-head against classic scheduling algorithms and exact MILP oracles outside networking, brings it back onto Part 5’s frozen 32-case network panel, stress-tests it under noisy/drifting telemetry with a **two-counter `(sum_d, sum_d2)` sketch**, validates it live in real Linux `7.3.7` KVM RoCEv2 on damaged Clos and Fat-Tree fabrics (**Campaign 17**), and closes by proving **two formal WCMP subsumption and recovery theorems** connecting tier-free `CapacityHopDecay` and variational `Chernoff-MM` to Google WCMP (Zhou et al., EuroSys 2014).
 
 ---
 
@@ -214,9 +214,69 @@ Running real closed-loop Linux `rdma_rxe` exposed a clean systems interaction th
 
 ---
 
-## 6. Standalone Libraries (`crates/chernoff-mm` & `analysis/chernoff_mm.py`)
+## 6. Formal Subsumption and Recovery of Google WCMP
 
-Both implementations are now self-contained and tested in this repository:
+In [Part 15](15-dag-zoo-and-wcmp-valleys.md) and Campaign 17 above, we treated Google WCMP (Zhou et al., EuroSys 2014) empirically as our Clos/Fat-Tree baseline. We can make the relationship completely exact: **our framework recovers Google WCMP along two independent axes—purely topologically via tier-free `CapacityHopDecay`, and variationally via `Chernoff-MM`’s fluid limit—while strictly generalizing WCMP along three dimensions it cannot express.**
 
-- **Zero-dependency Rust crate (`crates/chernoff-mm`):** Built-in sparse-aware two-phase Simplex LP solver (`src/lp.rs`, Bland anti-cycling fallback), single-stage `solve_bipartite_sketch`, multi-hop `solve_dag_sketch`, and `FlowSketch` (`cargo test -p chernoff-mm`). Composes directly with `spraypoint-core` via `Strategy::ChernoffReweight`.
+### Setup: Striped Folded Clos and $k$-ary Fat-Trees Under Arbitrary Failures
+Let $G = (V_0 \sqcup V_1 \sqcup \dots \sqcup V_L, E)$ be an $(L + 1)$-tier **striped folded Clos / $k$-ary Fat-Tree**: hosts attach to ToR switches $V_0$, edges run strictly between adjacent tiers $V_r \leftrightarrow V_{r+1}$ with uniform nominal capacity $C$, and from every apex switch $c \in V_\ell$ there is a unique downward valley-free path to any destination ToR $t \in V_0$ (pods partition tier-$r$ switches into stripes so intra-pod stripes share no higher-tier switch without exiting the pod). Let $F \subseteq E$ be an **arbitrary set of failed links**.
+
+---
+
+### Theorem 1 — Topology-Only WCMP Recovery & Valley Subsumption (`CapacityHopDecay`)
+
+Consider **`Strategy::SprayDag { dag: ShortestPathDag { max_fanout: None }, weights: CapacityHopDecay { max_weight: W, decay: γ, prune_subquantum: true } }`**, which takes **zero tier labels** as input:
+
+1. **Bipartite parity & exact $\Delta = 0$ isolation of surviving valley-free paths:**
+   Any walk in $G \setminus F$ from $u \in V_r$ to $t \in V_0$ whose highest visited tier is $\ell \ge r$ takes at least $\ell - r$ upward steps and $\ell$ downward steps, so $\text{len}(P) \ge 2\ell - r$, with equality **if and only if** $P$ is strictly valley-free ($r \nearrow \ell \searrow 0$). Because striped pods have no higher-tier intra-pod shortcuts, whenever at least one valley-free path from $s \in V_0$ to $t \in V_0$ survives in $G \setminus F$ at minimum apex tier $\ell_0(s, t)$, *every* surviving valley-free path has exact shortest-path length $d_0 = 2\ell_0(s, t)$ (excess hop class $\Delta = 0$), whereas *every* valley path takes at least one extra down–up reversal of $+2$ hops ($\text{len} \ge d_0 + 2$, so $\Delta \ge 2$).
+2. **Exact algebraic reduction to Google WCMP weights:**
+   Let $P_0(s, t) = \{v \in N_{G \setminus F}(s) : \Delta_t(v) = 0\}$ have bottom-up pointing-DAG capacities $C_t(v)$, class sum $S_0 = \sum_{v \in P_0} C_t(v)$, and class maximum $C_{\max, 0} = \max_{v \in P_0} C_t(v) \ge S_0 / |P_0|$. Every valley port $u$ in class $c = \Delta_t(u) \ge 2$ has class-normalized score $C_t(u) / (\gamma^c S_c) \le \gamma^{-2}$. Whenever
+   $$\gamma \;>\; \sqrt{2 W |P_0(s, t)|}$$
+   (for $W = 252$ and $|P_0| \le 4$, $\sqrt{2016} \approx 44.9$, so $\gamma = 64$ already suffices), the maximum score lies in $\Delta = 0$ (`best_num / best_den` $= C_{\max, 0} / S_0$), every $\Delta \ge 2$ valley port quantizes to `0` and is pruned, and on every surviving $\Delta = 0$ port $v \in P_0(s, t)$ the class capacity sum $S_0$ **cancels identically**:
+   $$w(s \to v) \;=\; \left\lfloor \frac{W \cdot C_t(v) \cdot S_0 + \frac{1}{2} C_{\max, 0} S_0}{C_{\max, 0} S_0} \right\rfloor \;=\; \left\lfloor \frac{W \cdot C_t(v) + \frac{1}{2} C_{\max, 0}}{C_{\max, 0}} \right\rfloor.$$
+   Because `ShortestPathDag` runs the exact same bottom-up recursion $C_t(u) = \sum_{v : d_t(v) = d_t(u) - 1} \min(\text{cap}(u, v), C_t(v))$ in `Context::Pointing`, tier-free `CapacityHopDecay` produces **100% identical active forwarding DAGs and end-to-end edge-traversal probabilities** to Google WCMP across every valley-free-connected pair (verified across `10,724 / 10,724` damaged 2-tier Clos pairs, `5,400 / 5,400` damaged `k = 6` Fat-Tree Agg–Core cut pairs, and `9,984 / 9,984` arbitrarily damaged `k = 4` Fat-Tree pairs, plus executable FIB-walk tests to $10^{-12}$ in `crates/spraypoint-core`).
+3. **Strict survivability subsumption:**
+   Whenever $F$ severs *all* valley-free paths between $(s, t)$ while $G \setminus F$ stays connected (`350` pairs in our cut sweep), pure valley-free WCMP blackholes $(s, t)$, whereas `ShortestPathDag` automatically promotes shortest surviving $4$- or $6$-hop valley paths to $\Delta = 0$ with capacity-proportional weights; at finite $\gamma \in [2, 16]$, it admits $\gamma^{-\Delta}$-decayed valley detours guaranteed to bounce at most once by the 1-bit `Spray -> Pointing` context boundary.
+
+> [!NOTE]
+> **Sharpness of both structural hypotheses (tight counterexamples):**
+> 1. *Non-striped full-mesh 3-tier Clos:* If every pod Agg connects to *every* Core (no striping) and two ToRs in the *same* pod lose all $2$-hop intra-pod Agg paths, a $4$-hop Core path (`0 → 1 → 2 → 1 → 0`, valley-free at $\ell = 2$) ties in hop count with a $4$-hop sibling-ToR valley (`0 → 1 → 0 → 1 → 0`), so tier-blind `ShortestPathDag` splits across both.
+> 2. *Heterogeneous immediate uplink speeds:* When an immediate ToR uplink itself degrades (e.g., a $100\text{G}$ degraded LAG feeding a $400\text{G}$ spine), Zhou et al. (§3.2) cap hop-1 weight by $\min(\text{cap}(u, v), C_t(v))$, whereas `CapacityHopDecay` weights hop-1 by $C_t(v)$ so 3-tier ToR→Agg links (each $100\text{G}$ feeding an Agg with $300\text{G}$ vs. $200\text{G}$ of surviving Core capacity, shared across $k/2$ ToRs) preserve `3 : 2` WCMP ratios rather than clamping to `1 : 1`. Variational `Chernoff-MM` resolves heterogeneous per-edge capacities across *every* tier simultaneously via its LP constraints.
+
+---
+
+### Theorem 2 — Variational Recovery & Three-Regime Subsumption (`Chernoff-MM`)
+
+Given two-counter sketches $(M_p, V_p)$ with effective flow count $n_{\text{eff}, p} = M_p^2 / V_p \in [1, \infty)$ over any verified multi-hop forwarding DAG $\mathcal{D}$, `Chernoff-MM` minimizes
+$$B(x) \;=\; \min_{\theta > 0} \frac{1}{\theta} \log \sum_{e \in E} \exp\!\left(\sum_{p} n_{\text{eff}, p} \log\!\Big(1 - q_{p,e}(x) + q_{p,e}(x)\, e^{\theta M_p / (n_{\text{eff}, p} C_e)}\Big)\right)$$
+via the **exact reverse-mode DAG Markov perturbation Jacobian** $G_{e', a_k} = \bar{W}_{u, e'}\big(H_{a_k}(e') - P(u \leadsto e')\big)$, which spans three classical routing regimes continuously as a function of $n_{\text{eff}}$ alone:
+
+1. **Fluid limit ($n_{\text{eff}, p} \to \infty$ at fixed $M_p$) — Exact WCMP recovery & global non-uniform dominance:**
+   Expanding $n \log(1 - q + q e^{\alpha/n}) = q\alpha + \frac{q(1-q)\alpha^2}{2n} + O(n^{-2})$ and optimizing $\theta$ gives, uniformly on $\Delta(\mathcal{D})$,
+   $$\max_{e \in E} \mu_e(x) \;\le\; B(x) \;\le\; \max_{e \in E} \mu_e(x) + O\!\left(\sqrt{\frac{\log |E|}{\min_p n_{\text{eff}, p}}}\right) \;\xrightarrow{n_{\text{eff}} \to \infty}\; \max_{e \in E} \mu_e(x).$$
+   Simultaneously, $\frac{\partial(\Lambda_e / \theta)}{\partial q_{p,e}} \to \frac{M_p}{C_e}$ becomes independent of $p$ and $q$, causing the reverse-mode Jacobian $G_{e', a_k}$ to **telescope algebraically** on the flow-conservation polytope to the exact min-max multicommodity-flow LP in **one step**:
+   - *Recovering Google WCMP under uniform fluid demand:* On damaged 2-tier `Clos(N, K)` where $M < N$ leaves lose a spine (`K - 1` surviving uplinks, cut lower bound $\frac{N-1}{K-1}$), every healthy leaf’s WCMP load onto a healthy spine is $\frac{M}{K-1} + \frac{N-1-M}{K} < \frac{N-1}{K-1}$, so Google WCMP is already cut-optimal and fluid `Chernoff-MM` recovers WCMP’s exact capacity ratios (`(2/3, 1/3)` to `< 10^{-3}` on a `2`- vs. `1`-core damaged Fat-Tree pod).
+   - *Strictly beating myopic Google WCMP under non-uniform demand:* Google WCMP weights solely by downstream capacity toward $t$, blind to which *other* sources lack alternate spines. Consider `Clos(4, 4)` with `(Leaf 0, Sp0)` and `(Leaf 1, Sp0)` down under a `3 → 1` gather (`0→3, 1→3, 2→3` of rate `1` each into healthy `Leaf 3`). Because `Leaf 3` has all four downlinks intact, WCMP splits healthy `Leaf 2` equally `(1/4, 1/4, 1/4, 1/4)`, overloading `(Sp1..3 → Leaf 3)` to $\frac{1}{3} + \frac{1}{3} + \frac{1}{4} = \mathbf{11/12 \approx 0.9167}$ while leaving `(Sp0 → Leaf 3)` at `1/4`. Fluid `Chernoff-MM` shifts `Leaf 2` to `(3/4, 1/12, 1/12, 1/12)` (`252 : 28 : 28 : 28`), achieving the **exact `3/4 = 0.7500` cut optimum (`-18.2%`)** on the *same* valley-free paths.
+2. **Moderate-$n_{\text{eff}}$ saddle-point limit — Deriving Part 5’s `Concave-MM` from first principles:**
+   Expanding $\Lambda_e(x; \theta)/\theta \approx \mu_e(x) + \frac{\theta}{2}\sigma_e^2(x)$ around active bottleneck multiplicity $M_{\text{eff}} \in [1, |E|]$ yields $\theta^* = \sqrt{2 \log M_{\text{eff}}} / \sigma_{e^*}(x)$ and
+   $$B(x) \;\approx\; \max_{e \in E}\!\Big(\mu_e(x) + \sqrt{2 \log M_{\text{eff}}}\,\sigma_e(x)\Big),$$
+   recovering `Concave-MM` with $M_{\text{eff}} \approx 3.1$ active bottlenecks matching Part 5’s empirical $k = \sqrt{2 \log 3.1} \approx 1.50$ without free constants.
+3. **Atomic limit ($n_{\text{eff}, p} = 1$) — Exact unsplittable elephant de-collision:**
+   At every deterministic corner $q_{p,e} \in \{0, 1\}$, $\frac{1}{\theta}\log(1 - q + q e^{\theta w}) \equiv w q$ carries **zero variance penalty**, whereas every fractional split $q \in (0, 1)$ incurs strict concave excess $\to w(1 - q) > 0$ as $\theta \to \infty$. On the exact same damaged `Clos(4, 4)` `3 → 1` gather with three single `1.0` elephants (`1`-QP RDMA streams), myopic WCMP suffers a $2/3$ hash-collision rate across its $3 \times 3 \times 4 = 36$ outcomes for an expected realized peak of $\mathbf{7/4 = 1.7500}$, whereas `Chernoff-MM` at $n_{\text{eff}} = 1$ backpropagates the downlink collision Jacobian to upstream leaf ports and places the three elephants onto disjoint spines with realized peak **`1.0000` (`-42.9%`)**.
+
+| Regime / Property | Google WCMP (Zhou et al. 2014) | `SprayDag(SPF, CapacityHopDecay)` | `Chernoff-MM` (`ChernoffReweight`) |
+| :--- | :--- | :--- | :--- |
+| **Inputs required** | Explicit tier labels + link capacities | **Topology + capacities only (zero tiers)** | Base verified DAG + 2-counter `(sum_d, sum_d2)` |
+| **Uniform fluid Clos/Fat-Tree (`n_eff → ∞`)** | Cut-optimal capacity ratios | **Exact recovery** ($\gamma > \sqrt{2 W |P_0|}$, pruned) | **Exact recovery** (`(2/3, 1/3)` in 1 LP step) |
+| **Severed valley-free paths** | Blackholes (needs separate fallback) | **Automatic loop-free valley promotion** | Optimizes weights over surviving valley DAG |
+| **Asymmetric non-uniform fluid gather** | Myopic (`11/12 = 0.9167` on `Clos(4,4)`) | Myopic at $\gamma \to \infty$; valley offload at finite $\gamma$ | **Global cut optimum (`3/4 = 0.7500`, `-18.2%`)** |
+| **Atomic 1-QP elephants (`n_eff = 1`)** | Hash collisions (`7/4 = 1.7500`) | Hash collisions (`7/4 = 1.7500`) | **Disjoint `0/1` de-collision (`1.0000`, `-42.9%`)** |
+
+---
+
+## 7. Standalone Libraries (`crates/chernoff-mm` & `analysis/chernoff_mm.py`)
+
+Both implementations—including the exact reverse-mode DAG Markov perturbation Jacobian and executable WCMP subsumption tests—are self-contained and tested in this repository:
+
+- **Zero-dependency Rust crate (`crates/chernoff-mm`):** Built-in sparse-aware two-phase Simplex LP solver (`src/lp.rs`, Bland anti-cycling fallback), single-stage `solve_bipartite_sketch`, multi-hop `solve_dag_sketch`, and `FlowSketch` (`cargo test -p chernoff-mm`). Composes directly with `spraypoint-core` via `Strategy::ChernoffReweight` (`cargo test -p spraypoint-core`).
 - **HiGHS-backed Python library (`analysis/chernoff_mm.py`):** Vectorized `solve_bipartite_chernoff` and `solve_dag_chernoff` backed by SciPy/HiGHS for large-scale offline optimization and benchmarks (`python3 -m unittest analysis/test_chernoff_mm.py`).

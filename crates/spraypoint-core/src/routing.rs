@@ -4282,4 +4282,406 @@ mod selection_tests {
             );
         }
     }
+
+    fn end_to_end_edge_probs(
+        fwd: &ForwardingState,
+        src_router: Id,
+        dst_host: Id,
+    ) -> (f64, BTreeMap<(Id, Id), f64>) {
+        // State space `(router, Context)` is guaranteed acyclic for every validated FIB.
+        let mut mass: BTreeMap<(Id, Context), f64> = BTreeMap::new();
+        mass.insert((src_router, Context::Spray), 1.0);
+        let mut edge_probs: BTreeMap<(Id, Id), f64> = BTreeMap::new();
+        let mut delivered = 0.0f64;
+        for _step in 0..(fwd.routers.len() * 2 + 2) {
+            if mass.is_empty() {
+                break;
+            }
+            let current = std::mem::take(&mut mass);
+            for ((r, ctx), p) in current {
+                if p <= 0.0 {
+                    continue;
+                }
+                let fib = &fwd.routers[&r];
+                match fib.table(ctx).get(&dst_host).map(|e| &e.action) {
+                    Some(Action::Deliver { .. }) => {
+                        delivered += p;
+                    }
+                    Some(Action::Group { id }) => {
+                        let grp = &fib.groups[id];
+                        let total_w: f64 = grp.iter().map(|h| h.weight as f64).sum();
+                        for h in grp.iter() {
+                            let step_p = p * (h.weight as f64) / total_w;
+                            *edge_probs.entry((r, h.neighbor)).or_insert(0.0) += step_p;
+                            *mass.entry((h.neighbor, Context::Pointing)).or_insert(0.0) += step_p;
+                        }
+                    }
+                    other => {
+                        panic!("unexpected action at ({r}, {ctx:?}) -> dst {dst_host}: {other:?}")
+                    }
+                }
+            }
+        }
+        assert!(
+            mass.is_empty(),
+            "forwarding walk did not terminate within DAG bound"
+        );
+        (delivered, edge_probs)
+    }
+
+    fn fattree_k4_fixture() -> (Topology, Vec<Host>, BTreeMap<Id, usize>) {
+        // Striped k=4 3-tier Fat-Tree:
+        //   Cores: 0..4 (tier 2)
+        //   Pod p in 0..4:
+        //     Aggs: 4 + p*4 + {0, 1} (tier 1; Agg i connects to Cores i*2 + {0, 1})
+        //     ToRs: 4 + p*4 + {2, 3} (tier 0; each ToR has 1 host and links to both pod Aggs)
+        let mut routers = Vec::new();
+        let mut interfaces = Vec::new();
+        let mut links = Vec::new();
+        let mut hosts = Vec::new();
+        let mut tiers = BTreeMap::new();
+        let mut next_if = 0u32;
+        let mut next_link = 0u32;
+
+        for r in 0..20u32 {
+            routers.push(Router { id: r, up: true });
+            let tier = if r < 4 {
+                2
+            } else if (r - 4) % 4 < 2 {
+                1
+            } else {
+                0
+            };
+            tiers.insert(r, tier);
+            if tier == 0 {
+                let h_if = next_if;
+                next_if += 1;
+                interfaces.push(Interface {
+                    id: h_if,
+                    router: r,
+                    context: Context::Spray,
+                    up: true,
+                });
+                let hid = hosts.len() as u32;
+                hosts.push(Host {
+                    id: hid,
+                    router: r,
+                    interface: h_if,
+                    prefix: Prefix {
+                        network: 0x0a00_0000 | (hid << 8),
+                        length: 24,
+                    },
+                    address: 0x0a00_0001 | (hid << 8),
+                });
+            }
+        }
+
+        let mut add_link = |a: Id, b: Id| {
+            let ia = next_if;
+            let ib = next_if + 1;
+            next_if += 2;
+            interfaces.push(Interface {
+                id: ia,
+                router: a,
+                context: Context::Pointing,
+                up: true,
+            });
+            interfaces.push(Interface {
+                id: ib,
+                router: b,
+                context: Context::Pointing,
+                up: true,
+            });
+            links.push(Link {
+                id: next_link,
+                a: ia,
+                b: ib,
+                capacity: 1000,
+                latency: 1,
+                up: true,
+            });
+            next_link += 1;
+        };
+
+        for pod in 0..4u32 {
+            let base = 4 + pod * 4;
+            let aggs = [base, base + 1];
+            let tors = [base + 2, base + 3];
+            for &t in &tors {
+                for &a in &aggs {
+                    add_link(t, a);
+                }
+            }
+            for (stripe, &a) in aggs.iter().enumerate() {
+                for j in 0..2u32 {
+                    let core = (stripe as u32) * 2 + j;
+                    add_link(a, core);
+                }
+            }
+        }
+
+        (
+            Topology {
+                routers,
+                interfaces,
+                links,
+            },
+            hosts,
+            tiers,
+        )
+    }
+
+    fn active_adj(topo: &Topology) -> BTreeMap<Id, Vec<Id>> {
+        let if_router: BTreeMap<Id, Id> =
+            topo.interfaces.iter().map(|i| (i.id, i.router)).collect();
+        let mut adj: BTreeMap<Id, Vec<Id>> =
+            topo.routers.iter().map(|r| (r.id, Vec::new())).collect();
+        for l in &topo.links {
+            if l.up {
+                let a = if_router[&l.a];
+                let b = if_router[&l.b];
+                adj.get_mut(&a).unwrap().push(b);
+                adj.get_mut(&b).unwrap().push(a);
+            }
+        }
+        adj
+    }
+
+    fn tiers_preserved(
+        adj: &BTreeMap<Id, Vec<Id>>,
+        host_routers: &[Id],
+        design_tiers: &BTreeMap<Id, usize>,
+    ) -> bool {
+        let mut dist: BTreeMap<Id, usize> = BTreeMap::new();
+        let mut q = std::collections::VecDeque::new();
+        for &hr in host_routers {
+            dist.insert(hr, 0);
+            q.push_back(hr);
+        }
+        while let Some(u) = q.pop_front() {
+            let du = dist[&u];
+            for &v in &adj[&u] {
+                if !dist.contains_key(&v) {
+                    dist.insert(v, du + 1);
+                    q.push_back(v);
+                }
+            }
+        }
+        design_tiers
+            .iter()
+            .all(|(&r, &tr)| adj[&r].is_empty() || dist.get(&r).copied() == Some(tr))
+    }
+
+    fn has_valley_free_path(
+        adj: &BTreeMap<Id, Vec<Id>>,
+        tiers: &BTreeMap<Id, usize>,
+        src: Id,
+        dst: Id,
+    ) -> bool {
+        let max_tier = tiers.values().copied().max().unwrap_or(0);
+        let mut down_reach = std::collections::BTreeSet::new();
+        down_reach.insert(dst);
+        for tr in 1..=max_tier {
+            for (&u, &utr) in tiers {
+                if utr == tr
+                    && adj[&u]
+                        .iter()
+                        .any(|v| tiers[v] < tr && down_reach.contains(v))
+                {
+                    down_reach.insert(u);
+                }
+            }
+        }
+        let mut updown_reach = down_reach.clone();
+        for tr in (0..=max_tier).rev() {
+            for (&u, &utr) in tiers {
+                if utr == tr
+                    && !updown_reach.contains(&u)
+                    && adj[&u]
+                        .iter()
+                        .any(|v| tiers[v] > tr && updown_reach.contains(v))
+                {
+                    updown_reach.insert(u);
+                }
+            }
+        }
+        updown_reach.contains(&src)
+    }
+
+    #[test]
+    fn capacity_hop_decay_subsumes_and_recovers_wcmp_on_damaged_clos_and_fattrees() {
+        // Formal Theorem 1 verification:
+        // On striped 2-tier Clos and 3-tier Fat-Trees under arbitrary link failures where
+        // physical tiers hold, tier-free `SprayDag(ShortestPathDag, CapacityHopDecay)` with
+        // `prune_subquantum = true` and `decay = 64 > sqrt(2 * 252 * |P_0|)` reproduces
+        // Google WCMP's exact end-to-end edge-traversal distribution across 100% of pairs
+        // that retain at least one valley-free path, while automatically rescuing pairs
+        // whose valley-free paths are all severed via loop-free shortest valley paths.
+        let cap_recovery = Strategy::SprayDag {
+            dag: PointingDag::ShortestPathDag { max_fanout: None },
+            weights: SprayWeights::CapacityHopDecay {
+                max_weight: 252,
+                decay: 64,
+                prune_subquantum: true,
+            },
+        };
+
+        // Part A: Damaged 2-tier Clos(8, 4) across deterministic failure masks (including
+        // asymmetric single/multi-link cuts and complete valley-free severings).
+        let (base_clos, clos_hosts) = clos_fixture(8, 4);
+        let clos_tiers: BTreeMap<Id, usize> =
+            (0..12u32).map(|r| (r, if r < 8 { 0 } else { 1 })).collect();
+        let clos_host_routers: Vec<Id> = clos_hosts.iter().map(|h| h.router).collect();
+        let clos_failure_sets: &[&[(Id, Id)]] = &[
+            &[],
+            &[(0, 8)],
+            &[(0, 8), (0, 9), (1, 10)],
+            &[(0, 8), (1, 9), (2, 10), (3, 11), (4, 8), (5, 9)],
+            // Sever ALL valley-free 2-hop paths between Leaf 0 and Leaf 1 (0 keeps {8,9},
+            // 1 keeps {10,11}), while the graph stays connected via Leaves 2..7!
+            &[(0, 10), (0, 11), (1, 8), (1, 9), (2, 8), (3, 11)],
+        ];
+        let mut clos_vf_matched = 0usize;
+        let mut clos_valley_rescued = 0usize;
+        let clos_if_router: BTreeMap<Id, Id> = base_clos
+            .interfaces
+            .iter()
+            .map(|i| (i.id, i.router))
+            .collect();
+        for &down in clos_failure_sets {
+            let mut topo = base_clos.clone();
+            for l in &mut topo.links {
+                let a = clos_if_router[&l.a];
+                let b = clos_if_router[&l.b];
+                if down
+                    .iter()
+                    .any(|&(u, v)| (a == u && b == v) || (a == v && b == u))
+                {
+                    l.up = false;
+                }
+            }
+            let adj = active_adj(&topo);
+            assert!(tiers_preserved(&adj, &clos_host_routers, &clos_tiers));
+            let wcmp = calculate(&topo, &clos_hosts, 1, &Strategy::Wcmp).unwrap();
+            let cap = calculate(&topo, &clos_hosts, 1, &cap_recovery).unwrap();
+            validate_forwarding(&topo, &clos_hosts, &wcmp.forwarding).unwrap();
+            validate_forwarding(&topo, &clos_hosts, &cap.forwarding).unwrap();
+
+            for src_h in &clos_hosts {
+                for dst_h in &clos_hosts {
+                    if src_h.router == dst_h.router {
+                        continue;
+                    }
+                    let (deliv_cap, probs_cap) =
+                        end_to_end_edge_probs(&cap.forwarding, src_h.router, dst_h.id);
+                    assert!((deliv_cap - 1.0).abs() < 1e-12);
+                    if has_valley_free_path(&adj, &clos_tiers, src_h.router, dst_h.router) {
+                        let (deliv_w, probs_w) =
+                            end_to_end_edge_probs(&wcmp.forwarding, src_h.router, dst_h.id);
+                        assert!((deliv_w - 1.0).abs() < 1e-12);
+                        let all_edges: std::collections::BTreeSet<(Id, Id)> =
+                            probs_w.keys().chain(probs_cap.keys()).copied().collect();
+                        for e in all_edges {
+                            let pw = probs_w.get(&e).copied().unwrap_or(0.0);
+                            let pc = probs_cap.get(&e).copied().unwrap_or(0.0);
+                            assert!(
+                                (pw - pc).abs() < 1e-12,
+                                "Clos WCMP mismatch on down={down:?} {}->{} edge {e:?}: wcmp={pw} vs cap={pc}",
+                                src_h.router,
+                                dst_h.router
+                            );
+                        }
+                        clos_vf_matched += 1;
+                    } else {
+                        clos_valley_rescued += 1;
+                    }
+                }
+            }
+        }
+        assert!(clos_vf_matched >= 250);
+        assert!(
+            clos_valley_rescued >= 2,
+            "expected severed valley-free Clos pairs to be rescued loop-freely"
+        );
+
+        // Part B: Damaged 3-tier striped Fat-Tree k=4 under Agg-Core failures, ToR-Agg
+        // failures, mixed ToR-Agg + Agg-Core failures, and pod valley-free severing.
+        let (base_ft, ft_hosts, ft_tiers) = fattree_k4_fixture();
+        let ft_host_routers: Vec<Id> = ft_hosts.iter().map(|h| h.router).collect();
+        let ft_if_router: BTreeMap<Id, Id> = base_ft
+            .interfaces
+            .iter()
+            .map(|i| (i.id, i.router))
+            .collect();
+        let ft_failure_sets: &[&[(Id, Id)]] = &[
+            &[],
+            // Asymmetric Agg-Core cuts (creates 2:1 ToR->Agg downstream capacity ratios!)
+            &[(4, 0), (9, 2), (12, 1)],
+            // Mixed ToR-Agg + Agg-Core cuts across multiple pods
+            &[(6, 4), (4, 0), (13, 2), (18, 17), (16, 1)],
+            // Pod 0 valley-free severing to Pod 1:
+            // In Pod 0 (Aggs 4,5; ToRs 6,7), sever (ToR 6, Agg 5) AND sever Pod 1's Agg 8
+            // from BOTH Cores {0, 1} so Core stripe {0, 1} cannot reach Pod 1!
+            // Then ToR 6 -> Pod 1 has ZERO 4-hop valley-free paths, but has a 6-hop pod
+            // valley path: ToR 6 -> Agg 4 -> ToR 7 -> Agg 5 -> Core {2,3} -> Agg 9 -> Pod 1!
+            &[(6, 5), (8, 0), (8, 1)],
+        ];
+        let mut ft_vf_matched = 0usize;
+        let mut ft_valley_rescued = 0usize;
+        for &down in ft_failure_sets {
+            let mut topo = base_ft.clone();
+            for l in &mut topo.links {
+                let a = ft_if_router[&l.a];
+                let b = ft_if_router[&l.b];
+                if down
+                    .iter()
+                    .any(|&(u, v)| (a == u && b == v) || (a == v && b == u))
+                {
+                    l.up = false;
+                }
+            }
+            let adj = active_adj(&topo);
+            assert!(tiers_preserved(&adj, &ft_host_routers, &ft_tiers));
+            let wcmp = calculate(&topo, &ft_hosts, 1, &Strategy::Wcmp).unwrap();
+            let cap = calculate(&topo, &ft_hosts, 1, &cap_recovery).unwrap();
+            validate_forwarding(&topo, &ft_hosts, &wcmp.forwarding).unwrap();
+            validate_forwarding(&topo, &ft_hosts, &cap.forwarding).unwrap();
+
+            for src_h in &ft_hosts {
+                for dst_h in &ft_hosts {
+                    if src_h.router == dst_h.router {
+                        continue;
+                    }
+                    let (deliv_cap, probs_cap) =
+                        end_to_end_edge_probs(&cap.forwarding, src_h.router, dst_h.id);
+                    assert!((deliv_cap - 1.0).abs() < 1e-12);
+                    if has_valley_free_path(&adj, &ft_tiers, src_h.router, dst_h.router) {
+                        let (deliv_w, probs_w) =
+                            end_to_end_edge_probs(&wcmp.forwarding, src_h.router, dst_h.id);
+                        assert!((deliv_w - 1.0).abs() < 1e-12);
+                        let all_edges: std::collections::BTreeSet<(Id, Id)> =
+                            probs_w.keys().chain(probs_cap.keys()).copied().collect();
+                        for e in all_edges {
+                            let pw = probs_w.get(&e).copied().unwrap_or(0.0);
+                            let pc = probs_cap.get(&e).copied().unwrap_or(0.0);
+                            assert!(
+                                (pw - pc).abs() < 1e-12,
+                                "Fat-Tree WCMP mismatch on down={down:?} {}->{} edge {e:?}: wcmp={pw} vs cap={pc}",
+                                src_h.router,
+                                dst_h.router
+                            );
+                        }
+                        ft_vf_matched += 1;
+                    } else {
+                        ft_valley_rescued += 1;
+                    }
+                }
+            }
+        }
+        assert!(ft_vf_matched >= 200);
+        assert!(
+            ft_valley_rescued >= 2,
+            "expected severed valley-free Fat-Tree pairs to be rescued via 6-hop pod valley"
+        );
+    }
 }

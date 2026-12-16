@@ -411,17 +411,19 @@ def solve_dag_chernoff(
 
     arc_edge = np.array([a[3] for a in arcs], dtype=np.int32)
 
-    def solve_lp(grad_arc, const_edge):
+    def solve_rows_lp(ur_list, uc_list, uv_list, const_edge):
         c = np.zeros(n_arcs + 1)
         c[n_arcs] = 1.0
-        ur = np.concatenate([arc_edge, np.arange(n_edges, dtype=np.int32)])
+        ur = np.concatenate(
+            [np.asarray(ur_list, dtype=np.int32), np.arange(n_edges, dtype=np.int32)]
+        )
         uc = np.concatenate(
             [
-                np.arange(n_arcs, dtype=np.int32),
+                np.asarray(uc_list, dtype=np.int32),
                 np.full(n_edges, n_arcs, dtype=np.int32),
             ]
         )
-        uv = np.concatenate([grad_arc, np.full(n_edges, -1.0)])
+        uv = np.concatenate([np.asarray(uv_list, dtype=float), np.full(n_edges, -1.0)])
         a_ub = sparse.coo_matrix((uv, (ur, uc)), shape=(n_edges, n_arcs + 1)).tocsr()
         res = linprog(
             c,
@@ -433,6 +435,11 @@ def solve_dag_chernoff(
             method="highs",
         )
         return np.maximum(res.x, 0.0) if (res.success and res.x is not None) else None
+
+    def solve_lp(grad_arc, const_edge):
+        return solve_rows_lp(
+            arc_edge, np.arange(n_arcs, dtype=np.int32), grad_arc, const_edge
+        )
 
     base_grad = total_demand * inv_caps[arc_edge]
     x0 = solve_lp(base_grad, np.zeros(n_edges))
@@ -497,23 +504,71 @@ def solve_dag_chernoff(
         d_g_dq = (n_eff[:, None] * (1.0 - em) / denom) / theta
         scaled = (total_demand / totals)[:, None] * d_g_dq
 
-        grad_arc = np.zeros(n_arcs, dtype=float)
-        for dst, (_, _, p_ids, s_dems, _, steps) in dst_plans.items():
+        ur_list = []
+        uc_list = []
+        uv_list = []
+        lin_cur = np.zeros(n_edges, dtype=float)
+        for dst, (n_st, _, p_ids, s_dems, _, steps) in dst_plans.items():
             r_mat = reach[dst]
             f_mat = r_mat * s_dems[:, None]
             f_tot = f_mat.sum(axis=0)
             sc_d = scaled[p_ids]
-            for uid, a_ids, _, e_ids in steps:
+
+            p_reach = [{} for _ in range(n_st)]
+            for uid, a_ids, n_ids, e_ids in reversed(steps):
+                vals = np.maximum(cur_x[a_ids], 0.0)
+                s = float(vals.sum())
+                pr = vals / s if s > 1e-12 else np.full(len(a_ids), 1.0 / len(a_ids))
+                mp = {}
+                for k in range(len(a_ids)):
+                    pk = float(pr[k])
+                    if pk <= 1e-15:
+                        continue
+                    ek = int(e_ids[k])
+                    mp[ek] = mp.get(ek, 0.0) + pk
+                    nk = int(n_ids[k])
+                    if nk >= 0:
+                        for le, pv in p_reach[nk].items():
+                            mp[le] = mp.get(le, 0.0) + pk * pv
+                p_reach[uid] = mp
+
+            for uid, a_ids, n_ids, e_ids in steps:
+                if len(a_ids) <= 1:
+                    continue
                 ft = f_tot[uid]
                 if ft > 1e-12:
                     pi = f_mat[:, uid] / ft
-                    grad_arc[a_ids] = pi @ sc_d[:, e_ids]
                 else:
-                    grad_arc[a_ids] = sc_d[:, e_ids].mean(axis=0)
-        lin_cur = np.bincount(
-            arc_edge, weights=grad_arc * cur_x[:-1], minlength=n_edges
-        )
-        return solve_lp(grad_arc, g_cur - lin_cur)
+                    pi = np.full(len(p_ids), 1.0 / len(p_ids))
+                rel_edges = set(p_reach[uid].keys())
+                for ek in e_ids:
+                    rel_edges.add(int(ek))
+                for nk in n_ids:
+                    if nk >= 0:
+                        rel_edges.update(p_reach[int(nk)].keys())
+                if not rel_edges:
+                    continue
+                rel_sorted = sorted(rel_edges)
+                w_bars = pi @ sc_d[:, rel_sorted]
+                pu_map = p_reach[uid]
+                for idx_e, le in enumerate(rel_sorted):
+                    wb = float(w_bars[idx_e])
+                    if abs(wb) <= 1e-15:
+                        continue
+                    pu = pu_map.get(le, 0.0)
+                    for k in range(len(a_ids)):
+                        ai = int(a_ids[k])
+                        nk = int(n_ids[k])
+                        hk = (1.0 if int(e_ids[k]) == le else 0.0) + (
+                            p_reach[nk].get(le, 0.0) if nk >= 0 else 0.0
+                        )
+                        coeff = wb * (hk - pu)
+                        if abs(coeff) > 1e-15:
+                            ur_list.append(le)
+                            uc_list.append(ai)
+                            uv_list.append(coeff)
+                            lin_cur[le] += coeff * float(cur_x[ai])
+        return solve_rows_lp(ur_list, uc_list, uv_list, g_cur - lin_cur)
 
     def run_single(x_init):
         cur_x = x_init.copy()

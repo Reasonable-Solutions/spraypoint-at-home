@@ -86,6 +86,67 @@ class ChernoffMmTests(unittest.TestCase):
         sol = cmm.solve_dag_chernoff(arcs, caps, demands, multi_starts=3, seed=99)
         self.assertLess(sol["chernoff_bound"], 115.0)
 
+    def test_fluid_and_atomic_limits_recover_and_dominate_wcmp(self):
+        # 1. Fluid limit (n_eff -> inf) recovers exact Google WCMP (2/3 : 1/3) on damaged Fat-Tree pod
+        pod_caps = np.array([10.0, 10.0, 1.0, 1.0, 1.0])
+        pod_arcs = [
+            (99, 0, 4, 0),
+            (99, 0, 5, 1),
+            (99, 4, None, 2),
+            (99, 4, None, 3),
+            (99, 5, None, 4),
+        ]
+        pod_sol = cmm.solve_dag_chernoff(
+            pod_arcs,
+            pod_caps,
+            [(99, 0, cmm.FlowSketch(sum_d=3.0, sum_d2=3e-5))],
+            multi_starts=3,
+            seed=1,
+        )
+        f = pod_sol["arc_flows"]
+        s_out = f[0] + f[1]
+        self.assertAlmostEqual(f[0] / s_out, 2.0 / 3.0, places=3)
+        self.assertAlmostEqual(f[1] / s_out, 1.0 / 3.0, places=3)
+
+        # 2. Asymmetric Clos(4, 4) with (Leaf 0, Sp0) and (Leaf 1, Sp0) down, 3 -> 1 gather:
+        #    - Fluid limit achieves 3/4 = 0.7500 cut optimum (beating myopic WCMP 11/12 = 0.9167)
+        #    - Atomic limit (n_eff = 1) separates all 3 elephants onto disjoint spines (peak 1.0 vs WCMP 1.75)
+        arcs = []
+        caps = []
+        for leaf in range(3):
+            for s in range(4):
+                if leaf in (0, 1) and s == 0:
+                    continue
+                arcs.append((3, leaf, 4 + s, len(caps)))
+                caps.append(1.0)
+        for s in range(4):
+            arcs.append((3, 4 + s, None, len(caps)))
+            caps.append(1.0)
+
+        sol_fluid = cmm.solve_dag_chernoff(
+            arcs,
+            caps,
+            [(3, src, cmm.FlowSketch(sum_d=1.0, sum_d2=1e-5)) for src in range(3)],
+            multi_starts=3,
+            seed=7,
+        )
+        self.assertAlmostEqual(
+            3.0 * float(np.max(sol_fluid["arc_flows"])), 0.75, places=2
+        )
+        self.assertLessEqual(sol_fluid["chernoff_bound"], 0.78)
+
+        sol_atomic = cmm.solve_dag_chernoff(
+            arcs,
+            caps,
+            [(3, src, cmm.FlowSketch.from_items([1.0])) for src in range(3)],
+            multi_starts=3,
+            seed=7,
+        )
+        self.assertAlmostEqual(
+            3.0 * float(np.max(sol_atomic["arc_flows"])), 1.0, places=2
+        )
+        self.assertLess(sol_atomic["chernoff_bound"], 1.15)
+
 
 if __name__ == "__main__":
     unittest.main()

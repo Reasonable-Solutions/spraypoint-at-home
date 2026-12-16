@@ -717,36 +717,42 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
         .collect();
     let totals: Vec<f64> = prob.demands.iter().map(|d| d.sketch.sum_d).collect();
 
-    // Helper: solve conserved-flow min-max LP
-    let solve_step_lp =
-        |grad_arc: &[f64], const_edge: &[f64]| -> Result<(Vec<f64>, f64), LpError> {
-            let z_pos = n_arcs;
-            let z_neg = n_arcs + 1;
-            let mut c = vec![0.0; n_arcs + 2];
-            c[z_pos] = 1.0;
-            c[z_neg] = -1.0;
+    // Helper: solve conserved-flow min-max LP from sparse per-edge row coefficients
+    let solve_rows_lp = |mut ub_entries: Vec<Vec<(usize, f64)>>,
+                         const_edge: &[f64]|
+     -> Result<(Vec<f64>, f64), LpError> {
+        let z_pos = n_arcs;
+        let z_neg = n_arcs + 1;
+        let mut c = vec![0.0; n_arcs + 2];
+        c[z_pos] = 1.0;
+        c[z_neg] = -1.0;
 
+        let mut ub_rows = Vec::with_capacity(n_edges);
+        for le in 0..n_edges {
+            let mut row = std::mem::take(&mut ub_entries[le]);
+            row.push((z_pos, -1.0));
+            row.push((z_neg, 1.0));
+            ub_rows.push((row, -const_edge[le]));
+        }
+        let lp_prob = LpProblem {
+            num_vars: n_arcs + 2,
+            c,
+            eq_rows: base_eq_rows.clone(),
+            ub_rows,
+        };
+        let sol = solve_lp(&lp_prob)?;
+        Ok((sol.x[..n_arcs].to_vec(), sol.objective))
+    };
+
+    let solve_arc_grad_lp =
+        |grad_arc: &[f64], const_edge: &[f64]| -> Result<(Vec<f64>, f64), LpError> {
             let mut ub_entries = vec![Vec::new(); n_edges];
             for (ai, &le) in arc_local_edge.iter().enumerate() {
                 if grad_arc[ai].abs() > 1e-15 {
                     ub_entries[le].push((ai, grad_arc[ai]));
                 }
             }
-            let mut ub_rows = Vec::with_capacity(n_edges);
-            for le in 0..n_edges {
-                let mut row = std::mem::take(&mut ub_entries[le]);
-                row.push((z_pos, -1.0));
-                row.push((z_neg, 1.0));
-                ub_rows.push((row, -const_edge[le]));
-            }
-            let lp_prob = LpProblem {
-                num_vars: n_arcs + 2,
-                c,
-                eq_rows: base_eq_rows.clone(),
-                ub_rows,
-            };
-            let sol = solve_lp(&lp_prob)?;
-            Ok((sol.x[..n_arcs].to_vec(), sol.objective))
+            solve_rows_lp(ub_entries, const_edge)
         };
 
     // Initial flat min-max LP
@@ -754,7 +760,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
         .iter()
         .map(|&le| total_demand * inv_caps[le])
         .collect();
-    let (x0, z0) = solve_step_lp(&base_grad, &vec![0.0; n_edges])?;
+    let (x0, z0) = solve_arc_grad_lp(&base_grad, &vec![0.0; n_edges])?;
     let z_scale = z0.max(1e-6);
 
     // Exact topological forward walk -> Q[pair * n_edges + le] and reach[plan_idx][src * n_states + st]
@@ -858,42 +864,96 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                 }
             }
 
-            // 2. Project d_g_dq onto transition arcs weighted by source flow shares at each state
-            let mut grad_arc = vec![0.0f64; n_arcs];
+            // 2. Exact reverse-mode DAG chain-rule Jacobian:
+            //    d g_{e'} / d x_{a_k} = (sum_s pi_{s, u} * scaled[s, e']) * (H_{a_k}(e') - P(u ~> e'))
+            //    On the flow-conservation polytope this telescopes identically to the 1-hop
+            //    fluid LP when `scaled[s, e']` is uniform across `s`, while backpropagating
+            //    exact per-source downstream collision penalties when `n_eff` is finite.
+            let mut ub_entries: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n_edges];
+            let mut lin_cur = vec![0.0f64; n_edges];
             for (plan, reach) in dst_plans.iter().zip(reaches.iter()) {
                 let n_src = plan.pair_ids.len();
-                for (uid, aids, _, edges) in &plan.steps {
+                let mut p_reach: Vec<BTreeMap<usize, f64>> = vec![BTreeMap::new(); plan.n_states];
+                for (uid, aids, nexts, edges) in plan.steps.iter().rev() {
+                    let mut sum_w = 0.0;
+                    for &ai in aids {
+                        sum_w += cur_x[ai].max(0.0);
+                    }
+                    let deg = aids.len();
+                    let mut map = BTreeMap::new();
+                    for k in 0..deg {
+                        let pr = if sum_w > 1e-12 {
+                            cur_x[aids[k]].max(0.0) / sum_w
+                        } else {
+                            1.0 / deg as f64
+                        };
+                        if pr <= 1e-15 {
+                            continue;
+                        }
+                        *map.entry(edges[k]).or_insert(0.0) += pr;
+                        if let Some(nxt) = nexts[k] {
+                            for (&le, &pv) in &p_reach[nxt] {
+                                *map.entry(le).or_insert(0.0) += pr * pv;
+                            }
+                        }
+                    }
+                    p_reach[*uid] = map;
+                }
+
+                let mut pi = vec![0.0f64; n_src];
+                let mut rel_edges = BTreeSet::new();
+                for (uid, aids, nexts, edges) in &plan.steps {
+                    if aids.len() <= 1 {
+                        continue;
+                    }
                     let mut f_tot = 0.0;
                     for si in 0..n_src {
                         f_tot += reach[si * plan.n_states + *uid] * plan.pair_dems[si];
                     }
-                    for (k, &ai) in aids.iter().enumerate() {
-                        let le = edges[k];
-                        let mut sl = 0.0;
-                        if f_tot > 1e-12 {
-                            for si in 0..n_src {
-                                let f_s = reach[si * plan.n_states + *uid] * plan.pair_dems[si];
-                                if f_s > 1e-15 {
-                                    sl += (f_s / f_tot) * scaled[plan.pair_ids[si] * n_edges + le];
-                                }
-                            }
-                        } else {
-                            for si in 0..n_src {
-                                sl += scaled[plan.pair_ids[si] * n_edges + le] / n_src as f64;
+                    if f_tot > 1e-12 {
+                        for si in 0..n_src {
+                            pi[si] =
+                                (reach[si * plan.n_states + *uid] * plan.pair_dems[si]) / f_tot;
+                        }
+                    } else {
+                        pi.fill(1.0 / n_src as f64);
+                    }
+                    rel_edges.clear();
+                    rel_edges.extend(p_reach[*uid].keys().copied());
+                    rel_edges.extend(edges.iter().copied());
+                    for nxt in nexts.iter().flatten() {
+                        rel_edges.extend(p_reach[*nxt].keys().copied());
+                    }
+                    for &le in &rel_edges {
+                        let mut w_bar = 0.0;
+                        for si in 0..n_src {
+                            let share = pi[si];
+                            if share > 1e-15 {
+                                w_bar += share * scaled[plan.pair_ids[si] * n_edges + le];
                             }
                         }
-                        grad_arc[ai] = sl;
+                        if w_bar.abs() <= 1e-15 {
+                            continue;
+                        }
+                        let p_u = p_reach[*uid].get(&le).copied().unwrap_or(0.0);
+                        for (k, &ai) in aids.iter().enumerate() {
+                            let h_k = (if edges[k] == le { 1.0 } else { 0.0 })
+                                + nexts[k]
+                                    .and_then(|nxt| p_reach[nxt].get(&le).copied())
+                                    .unwrap_or(0.0);
+                            let coeff = w_bar * (h_k - p_u);
+                            if coeff.abs() > 1e-15 {
+                                ub_entries[le].push((ai, coeff));
+                                lin_cur[le] += coeff * cur_x[ai];
+                            }
+                        }
                     }
                 }
             }
 
             // 3. Affine majorizer constants per edge
-            let mut lin_cur = vec![0.0f64; n_edges];
-            for (ai, &le) in arc_local_edge.iter().enumerate() {
-                lin_cur[le] += grad_arc[ai] * cur_x[ai];
-            }
             let const_edge: Vec<f64> = g_cur.iter().zip(&lin_cur).map(|(g, l)| g - l).collect();
-            solve_step_lp(&grad_arc, &const_edge).ok().map(|(x, _)| x)
+            solve_rows_lp(ub_entries, &const_edge).ok().map(|(x, _)| x)
         };
 
     let run_single = |x_init: &[f64]| -> (Vec<f64>, f64, f64) {
@@ -960,7 +1020,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
             .iter()
             .map(|&g| g * (1.0 + 0.08 * rng.next_sym()))
             .collect();
-        if let Ok((xp, _)) = solve_step_lp(&pert_grad, &vec![0.0; n_edges]) {
+        if let Ok((xp, _)) = solve_arc_grad_lp(&pert_grad, &vec![0.0; n_edges]) {
             let (cx, cv, ct) = run_single(&xp);
             if cv < best_val {
                 best_val = cv;
@@ -1098,6 +1158,143 @@ mod tests {
             sol.chernoff_bound < 115.0,
             "Chernoff-MM should separate colliding elephants onto disjoint spines, bound={}",
             sol.chernoff_bound
+        );
+    }
+
+    #[test]
+    fn fluid_and_atomic_limits_recover_and_dominate_wcmp() {
+        // Formal Theorem 2 verification:
+        // (1) Fluid limit (`n_eff -> inf`) on a damaged Fat-Tree pod (Agg 4 has 2 working
+        //     unit-capacity core exits; Agg 5 has 1 working unit-capacity core exit)
+        //     recovers Google WCMP's exact `2/3 : 1/3` capacity-proportional split.
+        let pod_prob = DagProblem {
+            edge_capacities: vec![10.0, 10.0, 1.0, 1.0, 1.0],
+            arcs: vec![
+                DagArc {
+                    dst: 99,
+                    from_state: 0,
+                    to_state: Some(4),
+                    edge: 0,
+                },
+                DagArc {
+                    dst: 99,
+                    from_state: 0,
+                    to_state: Some(5),
+                    edge: 1,
+                },
+                DagArc {
+                    dst: 99,
+                    from_state: 4,
+                    to_state: None,
+                    edge: 2,
+                },
+                DagArc {
+                    dst: 99,
+                    from_state: 4,
+                    to_state: None,
+                    edge: 3,
+                },
+                DagArc {
+                    dst: 99,
+                    from_state: 5,
+                    to_state: None,
+                    edge: 4,
+                },
+            ],
+            demands: vec![DagDemand {
+                dst: 99,
+                src_state: 0,
+                // M = 3.0, V = 3e-5 => n_eff = 300,000 (fluid regime)
+                sketch: FlowSketch::from_moments(3.0, 3e-5),
+            }],
+        };
+        let pod_sol =
+            solve_dag_sketch(&pod_prob, &ChernoffConfig::default()).expect("pod dag should solve");
+        let s_out = pod_sol.arc_flows[0] + pod_sol.arc_flows[1];
+        let split_agg4 = pod_sol.arc_flows[0] / s_out;
+        let split_agg5 = pod_sol.arc_flows[1] / s_out;
+        assert!(
+            (split_agg4 - 2.0 / 3.0).abs() < 1e-3 && (split_agg5 - 1.0 / 3.0).abs() < 1e-3,
+            "fluid limit should recover exact WCMP (2/3, 1/3), got ({split_agg4:.4}, {split_agg5:.4})"
+        );
+
+        // (2) Asymmetric 2-tier Clos(4, 4) with `(Leaf 0, Sp0)` and `(Leaf 1, Sp0)` down,
+        //     under a `3 -> 1` gather (`0 -> 3`, `1 -> 3`, `2 -> 3` of demand `1.0` each)
+        //     over the EXACT same valley-free up/down DAG:
+        //     - Myopic Google WCMP splits healthy Leaf 2 `(1/4, 1/4, 1/4, 1/4)`, overloading
+        //       downlinks `(Sp1..3 -> Leaf 3)` to `1/3 + 1/3 + 1/4 = 11/12 = 0.9167`.
+        //     - Fluid `Chernoff-MM` (`n_eff = 10^5`) shifts Leaf 2 onto `Sp0` (`3/4 : 1/12 : 1/12 : 1/12`),
+        //       achieving the exact `3/4 = 0.7500` cut optimum (`-18.2%` below WCMP).
+        //     - Atomic `Chernoff-MM` (`n_eff = 1`, three single `1.0` elephants) snaps all three
+        //       sources onto disjoint spines (`expected_peak = 1.0000` vs WCMP's `7/4 = 1.7500`).
+        let mut arcs = Vec::new();
+        let mut edge_caps = Vec::new();
+        // Uplinks from leaves 0, 1, 2 to spines s in 0..4 (states 4..8)
+        for leaf in 0..3usize {
+            for s in 0..4usize {
+                if (leaf == 0 || leaf == 1) && s == 0 {
+                    continue; // (Leaf 0, Sp0) and (Leaf 1, Sp0) are down
+                }
+                let e = edge_caps.len();
+                edge_caps.push(1.0);
+                arcs.push(DagArc {
+                    dst: 3,
+                    from_state: leaf,
+                    to_state: Some(4 + s),
+                    edge: e,
+                });
+            }
+        }
+        // Downlinks from spines s in 0..4 (states 4..8) to dst Leaf 3
+        for s in 0..4usize {
+            let e = edge_caps.len();
+            edge_caps.push(1.0);
+            arcs.push(DagArc {
+                dst: 3,
+                from_state: 4 + s,
+                to_state: None,
+                edge: e,
+            });
+        }
+
+        let fluid_clos = DagProblem {
+            edge_capacities: edge_caps.clone(),
+            arcs: arcs.clone(),
+            demands: (0..3usize)
+                .map(|src| DagDemand {
+                    dst: 3,
+                    src_state: src,
+                    sketch: FlowSketch::from_moments(1.0, 1e-5),
+                })
+                .collect(),
+        };
+        let sol_fluid = solve_dag_sketch(&fluid_clos, &ChernoffConfig::default())
+            .expect("fluid clos should solve");
+        let fluid_peak = 3.0 * sol_fluid.arc_flows.iter().copied().fold(0.0f64, f64::max);
+        assert!(
+            (fluid_peak - 0.75).abs() < 1e-2 && sol_fluid.chernoff_bound <= 0.78,
+            "fluid Chernoff-MM should achieve cut optimum 0.7500 (beating myopic WCMP 11/12 = 0.9167), got peak={fluid_peak}, bound={}",
+            sol_fluid.chernoff_bound
+        );
+
+        let atomic_clos = DagProblem {
+            edge_capacities: edge_caps,
+            arcs,
+            demands: (0..3usize)
+                .map(|src| DagDemand {
+                    dst: 3,
+                    src_state: src,
+                    sketch: FlowSketch::from_items(&[1.0]),
+                })
+                .collect(),
+        };
+        let sol_atomic = solve_dag_sketch(&atomic_clos, &ChernoffConfig::default())
+            .expect("atomic clos should solve");
+        let atomic_peak = 3.0 * sol_atomic.arc_flows.iter().copied().fold(0.0f64, f64::max);
+        assert!(
+            (atomic_peak - 1.0).abs() < 2e-2 && sol_atomic.chernoff_bound < 1.15,
+            "atomic Chernoff-MM should separate all 3 elephants onto disjoint spines (peak ~1.0 vs WCMP 1.75), got peak={atomic_peak}, bound={}",
+            sol_atomic.chernoff_bound
         );
     }
 }
