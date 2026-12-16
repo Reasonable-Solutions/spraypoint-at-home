@@ -52,6 +52,7 @@
               ".codex"
               "analysis"
               "experiments"
+              "lean"
             ])
             && !(pkgs.lib.hasPrefix "result" top)
             && (top != "docs" || docFixture)
@@ -83,6 +84,16 @@
             doCheck = false;
           }
         );
+        leanSrc = pkgs.lib.cleanSourceWith {
+          src = ./lean;
+          filter = path: _type: !(pkgs.lib.hasInfix "/.lake" (toString path));
+        };
+        lean-proofs = pkgs.leanPackages.buildLakePackage {
+          pname = "SpraypointProofs";
+          version = "0.1.0";
+          src = leanSrc;
+          leanDeps = [ pkgs.leanPackages.mathlib ];
+        };
       in
       {
         packages = {
@@ -106,7 +117,7 @@
             ];
             text = ''exec mdbook serve ./blog --open "$@"'';
           };
-          inherit spraypoint-sim;
+          inherit spraypoint-sim lean-proofs;
           spraypointd = spraypoint-sim;
           spraypoint-experiments = pkgs.writeShellApplication {
             name = "spraypoint-experiments";
@@ -2832,7 +2843,7 @@
         apps.experiments = flake-utils.lib.mkApp { drv = self.packages.${system}.spraypoint-experiments; };
         formatter = pkgs.nixfmt-tree;
         checks = {
-          inherit spraypoint-sim;
+          inherit spraypoint-sim lean-proofs;
           regime =
             pkgs.runCommand "spraypoint-regime"
               {
@@ -3138,6 +3149,7 @@
                 PYTHONPATH=${./nix/tests} python -m unittest discover -s ${./nix/tests} -p 'test_*.py'
                 touch "$out"
               '';
+          inherit lean-proofs;
         };
         devShells.default = craneLib.devShell {
           packages = with pkgs; [
@@ -3148,6 +3160,7 @@
             taplo
             nixfmt
             nauty
+            leanPackages.lean4
             (python3.withPackages (ps: [
               ps.networkx
               ps.scipy
@@ -3157,6 +3170,10 @@
             ]))
             ruff
           ];
+        };
+        devShells.lean = pkgs.mkShell {
+          inputsFrom = [ lean-proofs ];
+          packages = [ pkgs.leanPackages.lean4 ];
         };
         devShells.vpp = craneLib.devShell (
           nativeVpp

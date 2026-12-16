@@ -1,0 +1,10 @@
+name = "SpraypointProofs"
+version = "0.1.0"
+defaultTargets = ["SpraypointProofs"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "SpraypointProofs"
