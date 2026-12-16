@@ -11,14 +11,13 @@
 
 \newcommand{\spTable}{{\small\texttt{SPRAY\_TABLE}}}
 \newcommand{\ptTable}{{\small\texttt{POINTING\_TABLE}}}
-\newcommand{\chmm}{\textsc{Chernoff-MM}}
 \newcommand{\caphop}{{\small\texttt{CapacityHopDecay}}}
 \newcommand{\flowcut}{{\small\texttt{MODE\_FLOWCUT}}}
 \newcommand{\code}[1]{{\small\texttt{#1}}}
 
 \begin{document}
 
-\title{Loop-Free Multipath \`{a} la Carte: Factoring Safe Routing and Collision-Aware Dispatch Around a 1-Bit Context Boundary}
+\title{Loop-Free Multipath \`{a} la Carte: One 1-Bit FIB Boundary for Expanders, Clos WCMP, Safe Valleys, and Hitless Waves}
 
 \ifnum\paperanon=1
   \author{Anonymous Author(s)}
@@ -30,7 +29,7 @@
 \fi
 
 \begin{abstract}
-Datacenter routing stacks remain tightly bundled: folded Clos fabrics rely on physical tiers to keep ECMP and WCMP valley-free and loop-free, whereas flat expander proposals such as AWS SprayPoint pair a 1-bit two-table FIB with randomized waypoint rings that fail on small or Clos graphs. We argue that the 1-bit ingress-to-transit transition ($\spTable \to \ptTable$) is not an expander-specific protocol, but a universal combinator that cleanly factors \emph{forwarding safety} (any certified sink-ranked pointing DAG) from \emph{load-balancing weights} (any local spray or multi-hop weight optimizer). Across 31 \texttt{sorry}-free Lean~4.35 theorems, a Safe Haskell kernel, and unmodified Linux~7.3.7 / VPP / Holo IS-IS / RoCEv2 prototypes, we prove that this factoring: (1)~eliminates transient micro-loops during full $\ptTable$ transitions via reverse-Kahn wave staging (0/204 schedules vs.\ 41.7\% router-by-router); (2)~recovers exact multi-tier Google WCMP with zero tier metadata while unlocking loop-free 1-bounce valley routing; and (3)~hosts \chmm, a hyperparameter-free two-moment CGF majorizer that unifies fluid WCMP, elastic multi-QP spreading, and 0/1 elephant separation (+74.5\% 1-QP and +4.1--4.5\% 4-QP RoCEv2 goodput over WCMP on damaged Fat-Trees).
+Datacenter routing stacks are bundled by topology: folded Clos fabrics rely on physical switch tiers to keep ECMP and WCMP valley-free and loop-free, whereas flat expander proposals such as AWS SprayPoint pair a 1-bit two-table FIB with randomized waypoint rings that reject small or Clos graphs. We argue that the 1-bit ingress-to-transit boundary ($\spTable \to \ptTable$) is not an expander-specific protocol, but a universal loop-free multipath combinator that cleanly factors \emph{certified transit DAGs} from \emph{hop-1 spray weights} on standard commodity FIBs. Mechanized across 20 \texttt{sorry}-free Lean~4.35 theorems, a Safe Haskell GADT kernel, and unmodified Linux~7.3.7, VPP/DPDK, and Holo IS-IS prototypes, this single primitive: (1)~eliminates transient micro-loops during full $\ptTable$ updates via reverse-Kahn wave staging (0/204 128-router schedules vs.\ 41.7\% router-by-router); (2)~matches AWS waypoint rings on expanders with simpler, 100\%-admissible DAGs; and (3)~recovers exact multi-tier Google WCMP with zero tier metadata while unlocking loop-free 1-bounce valley routing on damaged Clos fabrics.
 \end{abstract}
 
 \maketitle
@@ -38,22 +37,22 @@ Datacenter routing stacks remain tightly bundled: folded Clos fabrics rely on ph
 \section{Introduction}
 \label{sec:intro}
 
-Datacenter networks are typically engineered as monolithic bundles. Folded Clos and Fat-Tree fabrics encode Valiant Load Balancing (VLB)~\cite{greenberg2009vl2} directly into switch tiers: leaves spray up, spines point down, and valley-free paths stay loop-free without packet state. When links fail asymmetrically, Google WCMP~\cite{zhou2014wcmp} reweights uplinks proportionally to surviving downstream capacity, but remains trapped inside up/down paths—stranding healthy links behind damaged spines and blackholing pairs when all valley-free cuts break. Conversely, flat expander proposals~\cite{singla2012jellyfish,aws2026rng} eliminate spines and rely on non-minimal routing. AWS's recent SprayPoint~\cite{aws2026rng} avoids custom headers by splitting each switch FIB into two ingress contexts—$\spTable$ on host ports and $\ptTable$ on fabric ports—but couples that dataplane to randomized $(p,h,\ell)$ waypoint rings tuned for 1,000-switch degree-64 expanders that reject small or 2-tier Clos graphs.
+Datacenter routing designs are usually engineered as monolithic stacks tied to a single physical topology. Folded Clos and Fat-Tree fabrics encode Valiant Load Balancing (VLB)~\cite{greenberg2009vl2} directly into switch tiers: leaves spray traffic upward, spines point it downward, and valley-free paths stay loop-free without packet state. When links fail asymmetrically, Google WCMP~\cite{zhou2014wcmp} reweights uplinks proportionally to surviving downstream capacity—but stays trapped inside up/down paths, stranding healthy links behind damaged spines and blackholing pairs whenever all valley-free cuts break. Conversely, flat expander proposals~\cite{singla2012jellyfish,aws2026rng} drop spines altogether and need non-minimal paths. AWS's SprayPoint~\cite{aws2026rng} avoids custom packet headers by splitting each router FIB into two ingress contexts—$\spTable$ on host ports and $\ptTable$ on fabric ports—yet couples that dataplane to randomized $(p,h,\ell)$ waypoint rings tuned for 1,000-switch degree-64 expanders that fail construction on small graphs and 2-tier Clos trees.
 
-At the same time, weight optimizers face a parallel split. Classical oblivious traffic engineering (WCMP~\cite{zhou2014wcmp}, Plotkin--Shmoys--Tardos~\cite{plotkin1995packing}, Young~\cite{young1995randomized}) optimizes \emph{expected} (fluid) link load, leaving heavy persistent flows (\texttt{1-QP} RDMA channels, hot cache keys) to hash-collide on shared links. Per-flow rounding (Raghavan--Thompson~\cite{raghavan1987rounding}) and explicit per-flow ECMP manipulation (COYOTE~\cite{chiesa2016coyote}) require per-flow visibility or heavy MILP/search overhead.
+Even within a single fabric, steady-state loop-freedom is only half the operational problem. Updating routers asynchronously after a link fault, maintenance drain, or routing migration still triggers transient micro-loops whenever upstream and downstream switches disagree on $\ptTable$: in our 128-router sweeps, router-by-router convergence looped packets on 41.7\% of SprayPoint schedules and 28.7\% of SPF-ECMP schedules.
 
-\textbf{Thesis.} Inspired by \emph{Data Types \`{a} la Carte}~\cite{swierstra2008datatypes} and \emph{Build Systems \`{a} la Carte}~\cite{mokhov2018build}, we argue that the 1-bit $\spTable \to \ptTable$ boundary is a \emph{universal loop-free multipath combinator} over any physical graph $G$. It decouples two orthogonal layers on standard commodity FIBs:
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{Safe paths ($\ptTable$):} Any destination-rooted DAG certified by reverse-Kahn sink peeling guarantees loop-freedom for \emph{any} positive hop-1 spray weights, and its sink rank directly schedules hitless bottom-up wave transitions (\texttt{oFIB}) with zero packet-header version bits.
-  \item \textbf{Collision-aware weights ($\spTable$ \& \chmm):} Inside any certified DAG, weights can be chosen purely from topology (\caphop) or from two-counter demand moments $(\sum d, \sum d^2)$ via \chmm, smoothly unifying fluid ECMP/WCMP, elastic multi-QP spreading, and 0/1 elephant separation.
+\textbf{Thesis.} Inspired by \emph{Data Types \`{a} la Carte}~\cite{swierstra2008datatypes} and \emph{Build Systems \`{a} la Carte}~\cite{mokhov2018build}, we argue that the 1-bit $\spTable \to \ptTable$ transition is a \emph{universal loop-free multipath combinator} over any physical graph $G$. Lifting the two-phase VLB boundary out of physical switch tiers and out of waypoint rings splits routing around one tiny proof interface:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=2pt]
+  \item \textbf{Certified transit DAGs ($\ptTable$):} Any destination-rooted sink DAG passing reverse-Kahn peeling guarantees loop-freedom for \emph{every} positive hop-1 spray distribution, and its sink rank directly schedules hitless bottom-up wave updates (\texttt{oFIB}) with zero packet-header version bits.
+  \item \textbf{Asynchronous hop-1 policies ($\spTable$):} Any local or capacity-aware weight policy can update $\spTable$ via atomic \code{PutGroup} writes without cross-switch coordination and without ever threatening loop-freedom.
 \end{enumerate}
 
-\textbf{Contributions.} We back this factoring with a fully reproducible Nix flake\footnote{\ifnum\paperanon=1 Anonymized artifact available on request; all Lean~4, Haskell, Rust, and KVM checks build from one Nix flake.\else Artifact and all 17 experimental write-ups: \url{https://github.com/Reasonable-Solutions/spraypoint-at-home}.\fi} containing 31 \texttt{sorry}-free Lean~4.35 theorems, a \texttt{-XSafe} Haskell GADT kernel, and unmodified Linux~7.3.7 Netlink, VPP/DPDK, Holo IS-IS, and \texttt{rdma\_rxe} RoCEv2 prototypes:
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{1-bit safety \& hitless \texttt{oFIB} waves (\S\ref{sec:safety}):} A lexicographic Lyapunov proof showing reverse-Kahn wave staging cuts transient loops on 204 retained 128-router fault schedules from 41.7\% (SprayPoint) and 28.7\% (SPF-ECMP) to \textbf{0.0\%} in 5--6 parallel waves, with zero drops on live drains and DAG swaps.
-  \item \textbf{Exact WCMP recovery + safe valley routing (\S\ref{sec:wcmp}):} Nine pluggable \texttt{PointingDAG} constructors (100\% connected-graph admissibility for all non-ring DAGs), and a Lean-proved theorem that tier-free \caphop{} recovers exact Google WCMP on valley-free cuts while unlocking loop-free 1-bounce valley paths.
-  \item \textbf{Hyperparameter-free \chmm{} (\S\ref{sec:chernoff}):} A concave Bernoulli-CGF Majorization-Minimization solver over two-counter sketches that recovers fluid ECMP/WCMP as $n_{\text{eff}}\!\to\!\infty$, spreads multi-QP flows at $n_{\text{eff}}\!=\!Q$, and snaps 1-QP elephants 0/1 to disjoint paths—delivering \textbf{+74.5\%} (1-QP) and \textbf{+4.1--4.5\%} (4-QP with ECN escape) RoCEv2 goodput over WCMP on damaged Fat-Trees (\S\ref{sec:eval}).
-  \item \textbf{Beyond switches (\S\ref{sec:discussion}):} We map the 1-bit boundary to multi-vendor SONiC ASICs via intra-VRF \texttt{.1Q} subinterfaces and note how zero-dependency \chmm{} lifts directly to consistent-hash proxies and LLM prefix/MoE dispatch.
+\textbf{Contributions.} We back this factoring with a fully reproducible Nix flake\footnote{\ifnum\paperanon=1 Anonymized artifact available on request; all Lean~4, Haskell, Rust, and KVM checks build from one Nix flake.\else Artifact and full engineering logs: \url{https://github.com/Reasonable-Solutions/spraypoint-at-home}.\fi} containing 20 \code{sorry}-free Lean~4.35 routing-safety and WCMP theorems, a \code{-XSafe} Haskell GADT kernel, and unmodified Linux~7.3.7 Netlink, VPP/DPDK, Holo IS-IS, and \code{rdma\_rxe} RoCEv2 prototypes:
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+  \item \textbf{1-bit trusted kernel (\S\ref{sec:safety}):} A minimal GADT / Lean~4 proof boundary showing why arbitrary local $\spTable$ adaptations cannot loop, and why host scheduling and transport congestion control compose orthogonally above it.
+  \item \textbf{Hitless multipath \texttt{oFIB} waves (\S\ref{sec:ofib}):} A Lean-verified lexicographic Lyapunov theorem showing reverse-Kahn wave staging eliminates transient loops across all 204 retained 128-router fault schedules (41.7\% $\to$ \textbf{0.0\%} in 5--6 parallel waves, -96.5\% to -100\% lost demand-steps) and achieves zero loops and zero drops at 100\% of single-operation prefixes during live drains and DAG swaps.
+  \item \textbf{DAG zoo, exact WCMP recovery, and safe valleys (\S\ref{sec:wcmp}):} Nine pluggable \code{PointingDAG} constructors (100\% admissibility on all 995 connected graphs $n\!=\!2\dots 7$ for non-ring DAGs), plus a Lean-proved theorem that tier-free \caphop{} recovers exact multi-tier Google WCMP on valley-free cuts while safely unlocking loop-free 1-bounce valley paths.
+  \item \textbf{Multi-backend validation \& SONiC hardware path (\S\ref{sec:eval}--\ref{sec:discussion}):} Identical canonical FIBs across Linux~7.3.7, VPP/DPDK, and distributed Holo IS-IS; 133 KVM expander and damaged-Clos RoCEv2 cells (Campaigns~15--16); and an intra-VRF asymmetric \code{802.1Q} mapping onto commodity multi-vendor SONiC ASICs.
 \end{itemize}
 
 \begin{figure*}[t]
@@ -69,45 +68,86 @@ At the same time, weight optimizers face a parallel split. Classical oblivious t
 ]
 \node[input, text width=2.5cm] (graph) {\textbf{Physical Graph $G$}\\Clos, Fat-Tree,\\Expander, Mesh};
 \node[policy, right=0.85cm of graph, text width=3.1cm] (dagb) {\textbf{Axis 0: \code{DagBuilder}}\\SPF, Slack1, BalancedSPF,\\SRLG, DrainRank, Rings};
-\node[kernel, right=1.05cm of dagb, text width=3.3cm] (pt) {\textbf{\ptTable{} (Transit)}\\Reverse-Kahn certified DAG\\Hitless \code{oFIB} waves (\S\ref{sec:safety})};
+\node[kernel, right=1.05cm of dagb, text width=3.3cm] (pt) {\textbf{\ptTable{} (Transit)}\\Reverse-Kahn certified DAG\\Hitless \code{oFIB} waves (\S\ref{sec:ofib})};
 \node[kernel, right=2.35cm of pt, text width=3.1cm] (sp) {\textbf{\spTable{} (Ingress)}\\1-hop weighted groups\\Async \code{PutGroup} RCU};
-\node[policy, right=1.15cm of sp, text width=2.9cm] (wp) {\textbf{Weight Optimizer}\\\caphop{} (\S\ref{sec:wcmp}) or\\\chmm{} (\S\ref{sec:chernoff})};
+\node[policy, right=1.15cm of sp, text width=2.9cm] (wp) {\textbf{Axis 1: \code{SprayPolicy}}\\HopDecay, \caphop,\\Adaptive $\rho_r$ (\S\ref{sec:wcmp})};
 
 \draw[arr] (graph) -- (dagb);
 \draw[arr] (dagb) -- node[above=2pt, font=\scriptsize] {verify} (pt);
 \draw[arr] (sp) -- node[above=2pt, font=\scriptsize] {1-bit flip} node[below=2pt, font=\scriptsize] {(\texttt{Ingress}$\to$\texttt{Transit})} (pt);
 \draw[arr] (wp) -- node[above=2pt, font=\scriptsize] {weights} (sp);
 
-\draw[arr, dashed, gray!70!black] (pt.north) -- ++(0,0.42) -| node[pos=0.25, above=1pt, font=\scriptsize] {read-only \code{dagRank} \& effective capacities} (wp.north);
+\draw[arr, dashed, gray!70!black] (pt.north) -- ++(0,0.42) -| node[pos=0.25, above=1pt, font=\scriptsize] {read-only \code{dagRank} \& effective capacities $C(v,t)$} (wp.north);
 
 \node[input, below=0.55cm of sp, text width=7.2cm, minimum height=0.68cm] (host) {\textbf{Host / Transport Plane:} 5-tuple / outer UDP sport hash + RFC~6040 ECN (\flowcut)\\TCP, MPTCP, and Go-Back-N RoCEv2};
 \draw[arr] (host.north -| sp) -- node[right=3pt, font=\scriptsize] {host ingress} (sp.south);
 \end{tikzpicture}%
 }
 \vspace{-4pt}
-\caption{The 1-bit safety boundary factors \emph{certified loop-free paths} (\ptTable, updated in reverse-Kahn waves) from \emph{asynchronous traffic-engineering weights} (\spTable, updated via single-step \code{PutGroup} writes).}
+\caption{The 1-bit safety boundary factors \emph{certified loop-free transit DAGs} (\ptTable, transitioned in reverse-Kahn waves) from \emph{asynchronous hop-1 spray weights} (\spTable, updated via single-step \code{PutGroup} writes).}
 \label{fig:arch}
 \vspace{-4pt}
 \end{figure*}
 
-\section{Factoring Safety Around One Bit}
+\section{The 1-Bit Safety Boundary}
 \label{sec:safety}
 
-A commodity IPv4 switch needs zero custom packet headers to separate hop~1 from hops~2+~\cite{aws2026rng}. Each switch maintains two routing tables: host-facing ingress ports select $\spTable$ (\texttt{Ingress} phase), while switch-to-switch fabric ports select $\ptTable$ (\texttt{Transit} phase). Even if hop~2 bounces a packet back through its source switch, it arrives on a fabric port and therefore enters $\ptTable$, never re-spraying.
+A standard IPv4 switch already possesses the one bit needed to separate hop~1 from hops~2+ without touching packet headers~\cite{aws2026rng}: \emph{which port the packet arrived on}. Each switch binds host-facing ports to $\spTable$ (\code{Ingress} phase) and fabric-facing ports to $\ptTable$ (\code{Transit} phase). Once a packet leaves its source switch over any fabric link, every subsequent router—including the source switch itself, should hop~2 bounce back through it—receives the packet on a fabric port and looks up the destination in $\ptTable$. Both tables end in default \code{Unreachable} guards so missing entries fail closed rather than falling through to a default shortest-path table.
 
-\subsection{The 1-Bit Trusted Kernel}
-To make the safety boundary airtight, we mirror our Rust control plane in a \texttt{-XSafe} Haskell GADT kernel (\texttt{SprayPoint.Kernel}) and in Lean~4.35 (\texttt{ContextSafety.lean}). Packets carry a phantom phase (\texttt{Ingress} vs.\ \texttt{Transit}), and the step function emits \texttt{Routed !Port !(Packet 'Transit)} exclusively—making re-entry into \texttt{Ingress} a type error. The \code{PointingDAG} type's constructor is hidden behind reverse-Kahn sink peeling (\code{verifyPointingDAG}): starting from $\text{rank}(t)=0$ at destination $t$, a switch $u$ settles at $\text{rank}(u) = 1 + \max_{v \in D(u)} \text{rank}(v)$ only once \emph{every} branch $v \in D(u)$ has settled.
+\subsection{A Minimal Trusted Kernel (Safe Haskell \& Lean~4)}
+To verify that no policy combinator can break loop-freedom, we mirror our Rust control plane in a \code{-XSafe} Haskell GADT kernel (\code{SprayPoint.Kernel}) and in Lean~4.35 (\code{ContextSafety.lean}). Figure~\ref{fig:kernel} shows the entire type boundary: \code{Routed} can wrap only \code{Packet 'Transit}, making re-entry into \code{'Ingress} a compile-time error, and \code{PointingDAG}'s constructor is unexported behind reverse-Kahn sink peeling (\code{verifyPointingDAG}). Starting from $\text{rank}(t)=0$ at destination $t$, switch $u$ settles at
+\begin{equation}
+\text{rank}(u, t) \;=\; 1 + \max_{(u \to v) \in D(u,t)} \text{rank}(v, t)
+\end{equation}
+only once \emph{every} ECMP/WCMP branch $v \in D(u,t)$ has settled.
 
-Because every branch of $\ptTable$ strictly decreases $\text{rank}(\cdot, t)$, any forwarding walk starting in \code{Ingress} transitions to \code{Transit} after at most one hop and terminates in at most $1 + \max_v \text{rank}(v,t)$ hops—regardless of what positive weights any router puts in $\spTable$ (mechanized in \code{ContextSafety.lean}). Thus, routers can adapt local $\spTable$ weights asynchronously via atomic \code{PutGroup} (\code{NLM\_F\_REPLACE}) writes with zero cross-switch coordination and zero risk of loops.
+\begin{figure}[t]
+\centering
+\scriptsize
+\begin{verbatim}
+data Phase = Ingress | Transit
+data Packet (p :: Phase) where
+  AtIngress :: !Router -> !FlowHash -> Packet 'Ingress
+  InTransit :: !Router -> !FlowHash -> Packet 'Transit
+data StepOutcome = Delivered !Router | Dropped !Router
+                 | Routed !Port !(Packet 'Transit)
 
-\subsection{Hitless \texttt{POINTING\_TABLE} Waves (\texttt{oFIB})}
-Steady-state loop-freedom does not prevent transient micro-loops when $\ptTable$ itself changes after a link fault, maintenance drain, or DAG swap. Stepping 128 routers one switch at a time produced transient loops in 40/96 SprayPoint schedules (up to 2.34\% of offered demand) and 31/108 SPF-ECMP schedules: because router $a$ sits downstream of $b$ for destination $t_1$ and upstream of $b$ for $t_2$, no switch-level permutation orders every destination simultaneously.
+-- Opaque verified sink DAG (constructor not exported under -XSafe):
+verifyPointingDAG :: Graph -> Router -> Map Router Group
+                  -> Maybe PointingDAG
+type SprayPolicy  = Graph -> Router -> PortStats -> PointingDAG
+                  -> Maybe Group   -- read-only access to PointingDAG!
+\end{verbatim}
+\vspace{-6pt}
+\caption{Core 1-bit GADT boundary in \code{-XSafe} Haskell. Because \code{Routed} fixes phase \code{'Transit} and \code{SprayPolicy} cannot forge a \code{PointingDAG}, arbitrary hop-1 policies remain loop-free.}
+\label{fig:kernel}
+\vspace{-8pt}
+\end{figure}
 
-Classic \texttt{oFIB}~\cite{francois2007ofib} orders single-table shortest-path tree updates bottom-up from each destination. Under our 1-bit factoring, \texttt{oFIB} generalizes directly to \emph{arbitrary multipath sink DAGs} using the exact reverse-Kahn rank $\text{rank}_{\text{new}}(u, t)$ already computed by the verifier, with zero packet-header version bits.
+In Lean~4 (\code{ContextSafety.lean}, verified with \code{collectAxioms}), we prove three steady-state invariants: (1)~no forwarding walk can revisit any \code{Transit} state (\code{no\_forwarding\_cycle}); (2)~an \code{Ingress} state can appear only at step~0 (\code{spray\_only\_at\_head}); and (3)~every forwarding trace terminates in at most $1 + \max_v \text{rank}(v,t)$ hops (\code{spray\_trace\_hops\_le\_succ\_rank}).
+
+\subsection{Why Asynchronous Hop-1 Adaptation Is Free}
+Because \code{SprayPolicy} reads \code{PointingDAG} only to inspect ranks or downstream capacities, switches may simultaneously hold arbitrary heterogeneous $\spTable$ weights (for instance, router-local adaptive hop-decay $\gamma_r \in [2, 16]$ driven by local egress utilization $\rho_r$) with \emph{zero inter-router coordination}. Keying group deduplication on structural \code{(interface, hop\_excess, cap\_key)} signatures keeps \code{SPRAY\_TABLE} nexthop group IDs invariant across live weight changes, reducing adaptation to atomic single-operation \code{PutGroup} (\code{NLM\_F\_REPLACE}) RCU swaps. Similarly, host-side flow scheduling—multi-QP RDMA, MPTCP, or eBPF ECN flowlet escape (\flowcut~\cite{vanini2017letflow})—merely varies a 16-bit outer UDP source port above the 1-bit boundary without switches inspecting L4 headers.
+
+\section{Hitless \texttt{POINTING\_TABLE} Waves (\texttt{oFIB})}
+\label{sec:ofib}
+
+Steady-state loop-freedom leaves one classic control-plane crack: \emph{asynchronous transitions of $\ptTable$ itself} after a link failure, graceful switch drain, or live DAG swap. In our 128-router regular-graph fault sweeps, stepping from a verified pre-fault FIB to a verified post-fault FIB one router at a time (in ascending, descending, or hashed switch orders) looped traffic in \textbf{40/96 (41.7\%)} SprayPoint schedules—looping up to 12,288/524,288 (2.34\%) of offered demand until step~126—and \textbf{31/108 (28.7\%)} SPF-ECMP schedules.
+
+The obstruction is structural: router $a$ can sit downstream of router $b$ for destination $t_1$ while sitting upstream of $b$ for destination $t_2$. Consequently, no router-level update ordering avoids mixed old/new loops across all destinations simultaneously.
+
+Classic \texttt{oFIB}~\cite{francois2007ofib} resolves transient IGP loops on single-table shortest-path trees by ordering per-destination updates bottom-up from the sink. Under our 1-bit factoring, \texttt{oFIB} generalizes directly to \emph{arbitrary multipath sink DAGs} using the exact reverse-Kahn rank $\text{rank}_{\text{new}}(u,t)$ already produced by \code{verifyPointingDAG}—with zero packet-header version bits.
 
 \begin{theorem}[Lexicographic Wave Safety, Lean~4]
 \label{thm:ofib}
-Fix a destination $t$, an old verified pointing DAG $D_{\text{old}}$ with rank $\text{rank}_{\text{old}}$ restricted to surviving edges $E \setminus F$, and a new verified pointing DAG $D_{\text{new}}$ with rank $\text{rank}_{\text{new}}$. Let $U \subseteq V$ be the switches that have installed $D_{\text{new}}$ for $t$, inducing the mixed transit relation $D_{\text{mix}}(u) = D_{\text{new}}(u)$ if $u \in U$ else $D_{\text{old}}(u) \setminus F$. Whenever $U$ is downward-closed in $D_{\text{new}}$ ($\forall u \in U,\, D_{\text{new}}(u) \subseteq U$) with $\max_{u \in U} \text{rank}_{\text{new}}(u) \le B$, the potential
+Fix a destination $t$, an old verified pointing DAG $D_{\text{old}}$ with rank $\text{rank}_{\text{old}}$ restricted to surviving physical edges $E \setminus F$, and a new verified pointing DAG $D_{\text{new}}$ with rank $\text{rank}_{\text{new}}$. Let $U \subseteq V$ be the switches that have installed $D_{\text{new}}$ for $t$, forming the mixed transit relation
+\begin{equation}
+D_{\text{mix}}(u) \;=\; \begin{cases}
+  D_{\text{new}}(u) & u \in U, \\
+  D_{\text{old}}(u) \setminus F & u \notin U.
+\end{cases}
+\end{equation}
+Whenever $U$ is downward-closed in $D_{\text{new}}$ ($\forall u \in U,\, D_{\text{new}}(u) \subseteq U$) with $\max_{u \in U} \text{rank}_{\text{new}}(u) \le B$, the lexicographic potential
 \begin{equation}
 \phi_U(u) \;=\; \begin{cases}
   \text{rank}_{\text{new}}(u) & u \in U, \\
@@ -117,181 +157,25 @@ Fix a destination $t$, an old verified pointing DAG $D_{\text{old}}$ with rank $
 strictly decreases across every edge $(u \to v) \in D_{\text{mix}}$.
 \end{theorem}
 \begin{proof}[Proof sketch]
-Three cases cover every $(u\to v)\in D_{\text{mix}}$: (i)~$u\in U \Rightarrow v\in U$ by downward closure and $\text{rank}_{\text{new}}(v) < \text{rank}_{\text{new}}(u)$; (ii)~$u\notin U, v\in U \Rightarrow \phi_U(v) \le B < (B+1) + \text{rank}_{\text{old}}(u) = \phi_U(u)$; (iii)~$u,v\notin U \Rightarrow (u\to v)\in D_{\text{old}}$ and $\text{rank}_{\text{old}}(v) < \text{rank}_{\text{old}}(u)$. Thus $D_{\text{mix}}$ is a certified sink DAG under \emph{any} old, new, or mixed $\spTable$ state. When $F = \emptyset$ (graceful drains, restorations, or live DAG swaps), every non-destination switch retains a live descending exit: zero transient loops and zero transient blackholes.
+Every $(u\to v)\in D_{\text{mix}}$ falls into one of three cases: (i)~$u\in U \Rightarrow v\in U$ by downward closure and $\phi_U(v)=\text{rank}_{\text{new}}(v) < \text{rank}_{\text{new}}(u)=\phi_U(u)$; (ii)~$u\notin U, v\in U \Rightarrow \phi_U(v)=\text{rank}_{\text{new}}(v) \le B < (B+1)+\text{rank}_{\text{old}}(u)=\phi_U(u)$; (iii)~$u,v\notin U \Rightarrow (u\to v)\in D_{\text{old}}$ and $\phi_U(v)=(B+1)+\text{rank}_{\text{old}}(v) < (B+1)+\text{rank}_{\text{old}}(u)=\phi_U(u)$. Hence $D_{\text{mix}}$ is a certified sink DAG under \emph{any} old, new, or mixed $\spTable$ state. When $F = \emptyset$ (graceful drains, link restorations, or live DAG swaps), every non-destination router retains a live descending exit: zero transient loops and zero transient blackholes.
 \end{proof}
 
-Our three-phase planner (\code{staged\_between}) applies Theorem~\ref{thm:ofib} across all destinations in parallel: \textbf{Wave~0} pre-shrinks $\spTable$ onto surviving/non-draining $D_{\text{old}} \cap D_{\text{new}}$ exits; \textbf{Waves $1\dots R_{\max}$} install per-destination $\ptTable$ updates in rank shells $U_k = \{u : \text{rank}_{\text{new}}(u,t) \le k\}$ (allocating temporary scratch \code{GroupId}s whenever a modified group is still referenced by another live route); and the \textbf{Final Wave} opens newly restored $\spTable$ links and garbage-collects obsolete groups. All wave-safety and zero-blackhole drain theorems are mechanized \code{sorry}-free in \code{ContextSafety.lean} and mirrored via \code{planHitlessWaves} in \code{-XSafe} Haskell.
-
-\section{Unifying Expanders, Clos ECMP, and WCMP Valleys}
-\label{sec:wcmp}
-
-Freeing $\ptTable$ from AWS's $(p,h,\ell)$ waypoint rings turns the pointing DAG into a pluggable axis.
-
-\subsection{The Pointing-DAG Zoo}
-We implemented nine \texttt{PointingDAG} constructors behind the identical $\spTable$, reverse-Kahn verifier, and \texttt{PutGroup}-only adaptive RCU loop (Table~\ref{tab:zoo}). Whereas strict $\ell\!\ge\!1$ \texttt{WaypointRings} rejects small graphs and 2-tier Clos trees, all eight non-ring constructors pass \textbf{995/995 (100\%)} connected non-isomorphic graphs for $n=2\dots 7$.
-
-In 70 Linux~7.3.7 KVM cells across 16- and 32-switch expanders (\texttt{roce-16-d6}, \texttt{roce-32-d6}, \texttt{tcp-32-d8}), \texttt{Slack1Dag} (which allows at most one lateral hop per BFS shell) matched AWS \texttt{WaypointRings} within \textbf{-0.44\%} geomean—winning two of three VMs with zero $(p,h,\ell)$ tuning—while \texttt{SrlgDiverseDag} added dual fault-domain disjointness at +0.05\% on 16-node RoCEv2. Unbounded-stretch DAGs (\code{MARA-MC}~\cite{ohara2009mara} -14.6\%, \code{HarmonicDag} -8.2\%) suffered under closed-loop congestion control because long pointing detours inflate RTT and queue occupancy. Crucially, \texttt{DrainRankDag} ranks draining switches last and filters them from hop-1 $\spTable$, achieving \textbf{0/14,880} transit hits on drained switches while keeping 100\% local host reachability during hitless Wave-$k$ drains.
-
-\begin{table}[t]
-\centering
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}llcc@{}}
-\toprule
-\textbf{Constructor} & \textbf{Pointing Rule} & \textbf{Admiss.} & \textbf{KVM vs.\ Rings} \\
-\midrule
-\texttt{WaypointRings}~\cite{aws2026rng} & Randomized $(p,h,\ell)$ rings & Partial & 0.00\% (base) \\
-\texttt{ShortestPathDag} & Exact BFS ($\text{dist}(v) = \text{dist}(u)-1$) & 100\% & Clos ECMP \\
-\texttt{Slack1Dag} & $\le 1$ lateral hop per BFS shell & 100\% & \textbf{-0.44\%} \\
-\texttt{BalancedSpfDag} & Min-indegree BFS parent & 100\% & -2.87\% \\
-\texttt{SrlgDiverseDag} & Round-robin fault domains & 100\% & -3.53\% \\
-\texttt{HarmonicDag} & Discrete Laplacian potential & 100\% & -8.22\% \\
-\texttt{MaraDag}~\cite{ohara2009mara} & Max Alternative Routing (MC) & 100\% & -14.58\% \\
-\texttt{DrainRankDag} & Drained switches ranked last & 100\% & 0\% transit hits \\
-\bottomrule
-\end{tabular}
-\caption{Pluggable \texttt{PointingDAG} constructors behind one 1-bit verifier (admissibility over all 995 connected graphs $n\!=\!2\dots 7$; 70-cell KVM expander geomean vs.\ AWS rings).}
-\label{tab:zoo}
-\vspace{-10pt}
-\end{table}
-
-\subsection{Tier-Free WCMP Recovery and Safe Valley Routing}
-Plugging \texttt{ShortestPathDag} into $\ptTable$ immediately recovers plain ECMP on healthy Clos fabrics. The non-trivial test is \emph{damaged} Clos and Fat-Trees against Google WCMP~\cite{zhou2014wcmp}.
-
-Testing hop-count-only decay (\code{NormalizedHopDecay}) exposed a sharp failure mode on 3-tier Fat-Trees: when an aggregation switch loses 1 of 3 Core uplinks, its BFS hop distance $\text{dist}(\text{Agg}, t) = 3$ is unchanged ($\Delta = 0$), so hop-only decay splits 1:1:1 instead of WCMP's 2:3:3—losing by +33\% to +53\% in fluid peak load. Yet one reverse-topological pass over any verified pointing DAG $D(\cdot,t)$ computes exact bottom-up effective capacity with \emph{zero tier or pod metadata}:
-\begin{equation}
-C(t,t)\!=\!\infty,\; C(u,t)\!=\!\!\sum_{(u\to v)\in D(u,t)}\!\!\min(\text{cap}_{uv}, C(v,t)).
-\end{equation}
-\caphop{} weights $\ptTable$ parents by $C(v,t)$ and weights $\spTable$ neighbors by $\gamma^{-\Delta(v,t)}$ across hop-excess classes $\Delta$, and proportionally to $C(v,t)$ within each $\Delta$ class.
-
-\begin{theorem}[Exact WCMP Recovery \& Valley Subsumption]
-\label{thm:wcmp}
-Let $G = (V_0 \sqcup \dots \sqcup V_L, E)$ be an $(L+1)$-tier striped folded Clos / $k$-ary Fat-Tree with uniform nominal capacity $C$ and arbitrary link failures $F \subseteq E$. Under \texttt{ShortestPathDag} + \caphop{} (max group weight $W$, decay $\gamma$, sub-quantum pruning):
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1pt]
-  \item \textbf{Valley-free isolation:} Any walk from $u\!\in\!V_r$ to $t\!\in\!V_0$ reaching apex tier $\ell$ has length $\ge 2\ell-r$ with equality iff it is valley-free. Whenever a valley-free path from $s\!\in\!V_0$ to $t$ survives, all surviving valley-free paths lie at $\Delta\!=\!0$ while every valley path has $\Delta\!\ge\!2$.
-  \item \textbf{Exact WCMP collapse:} Whenever $\gamma > \sqrt{2 W |P_0(s,t)|}$, every $\Delta\!\ge\!2$ valley port quantizes to 0 and is pruned, while every $\Delta\!=\!0$ port $v \in P_0(s,t)$ cancels the class sum $S_0$ identically in integer floor division, recovering Google WCMP's exact weights and edge traversal probabilities.
-  \item \textbf{Valley subsumption:} When $F$ severs all valley-free cuts while $G\setminus F$ stays connected, WCMP blackholes $(s,t)$ (0.7\% of pairs on 4-cut $k\!=\!4$ Fat-Tree), whereas \texttt{ShortestPathDag} promotes shortest surviving valley paths to $\Delta\!=\!0$ (0.0\% blackholed); at finite $\gamma \in [2,16]$, $\spTable$ admits loop-free 1-bounce valleys that cut fluid peak load by 6.4\% on disjoint \texttt{clos(16,4)} cuts and cut KVM Ring-AllReduce barriers by 12--13\% (2,736 vs.\ 3,148\,ms).
+\textbf{Three-phase wave planner.} Our Rust reconciler (\code{staged\_between}, mirrored in Haskell by \code{planHitlessWaves}) stages all destinations concurrently in three phases:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Wave~0 (safe \code{Spray} pre-shrink):} Restrict $\spTable$ entries to surviving/non-draining $D_{\text{old}}\cap D_{\text{new}}$ neighbors (avoiding newly failed or draining links before transit moves).
+  \item \textbf{Waves $1\dots R_{\max}$ (reverse-Kahn \code{Pointing} shells):} For shell $k=1\dots R_{\max}$, install all $\ptTable$ entries with $\text{rank}_{\text{new}}(u,t)=k$ in parallel across all destinations $t$. Whenever a target \code{GroupId} is still referenced by another live prefix on the same router, the planner allocates a temporary non-clobbering scratch \code{GroupId} so mid-wave swaps never corrupt unrelated routes.
+  \item \textbf{Final Wave (reopen \& GC):} Install full target $\spTable$ groups (opening newly restored links), swap canonical \code{GroupId}s, and delete orphaned groups.
 \end{enumerate}
-\end{theorem}
-Theorem~\ref{thm:wcmp} is mechanized in \code{WcmpTopology.lean}—including a formal sharpness counterexample showing why striped pods are required: on a non-striped full-mesh 3-tier Clos, a 4-hop Core path ties in hop count with a 4-hop sibling-ToR valley. Exhaustive checking across 26,108 damaged Clos and Fat-Tree pairs matched Google WCMP to 0.0000 difference on 100\% of valley-free-connected pairs.
 
-\section{\chmm: Two-Moment Weight Optimization}
-\label{sec:chernoff}
-
-Topology-only WCMP and \caphop{} share two fundamental blind spots: (1)~myopic downstream ratios overload healthy ToR--Agg uplinks when the active bottleneck sits lower in the tree (as Zhou et al.~\cite{zhou2014wcmp} noted), and (2)~both optimize \emph{expected} load, ignoring discrete hash collisions when heavy \texttt{1-QP} RDMA flows or hot tenants collide on the same uplink.
-
-\subsection{Why 1990s Exponential Potentials Are Not Enough}
-Classical 1987--1995 exponential-weight methods solve different objects:
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=1pt]
-  \item \textbf{PST / Young~\cite{plotkin1995packing,young1995randomized}} minimize $\frac{1}{\theta}\log\sum_e \exp(\theta d q_e)$. Because the exponent $\theta d q_e$ is \emph{linear} in split probability $q_e$, the potential is \emph{convex} in $q$: it converges to fluid fractional splits (ECMP/WCMP) and attaches zero penalty to hash-splitting an elephant.
-  \item \textbf{Raghavan--Thompson~\cite{raghavan1987rounding}} solves the variance-blind fluid LP first and then rounds \emph{individual flows} $0/1$ to specific paths—requiring $O(\#\text{flows})$ routing rules that cannot fit in destination-based switch FIBs or stateless hash tables.
-  \item \textbf{Stochastic scheduling (KRT97~\cite{kleinberg1997allocating}, GKNS18~\cite{gupta2018stochastic})} assumes random job sizes with deterministic $x_{ij}\!\in\!\{0,1\}$ assignments, leaving $\sum_i x_{ij}\log\mathbb{E}[e^{\theta X_{ij}}]$ \emph{linear} in $x$.
-\end{itemize}
-Under oblivious randomized dispatch, the split probability $q_{p,e}(x) \in [0,1]$ \emph{is} the decision variable—making the exact Bernoulli cumulant generating function (CGF) \emph{strictly concave} in $q$.
-
-\subsection{Two-Counter Sketches and Concave MM-LP}
-Suppose each traffic class/pair $p$ streams just \textbf{two additive $O(1)$ counters}: total volume $M_p = \sum_r d_{pr}$ and second moment $V_p = \sum_r d_{pr}^2$. Defining effective item size and effective stream count
-\begin{equation}
-d_{\text{eff},p} = \frac{V_p}{M_p}, \qquad n_{\text{eff},p} = \frac{M_p^2}{V_p}
-\end{equation}
-matches both moments exactly ($n_{\text{eff},p} d_{\text{eff},p} = M_p$, $n_{\text{eff},p} d_{\text{eff},p}^2 = V_p$), yielding $n_{\text{eff}} = 1$ for a single \texttt{1-QP} elephant, $n_{\text{eff}} = Q$ for $Q$ equal QPs, and $n_{\text{eff}} \gg 1$ for diffuse mice.
-
-Over any verified multi-hop DAG $\mathcal{D}$ with edge capacities $C_e$, let $q_{p,e}(x)$ be the probability that a flow of pair $p$ traverses edge $e$ under routing split vector $x \in \Delta(\mathcal{D})$. By Jensen's inequality and the union bound, expected peak link utilization satisfies the hyperparameter-free bound
-\begin{equation}
-\label{eq:chernoff}
-\mathbb{E}\!\left[\max_{e\in E} \rho_e(x)\right] \le B(x) = \min_{\theta > 0} \frac{1}{\theta} \log \sum_{e\in E} \exp\!\big(\Lambda_e(x;\theta)\big),
-\end{equation}
-where $\Lambda_e(x;\theta) = \sum_p n_{\text{eff},p} \log\!\big(1 - q_{p,e}(x) + q_{p,e}(x) e^{\theta d_{\text{eff},p} / C_e}\big)$.
-
-Because $\phi(q) = \log(1 + aq)$ ($a = e^{\theta w} - 1 > 0$) has $\phi''(q) = -a^2/(1+aq)^2 < 0$, each $\Lambda_e/\theta$ is strictly concave in $q$ (\code{ChernoffMm.lean}). Its first-order tangent at $x^{(t)}$ is therefore a \emph{global affine upper bound}. Using a reverse-mode DAG reachability Jacobian $G_{e',a_k} = \bar{W}_{u,e'}(H_{a_k}(e') - P(u \leadsto e'))$, each Majorization-Minimization (MM) step reduces to a single small linear program over the DAG flow-conservation polytope, alternating with 1-D scalar minimization of $\theta^*$. Adding a 5\% \code{LogSumExp} directional tie-breaker plus a shortest-hop uniform start (\code{multi\_starts=2}) prevents pure min-max LPs from parking non-bottleneck pairs at arbitrary Simplex corners.
-
-\begin{theorem}[Three-Regime Subsumption, Lean~4]
-\label{thm:chernoff}
-Minimizing Eq.~\eqref{eq:chernoff} spans three regimes in $n_{\text{eff}}$ with zero tuned parameters (\code{ChernoffMm.lean}):
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1pt]
-  \item \textbf{Fluid limit ($n_{\text{eff},p}\!\to\!\infty$):} $B(x) = \max_e \mu_e(x) + O(\sqrt{(\log |E|)/\min_p n_{\text{eff},p}})$, telescoping the MM-LP in one step to exact min-max multicommodity flow—recovering exact WCMP on uniform damaged Clos/Fat-Trees ($2/3 : 1/3$ to $<10^{-3}$) and beating myopic WCMP by \textbf{-18.2\%} (0.750 vs.\ 0.917) on an asymmetric $3\!\to\!1$ \code{Clos(4,4)} gather.
-  \item \textbf{Elastic multi-stream ($n_{\text{eff}} = Q \ge 2$):} The edge MGF $M_e(q) = \exp(\Lambda_e) = (1+aq)^Q$ has strictly positive curvature $M_e''(q) = Q(Q-1)a^2(1+aq)^{Q-2} > 0$, spreading multi-QP flows across parallel uplinks while still isolating damaged subtrees.
-  \item \textbf{Atomic limit ($n_{\text{eff}} = 1$):} $M_e''(q) = 0$ and strict concavity of $\Lambda_e$ imposes strict excess penalty on $0<q<1$, snapping elephants 0/1 onto disjoint spines (\textbf{-42.9\%} peak, 1.000 vs.\ 1.750 WCMP on the 3-elephant \code{Clos(4,4)} gather).
-\end{enumerate}
-\end{theorem}
-
-\section{Prototype and Evaluation}
-\label{sec:eval}
-
-We implemented the factored stack in Rust (\code{spraypoint-core} and the zero-dependency \code{chernoff-mm} crate) with four real dataplane components: unmodified Linux~7.3.7 Netlink (tables \code{10000/10001}, standalone \code{RTM\_NEWNEXTHOP} groups), a patched VPP~26.10/DPDK backend, distributed Holo~0.9.0 IS-IS topology discovery (zero fallthrough to Linux \code{main}), and an eBPF host hook (\code{flowlet-bpf}, \flowcut) that rotates outer UDP source ports upon RFC~6040 ECN marks. All 31 Lean~4.35 theorems compile \code{sorry}-free and are axiom-audited via \code{Lean.collectAxioms}. On a single Xeon server, \code{spraypoint-core} solves and locally validates \code{ChernoffReweight} groups against the reverse-Kahn base DAG in 0.1\,ms per switch.
-
-\subsection{Damaged Clos \& Fat-Tree RoCEv2 (828 KVM Cells)}
-We evaluated Google \code{wcmp}, tier-free \caphop, \code{wcmp\_ch} (reweighting within valley-free WCMP paths), and \code{spray\_ch} (reweighting over the full $\spTable \to \text{SPF}$ valley DAG) across three real Linux~7.3.7 KVM \code{rdma\_rxe} RoCEv2 fabrics: damaged \code{Fat-Tree k=4} (20 switches, 4 Agg--Core cuts), \code{Fat-Tree k=6} (45 switches, 6 Agg--Core cuts), and \code{Clos(16,4)} (20 switches, 8 disjoint leaf--spine cuts).
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}
-\begin{axis}[
-  ybar,
-  width=\linewidth,
-  height=4.3cm,
-  bar width=4.2pt,
-  enlarge x limits=0.14,
-  ylabel={Goodput (Mbps)},
-  ylabel style={font=\scriptsize, yshift=-4pt},
-  tick label style={font=\scriptsize},
-  symbolic x coords={k4-1qp, k4-4qpE, k6-1qp, k6-4qpE, c16-1qp, c16-4qpE},
-  xticklabels={FT $k\!=\!4$\\1-QP, FT $k\!=\!4$\\4-QP+ECN, FT $k\!=\!6$\\1-QP, FT $k\!=\!6$\\4-QP+ECN, Clos16\\1-QP, Clos16\\4-QP+ECN},
-  xtick=data,
-  xticklabel style={align=center, font=\tiny},
-  ymin=0, ymax=410,
-  ymajorgrids=true,
-  grid style=dashed,
-  legend style={at={(0.5,1.03)}, anchor=south, legend columns=4, font=\tiny, draw=none, column sep=3pt},
-]
-\addplot[fill=gray!55] coordinates {(k4-1qp,64.6) (k4-4qpE,111.0) (k6-1qp,232.8) (k6-4qpE,258.5) (c16-1qp,291.9) (c16-4qpE,354.2)};
-\addplot[fill=orange!65] coordinates {(k4-1qp,61.2) (k4-4qpE,111.3) (k6-1qp,227.2) (k6-4qpE,260.5) (c16-1qp,250.8) (c16-4qpE,329.4)};
-\addplot[fill=blue!45] coordinates {(k4-1qp,110.5) (k4-4qpE,112.8) (k6-1qp,243.7) (k6-4qpE,265.3) (c16-1qp,291.8) (c16-4qpE,346.8)};
-\addplot[fill=teal!70] coordinates {(k4-1qp,112.7) (k4-4qpE,115.6) (k6-1qp,237.5) (k6-4qpE,270.2) (c16-1qp,293.5) (c16-4qpE,340.5)};
-\legend{WCMP, CapHop, WCMP+Ch, Spray+Ch}
-\end{axis}
-\end{tikzpicture}
-\vspace{-8pt}
-\caption{Campaign 17b Linux~7.3.7 KVM \texttt{rdma\_rxe} RoCEv2 (\texttt{skewed-perm}, $n\!=\!2$ interleaved reps, 0 QP errors). Per-QP moments ($n_{\text{eff}}\!=\!Q$) retain +74.5\% ($k\!=\!4$) and +4.7\% ($k\!=\!6$) 1-QP gains while beating WCMP by +4.1--4.5\% on 4-QP with \flowcut{} escape.}
-\label{fig:c17b}
-\vspace{-8pt}
-\end{figure}
-
-In our 756-cell broad sweep (Campaign~17, Table~\ref{tab:c17}), \chmm{} cut RoCEv2 ECN marks by 77--80\%, boosted 1-QP \texttt{Fat-Tree k=4} write goodput by \textbf{+29.6\%} (holding +16.3\% under $\pm$25\% telemetry noise), cut Ring-AllReduce p50 by \textbf{-19.1\% to -21.3\%}, cut MoE-8 p50 by \textbf{-8.4\%}, and reduced 64\,KB mixed-workload mouse RPC p99 by \textbf{-16.1\% to -24.8\%}—all with \texttt{0.0000} out-of-order packets.
+\textbf{Exhaustive 204-schedule replay.} Table~\ref{tab:ofib} replays all 204 retained 128-router fault-recovery schedules. Reverse-Kahn waves drop transient loops from 41.7\% (SprayPoint) and 28.7\% (SPF-ECMP) to \textbf{0.0\%} in 5--6 parallel waves, cutting median lost demand-steps by 96.5--100\%. Moreover, stepping single-operation by single-operation through live \code{WaypointRings $\to$ DrainRankDag $\to$ Slack1Dag $\to$ HarmonicDag $\to$ SpfEcmp} transitions and link restorations verified \textbf{0 looped flows and 0 dropped flows at 100\% of individual \code{ForwardingOperation} prefixes}.
 
 \begin{table}[t]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{@{}lrrrr@{}}
-\toprule
-\textbf{Damaged Fabric \& RoCEv2 Workload} & \textbf{WCMP} & \textbf{CapHop} & \textbf{Best Ch.} & \textbf{$\Delta$ vs.\ WCMP} \\
-\midrule
-FT $k\!=\!4$, \texttt{skewed-perm/1qp} (Mbps) & 98.2 & 96.4 & \textbf{127.2} & \textbf{+29.6\%} \\
-FT $k\!=\!4$, \texttt{ring/1qp} p50 (ms) & 233.5 & 211.7 & \textbf{183.8} & \textbf{-21.3\%} \\
-FT $k\!=\!4$, \texttt{mixed-fct/1qp} mice p99 (ms) & 362.0 & 378.5 & \textbf{303.6} & \textbf{-16.1\%} \\
-Clos(16,4), \texttt{elephant-4/4qp} (Mbps) & 127.7 & 132.7 & \textbf{149.0} & \textbf{+16.7\%} \\
-Clos(16,4), \texttt{ring/4qp} p50 (ms) & 313.9 & 269.2 & \textbf{254.0} & \textbf{-19.1\%} \\
-FT $k\!=\!6$, \texttt{moe-8/1qp} p50 (ms) & 503.1 & 507.4 & \textbf{460.6} & \textbf{-8.4\%} \\
-\bottomrule
-\end{tabular}
-\caption{Selected Campaign~17 Linux~7.3.7 KVM RoCEv2 cells ($n\!=\!2$ reps, 0 QP errors, 0.0000 OOO; \texttt{Best Ch.} = best of \texttt{wcmp\_chernoff} and \texttt{spray\_chernoff}).}
-\label{tab:c17}
-\vspace{-10pt}
-\end{table}
-
-\textbf{Diagnosing and fixing multi-QP pinning (Campaign~17b).} Campaign~17 initially showed a -21.4\% to -29.1\% regression on \texttt{4-QP} bulk writes because the harness passed pair-aggregated $n_{\text{eff}}\!=\!1$ moments (ignoring the $Q\!=\!4$ QPs) and pruned 1-quantum backup links under \flowcut. Passing exact per-QP moments ($n_{\text{eff}}\!=\!Q$, activating $M_e''(q)\!>\!0$ from Theorem~\ref{thm:chernoff}), retaining backup nexthops under \flowcut, and enabling \texttt{LogSumExp} plateau tie-breaking completely eliminated the regression in 72 follow-up KVM cells (Fig.~\ref{fig:c17b}): \texttt{4qp-static} ties WCMP within noise (-0.8\% on $k\!=\!4$, -1.5\% on $k\!=\!6$, -3.9\% repeat-overlapping on Clos16), \texttt{4qp-escape} beats WCMP by \textbf{+4.1\%} ($k\!=\!4$) and \textbf{+4.5\%} ($k\!=\!6$), and \texttt{1qp-static} jumps to \textbf{+74.5\%} over WCMP on $k\!=\!4$ (112.7 vs.\ 64.6\,Mbps) and \textbf{+17.0\%} over \caphop{} on Clos16. In max-min fair 4-QP closed-loop simulation, per-QP \chmm{} outperforms WCMP on all three fabrics (+3.5\%, +19.9\%, and +8.4\%).
-
-\subsection{Zero-Loop Hitless Waves (204 Schedules)}
-Replaying all 204 retained 128-router fault-recovery schedules from our 128-switch regular-graph sweeps confirms Theorem~\ref{thm:ofib} in practice (Table~\ref{tab:ofib}). Reverse-Kahn staging cuts transient loops from 41.7\% (SprayPoint) and 28.7\% (SPF-ECMP) to \textbf{0.0\%} across all 204 schedules in 5--6 parallel waves, reducing median lost demand-steps by 96.5--100\%. Furthermore, stepping single-operation by single-operation across live \texttt{WaypointRings $\to$ DrainRankDag $\to$ Slack1Dag $\to$ HarmonicDag $\to$ ChernoffReweight $\to$ SpfEcmp} transitions verified \textbf{0 looped flows and 0 dropped flows at 100\% of individual \texttt{ForwardingOperation} prefixes}.
-
-\begin{table}[t]
-\centering
-\scriptsize
-\setlength{\tabcolsep}{3.0pt}
+\setlength{\tabcolsep}{2.8pt}
 \begin{tabular}{@{}llrrr@{}}
 \toprule
-\textbf{Strategy ($N$)} & \textbf{Schedule} & \textbf{Looping} & \textbf{Peak Loop} & \textbf{Med.\ Lost} \\
+\textbf{Strategy ($N$)} & \textbf{Update Schedule} & \textbf{Looping} & \textbf{Peak Loop} & \textbf{Med.\ Lost} \\
 \midrule
 SprayPoint (96) & Router-by-router (128) & 40/96 (41.7\%) & 12,288 (2.34\%) & 470,016 \\
 SprayPoint (96) & \textbf{Reverse-Kahn (6 wv)} & \textbf{0/96 (0.0\%)} & \textbf{0 (0.00\%)} & \textbf{16,384} (-96.5\%) \\
@@ -300,34 +184,198 @@ SPF-ECMP (108) & Router-by-router (128) & 31/108 (28.7\%) & 7,168 (1.37\%) & 249
 SPF-ECMP (108) & \textbf{Reverse-Kahn (5 wv)} & \textbf{0/108 (0.0\%)} & \textbf{0 (0.00\%)} & \textbf{0} (-100\%) \\
 \bottomrule
 \end{tabular}
-\caption{Exhaustive replay of all 204 retained 128-router fault-recovery schedules. Reverse-Kahn waves eliminate every transient loop in 5--6 parallel waves.}
+\caption{Replay of all 204 retained 128-router fault-recovery schedules. Reverse-Kahn waves eliminate every transient loop in 5--6 waves instead of 128 switch steps.}
 \label{tab:ofib}
 \vspace{-10pt}
 \end{table}
 
-\subsection{General Oblivious Dispatch and the \texttt{C1} Boundary}
-To validate \chmm{} outside switch DAGs, we tested it on 95 synthetic and real-panel scheduling instances (1,000--2,000 Monte Carlo draws each). On our frozen 32-case SprayPoint panel (512 hash seeds), zero-hyperparameter \chmm{} achieved $1.4542$ realized/LP peak ratio vs.\ $1.5572$ for min-max LP (-6.62\%, \textbf{20/20 non-trivial wins, 0 regressions}) and beat a 48-grid per-case LOOCV oracle ($1.4880$). On mixed elephant+bulk bipartite pools (16$\times$22), \chmm{} beat a ground-truth-labeled hybrid MILP oracle (1.107 vs.\ 1.119) while two-counter sketches tracked full histograms to three decimal places under $\pm$50\% demand noise and 50\% elephant churn (-9\% to -20\% p95 peak vs.\ LP).
+\section{Pluggable DAGs, Exact WCMP Recovery, and Safe Valleys}
+\label{sec:wcmp}
 
-\textbf{Honest failure boundary (\texttt{C1}).} When heavy-tailed $\text{Pareto}(1.4)$ draws are resampled \emph{independently} between windows $t$ and $t+1$ with zero persistence in which class is heavy, every corner-seeking policy overfits stale quiet classes (+15.6\% MILP, +17.9\% \chmm{} vs.\ fluid LP). Thus \chmm{} targets persistent workloads (standing RDMA channels, hot cache/prefix shards, WAN tunnels) fed by EWMA-smoothed moments, falling back smoothly to \caphop{} + \flowcut{} under memoryless microbursts.
+Detaching $\ptTable$ from AWS's randomized $(p,h,\ell)$ waypoint rings opens an entire design space of loop-free DAG constructors behind the same 1-bit verifier.
+
+\subsection{The Pointing-DAG Zoo on Expanders}
+We implemented nine \code{PointingDAG} constructors in our Rust control plane (Table~\ref{tab:zoo}). Strict $\ell\!\ge\!1$ \code{WaypointRings} requires $2d^2 p^\ell \ge n$ and fails with typed \code{Unsupported} rejections on small graphs, sparse faults, and 2-tier Clos trees. By contrast, all eight non-ring constructors pass \textbf{995/995 (100\%)} connected non-isomorphic graphs for $n=2\dots 7$.
+
+In 70 Linux~7.3.7 KVM cells across 16- and 32-switch expanders (\code{roce-16-d6}, \code{roce-32-d6}, \code{tcp-32-d8}, Campaign~15), \code{Slack1Dag} (permitting at most one lateral hop per BFS shell) matched AWS \code{WaypointRings} within \textbf{-0.44\%} geomean—winning two of three VMs with zero $(p,h,\ell)$ parameters—while \code{SrlgDiverseDag} added dual fault-domain disjointness at +0.05\% on 16-node RoCEv2. Unbounded-stretch DAGs (\code{MARA-MC}~\cite{ohara2009mara} -14.6\%, \code{HarmonicDag} -8.2\%) degraded sharply under closed-loop TCP/RoCEv2 because long pointing detours inflate RTT and queue occupancy (+32.7\% RoCEv2 mouse p99). For graceful switch maintenance, \code{DrainRankDag} ranks draining switches last and filters them from hop-1 $\spTable$, yielding \textbf{0/14,880} transit hits on drained switches while keeping 100\% local host reachability across hitless Wave-$k$ drains.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Constructor} & \textbf{Pointing Rule} & \textbf{Admiss.} & \textbf{KVM vs.\ Rings} \\
+\midrule
+\code{WaypointRings}~\cite{aws2026rng} & Randomized $(p,h,\ell)$ rings & Partial & 0.00\% (base) \\
+\code{ShortestPathDag} & Exact BFS ($\text{dist}(v) = \text{dist}(u)-1$) & 100\% & Clos ECMP \\
+\code{Slack1Dag} & $\le 1$ lateral hop per BFS shell & 100\% & \textbf{-0.44\%} \\
+\code{BalancedSpfDag} & Min-indegree BFS parent & 100\% & -2.87\% \\
+\code{SrlgDiverseDag} & Round-robin fault domains & 100\% & -3.53\% \\
+\code{HarmonicDag} & Discrete Laplacian potential & 100\% & -8.22\% \\
+\code{MaraDag}~\cite{ohara2009mara} & Max Alternative Routing (MC) & 100\% & -14.58\% \\
+\code{DrainRankDag} & Drained switches ranked last & 100\% & 0\% transit hits \\
+\bottomrule
+\end{tabular}
+\caption{Pluggable \code{PointingDAG} constructors behind one 1-bit verifier (admissibility over all 995 connected graphs $n\!=\!2\dots 7$; 70-cell KVM expander geomean vs.\ AWS rings).}
+\label{tab:zoo}
+\vspace{-10pt}
+\end{table}
+
+\subsection{Damaged Clos: Tier-Free WCMP and 1-Bounce Valleys}
+Plugging \code{ShortestPathDag} into $\ptTable$ recovers plain ECMP on healthy Clos topologies immediately: every hop-1 spine ties at shortest distance ($\Delta=0$). Under \emph{asymmetric link failures}, however, two complementary phenomena appear against Google WCMP~\cite{zhou2014wcmp}:
+
+\textbf{1. Unlocking loop-free 1-bounce valleys (Fig.~\ref{fig:valley}).} Suppose $(L_0, S_1)$ and $(S_0, L_1)$ both fail on a 2-tier Clos. Standard up/down ECMP and WCMP restrict $(L_0 \to L_1)$ to $\{S_2, S_3\}$, stranding healthy links $(L_0, S_0)$ and $(S_1, L_1)$. Because $S_0$ sits at hop excess $\Delta=2$ from $L_1$, $\spTable$ retains $S_0$ at decayed weight $\gamma^{-2}$; once a packet reaches $S_0$, $\ptTable$ routes down to healthy transit leaf $L_2$ ($\text{dist}=2$) and back up through $\{S_1, S_2, S_3\}$ to $L_1$—a loop-free 4-hop valley path that ordinary up/down routing cannot express without risking loops.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  sw/.style={draw, rounded corners=2.5pt, minimum width=1.25cm, minimum height=0.52cm, fill=gray!10},
+  sp/.style={sw, fill=blue!8, draw=blue!55!black, thick},
+  lf/.style={sw, fill=green!8, draw=green!45!black, thick},
+  cut/.style={dashed, red!75!black, thick},
+  ok/.style={gray!55, thick},
+  val/.style={-{Stealth[length=2.2mm]}, orange!85!black, very thick},
+  lbl/.style={fill=white, inner sep=1.2pt, font=\scriptsize}
+]
+\node[sp] (s0) at (0.0, 2.2) {$S_0$};
+\node[sp] (s1) at (3.0, 2.2) {$S_1$};
+\node[sp] (s2) at (6.0, 2.2) {$S_2, S_3$};
+
+\node[lf] (l0) at (0.0, 0.0) {$L_0$ (src)};
+\node[lf] (l2) at (3.0, 0.0) {$L_2$ (relay)};
+\node[lf] (l1) at (6.0, 0.0) {$L_1$ (dst)};
+
+% Healthy up/down edges through S2, S3
+\draw[ok] (l0) -- (s2);
+\draw[ok] (l2) -- (s2);
+\draw[ok] (l1) -- (s2);
+% Failed edges
+\draw[cut] (l0) -- node[pos=0.30, lbl, text=red!75!black] {$\times$ cut} (s1);
+\draw[cut] (s0) -- node[pos=0.84, lbl, text=red!75!black] {$\times$ cut} (l1);
+% Loop-free 1-bounce valley path
+\draw[val] (l0) -- node[left=2pt, font=\scriptsize, text=orange!80!black, align=right] {\code{Spray}\\($\Delta\!=\!2$)} (s0);
+\draw[val] (s0) -- node[pos=0.28, lbl, text=orange!80!black] {\code{Point} ($d\!=\!2$)} (l2);
+\draw[val] (l2) -- node[pos=0.52, lbl, text=orange!80!black] {\code{Point} ($d\!=\!1$)} (s1);
+\draw[val] (s1) -- node[pos=0.45, lbl, text=orange!80!black] {\code{Point} ($d\!=\!0$)} (l1);
+\end{tikzpicture}%
+}
+\vspace{-4pt}
+\caption{Disjoint leaf--spine cuts strand $S_0$ and $S_1$ under up/down WCMP. Under 1-bit $\spTable \to \ptTable$, $L_0$ sprays $\gamma^{-2}$-weighted overflow onto $S_0$ ($\Delta\!=\!2$), which strictly descends \code{ShortestPathDag} via $L_2 \to S_1 \to L_1$ with zero loop risk.}
+\label{fig:valley}
+\vspace{-8pt}
+\end{figure}
+
+\textbf{2. Recovering 3-tier WCMP with zero tier metadata.} On 3-tier Fat-Trees, hop-only decay (\code{NormalizedHopDecay}) breaks down: when an aggregation switch loses 1 of 3 Core uplinks, its hop distance $\text{dist}(\text{Agg},t)=3$ is unchanged ($\Delta=0$), so hop-only decay splits 1:1:1 instead of WCMP's 2:3:3—losing by +33\% to +53\% in fluid peak load. One reverse-topological pass over any verified pointing DAG $D(\cdot,t)$ computes exact bottom-up effective capacity with \emph{zero tier or pod labels}:
+\begin{equation}
+C(t,t)\!=\!\infty,\quad C(u,t)\!=\!\!\sum_{(u\to v)\in D(u,t)}\!\!\min(\text{cap}_{uv}, C(v,t)).
+\end{equation}
+\caphop{} weights $\ptTable$ parents by $C(v,t)$ (preserving \code{PutGroup}-only $\spTable$ adaptation), normalizes across $\Delta$ classes by $\gamma^{-\Delta}$ in $\spTable$, and splits within each $\Delta$ class proportionally to $C(v,t)$.
+
+\begin{theorem}[Exact WCMP Recovery \& Valley Subsumption]
+\label{thm:wcmp}
+Let $G = (V_0 \sqcup \dots \sqcup V_L, E)$ be an $(L+1)$-tier striped folded Clos / $k$-ary Fat-Tree with uniform nominal capacity $C$ and arbitrary link failures $F \subseteq E$. Under \code{ShortestPathDag} + \caphop{} (max weight $W$, decay $\gamma$, sub-quantum pruning):
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1pt]
+  \item \textbf{Valley-free isolation:} Any walk from $u\!\in\!V_r$ to $t\!\in\!V_0$ reaching apex tier $\ell$ has length $\ge 2\ell-r$ with equality iff it is valley-free. Whenever a valley-free path from $s\!\in\!V_0$ to $t$ survives, all surviving valley-free paths lie at $\Delta\!=\!0$ while every valley path has $\Delta\!\ge\!2$.
+  \item \textbf{Exact integer WCMP collapse:} Whenever $\gamma > \sqrt{2 W |P_0(s,t)|}$, every $\Delta\!\ge\!2$ valley port quantizes to 0 and is pruned, while on every $\Delta\!=\!0$ port $v \in P_0(s,t)$ the class sum $S_0$ cancels identically in integer floor division, recovering Google WCMP's exact weights and edge traversal probabilities.
+  \item \textbf{Survivability subsumption:} When $F$ severs all valley-free cuts while $G\setminus F$ stays connected, WCMP blackholes $(s,t)$, whereas \code{ShortestPathDag} promotes shortest surviving 4- or 6-hop valley paths to $\Delta\!=\!0$ with capacity-proportional weights, and admits $\gamma^{-\Delta}$-decayed single-bounce valleys at finite $\gamma\in[2,16]$.
+\end{enumerate}
+\end{theorem}
+Theorem~\ref{thm:wcmp} is mechanized \code{sorry}-free in \code{WcmpTopology.lean}, including a formal sharpness counterexample showing why striped pods are necessary: on a non-striped full-mesh 3-tier Clos, a 4-hop Core path ties in hop count with a 4-hop sibling-ToR valley. Exhaustive checking across 26,108 damaged Clos and Fat-Tree pairs matched Google WCMP to 0.0000 difference on 100\% of valley-free-connected pairs.
+
+\section{Implementation and Evaluation}
+\label{sec:eval}
+
+We implemented the full stack in Rust (\code{spraypoint-core}, \code{spraypointd}) around one portable \code{ForwardingState} IR consumed by four independent execution engines, all pinned in one Nix flake:
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Unmodified Linux~7.3.7 Netlink (\code{spraypoint-linux}):} Maps $\spTable$ and $\ptTable$ to kernel tables \code{10000/10001} via ingress-interface \code{ip rule iif} bindings, standalone \code{RTM\_NEWNEXTHOP} groups with L4 multipath hashing, and live read-back reconciliation (verified across all 27 operation prefixes of an interrupted install and 82 link/router fault checkpoints in KVM).
+  \item \textbf{FD.io VPP~26.10 / DPDK (\code{spraypoint-vpp}):} Uses recursive \code{/32} carrier prefixes in private table \code{10002} and a small read-only \code{spraypoint\_get\_ip4\_flow\_hash} VAPI patch for drift detection, forwarding 1,146,880 flows across 84 multi-VM checkpoints with zero drops on reachable destinations.
+  \item \textbf{Distributed Holo~0.9.0 IS-IS (\code{holo-topology}):} Each router reads its local LSDB over loopback gNMI and computes its own FIB with verified non-bypass of Linux's \code{main} table; \code{vm-holo-backend-equivalence} verifies identical converged FIBs across Linux and VPP under link faults, router faults, and Holo restarts.
+  \item \textbf{Formal proof artifacts:} All 20 routing-safety, \texttt{oFIB} wave, and WCMP theorems in \code{ContextSafety.lean} and \code{WcmpTopology.lean} pass Lean~4.35 axiom audits with zero \code{sorry}s, mirrored in \code{-XSafe} Haskell.
+\end{itemize}
+
+\subsection{Fluid-Flow Ablation vs.\ Google WCMP}
+Table~\ref{tab:fluid} compares exact fluid-flow peak link utilization (zero hash noise, 20 random failure seeds) across damaged Clos, Fat-Tree, and expander fabrics. \caphop{} ($\gamma\!=\!2$) eliminates hop-only decay's +33--53\% Fat-Tree deficit, matches Google WCMP identically on 1-cut $k\!=\!4$, cuts disjoint \texttt{clos(16,4)} single-pair peak load to 0.936$\times$ (+6.8\% max-flow via 1-bounce valleys), eliminates WCMP's 0.7\% blackholed pairs on 4-cut $k\!=\!4$ Fat-Trees, and reduces all-pairs peak load on 400G/100G heterogeneous \code{regular(32,6)} expanders by 10.9\% relative to hop-only decay (0.941$\times$ SPF).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Damaged Fabric (20 seeds, / WCMP)} & \textbf{WCMP} & \textbf{SPF} & \textbf{HopOnly} & \textbf{CapHop ($\gamma\!=\!2$)} \\
+\midrule
+\code{clos(16,4)} disjoint (\code{single-pair}) & 1.000$\times$ & 1.000$\times$ & 0.981$\times$ & \textbf{0.936$\times$} (+6.8\%) \\
+\code{fat-tree k=4}, 1 cut (\code{all-pairs}) & 1.000$\times$ & 1.333$\times$ & 1.333$\times$ & \textbf{1.000$\times$} (exact) \\
+\code{fat-tree k=4}, 4 cuts (\code{all-pairs}) & 1.000$\times^\dagger$ & 0.997$\times$ & 0.994$\times$ & \textbf{0.988$\times$} (0\% drop) \\
+\code{fat-tree k=6}, 8 cuts (\code{all-pairs}) & 1.000$\times$ & 1.527$\times$ & 1.530$\times$ & \textbf{0.995$\times$} \\
+\code{fat-tree k=6}, 12 cuts (\code{all-pairs}) & 1.000$\times$ & 1.321$\times$ & 1.322$\times$ & \textbf{0.981$\times$} (3\% val.) \\
+\bottomrule
+\end{tabular}
+\caption{Exact fluid peak link load relative to Google WCMP. $^\dagger$WCMP blackholes 0.7\% of pairs on 4-cut $k\!=\!4$; \caphop{} blackholes 0.0\%.}
+\label{tab:fluid}
+\vspace{-10pt}
+\end{table}
+
+\subsection{Damaged Clos \& Fat-Tree RoCEv2 (63 KVM Cells)}
+To validate real packet behavior under Go-Back-N RoCEv2 (\code{rdma\_rxe}, ECN+DCQCN, \code{flowlet-bpf} \flowcut), Campaign~16 ran 21 cells on each of three damaged Linux~7.3.7 KVM fabrics: 8-cut \code{clos(16,4)} (20 switches), 4-cut \code{fat-tree k=4} (20 switches), and 6-cut \code{fat-tree k=6} (45 switches). Figure~\ref{fig:c16} and three observations summarize the 63 cells:
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=\linewidth,
+  height=4.0cm,
+  bar width=5.2pt,
+  enlarge x limits=0.20,
+  ylabel={Ring p50 (ms, lower better)},
+  ylabel style={font=\scriptsize, yshift=-4pt},
+  tick label style={font=\scriptsize},
+  symbolic x coords={c16, k4, k6},
+  xticklabels={{Clos(16,4)\\8 disjoint cuts}, {Fat-Tree $k\!=\!4$\\4 Agg--Core cuts}, {Fat-Tree $k\!=\!6$\\45 sw, 6 cuts}},
+  xtick=data,
+  xticklabel style={align=center, font=\scriptsize},
+  ymin=2000, ymax=3400,
+  ymajorgrids=true,
+  grid style=dashed,
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=4, font=\tiny, draw=none, column sep=3pt},
+]
+\addplot[fill=gray!55] coordinates {(c16,3148) (k4,2989) (k6,3185)};
+\addplot[fill=orange!65] coordinates {(c16,3064) (k4,2876) (k6,2715)};
+\addplot[fill=blue!45] coordinates {(c16,2736) (k4,2829) (k6,2668)};
+\addplot[fill=teal!70] coordinates {(c16,2770) (k4,2813) (k6,3170)};
+\legend{WCMP, SPF-ECMP, HopOnly, CapHop}
+\end{axis}
+\end{tikzpicture}
+\vspace{-8pt}
+\caption{Campaign~16 Linux~7.3.7 KVM \code{rdma\_rxe} RoCEv2 Ring-AllReduce p50 barrier times across three damaged fabrics (lower is better). Loop-free valleys cut \code{Clos(16,4)} barriers by 12--13\% vs.\ Google WCMP.}
+\label{fig:c16}
+\vspace{-8pt}
+\end{figure}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Valley gains on damaged 2-tier \code{clos(16,4)}:} Loop-free 1-bounce valleys cut Ring-AllReduce barriers by \textbf{12--13\%} (2,736--2,770 vs.\ 3,148\,ms WCMP; +30.3\% goodput on \code{4qp-static}) and MoE-8 barriers to 1,492\,ms, while WCMP kept a 3--7\% lead on all-16-leaf \code{skewed-permutation}.
+  \item \textbf{Core-bottlenecked recovery on 45-switch \code{fat-tree k=6}:} On Agg--Core-saturated \code{skewed-perm/8qp-escape}, WCMP led (221.2\,Mbps), hop-only decay fell -15.7\% (186.6\,Mbps), and tier-free \caphop{} recovered to 209.7\,Mbps while achieving the lowest 64\,KB mouse RPC p99 across all 21 cells (217.4\,ms, -7.8\% vs.\ WCMP).
+  \item \textbf{The myopic-WCMP boundary:} Across all 21 cells on 3-tier $k\!=\!4$ and $k\!=\!6$, plain \code{SPF-ECMP} actually edged out \emph{both} Google WCMP and \caphop{} on overall geomean (+0.39\% and +2.59\%) because ToR--Agg-bottlenecked patterns (\code{ring}, \code{elephant-4}) outnumber Agg--Core-bottlenecked shuffles—confirming Zhou et al.'s observation~\cite{zhou2014wcmp} that \emph{any} static downstream capacity ratio overloads ToR uplinks whenever the active bottleneck sits lower in the tree.
+\end{enumerate}
 
 \section{Discussion, Hardware Path, and Related Work}
 \label{sec:discussion}
 
-We close with three open directions raised by this factoring.
+Factoring multipath routing around a 1-bit boundary clarifies three concrete next steps for the community:
 
-\textbf{1. Multi-vendor SONiC ASIC validation.} Our prototype is verified on Linux~7.3.7 Netlink, VPP/DPDK, and \texttt{rdma\_rxe} in KVM, not yet on physical merchant silicon. Mapping $\spTable \to \ptTable$ onto commodity SONiC switches (e.g., Broadcom Trident3 and NVIDIA Spectrum-2) exposes a practical SAI quirk: several SONiC builds restrict weighted ECMP (\texttt{NEXTHOP\_GROUP\_TABLE}) across VRF route-leaking boundaries. We observe a clean hardware bypass using \emph{asymmetric \texttt{802.1Q} subinterfaces}: on each inter-switch link $(A,B)$, binding VLAN~\texttt{.10} to \texttt{Vrf\_A\_spray} on $A$ and \texttt{Vrf\_B\_point} on $B$ (and \texttt{.20} to \texttt{Point}$\leftrightarrow$\texttt{Point}) implements the 1-bit transition purely via wire VLAN tagging—using 100\% intra-VRF L3 routes, intra-VRF hardware WCMP (quantized to $W\!\le\!64$ for Broadcom ECMP banks), and zero TCAM PBR rules. Validating a 3-switch multi-vendor SONiC VRF-sliced 16-switch Fat-Tree at 25/100\,GbE is our immediate next milestone.
+\textbf{1. Multi-vendor SONiC merchant silicon without cross-VRF WCMP quirks.} Our evaluation runs real Linux~7.3.7 Netlink, VPP/DPDK, and \code{rdma\_rxe} in KVM, not yet physical switch ASICs. Mapping $\spTable \to \ptTable$ onto commodity SONiC switches (e.g., Broadcom Trident3 and NVIDIA Spectrum-2) hits a subtle SAI constraint: while \code{NEXTHOP\_GROUP\_TABLE} supports hardware member weights via SAI, several SONiC builds restrict weighted ECMP across VRF route-leaking boundaries. We observe a clean wire-level bypass using \emph{asymmetric \code{802.1Q} subinterfaces}: on each inter-switch link $(A,B)$, binding VLAN~\code{.10} to \code{Vrf\_A\_spray} on $A$ and \code{Vrf\_B\_point} on $B$ (with \code{.11} reversed and \code{.20} connecting \code{Point}$\leftrightarrow$\code{Point}) executes the 1-bit transition purely via wire VLAN tagging—using 100\% intra-VRF L3 routes, intra-VRF hardware WCMP (quantized to $W\!\le\!64$ for Broadcom ECMP banks), and zero TCAM PBR rules. Using VRF slicing across three physical SONiC switches (two Spectrum-2 + one Broadcom, leaving production ports untouched in the \code{default} VRF), 24 fiber patch cords build a zero-self-loopback, 16-switch 3-tier Fat-Tree at 25/100\,GbE; validating that silicon testbed is our immediate next milestone.
 
-\textbf{2. Telemetry persistence vs.\ sub-RTT reaction.} Because \chmm{} assumes epoch-level persistence (\texttt{C1}), an open question is automatically gating its corner-seeking tilt $\theta^*$ using observed lag-1 autocorrelation of class moments $(\sum d, \sum d^2)$: shrinking $\theta^*\!\to\!0$ when autocorrelation vanishes would automatically degrade \chmm{} to fluid WCMP while leaving sub-RTT congestion escape to host \flowcut{}~\cite{vanini2017letflow}.
+\textbf{2. Traffic-aware weights inside certified DAGs.} Campaign~16 exposed the ceiling of \emph{topology-only} weights: both Google WCMP and \caphop{} are blind to where the active bottleneck sits and to discrete hash collisions among heavy persistent flows (as COYOTE~\cite{chiesa2016coyote} showed). Because our 1-bit boundary decouples weights from loop-freedom, optimizing weights inside a certified DAG from coarse demand moments is an orthogonal layer that can update $\spTable$ and $\ptTable$ weights without touching the safety verifier—a direction we explore in a companion study on stochastic CGF weight optimization.
 
-\textbf{3. Escaping networking: proxies and LLM inference.} Because \texttt{chernoff-mm} has zero networking dependencies, the exact same two-moment solver applies wherever oblivious hash routing must preserve locality without elephant collisions:
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=1pt]
-  \item \textbf{Consistent-hash CDNs and binary caches:} Standard Maglev/Ketama rings hash multi-GB hot objects (e.g., NixOS CUDA/LLVM NARs or CDN media) blind to byte volume; running \chmm{} on top-$K$ hot keys with migration hysteresis separates colliding elephants onto disjoint NVMe cache nodes and splits only mega-objects exceeding one node's NIC, improving over bounded-load hashing~\cite{mirrokni2018consistent} without per-request proxy coordination.
-  \item \textbf{LLM inference gateways and Wide-EP MoE:} Prefix/KV-cache and LoRA-adapter routing (e.g., Mooncake~\cite{qin2025mooncake} or Kubernetes Gateway API \texttt{InferencePool}) mirrors our switch problem: Join-the-Shortest-Queue destroys KV-cache locality while static prefix hashing collides heavy context groups. Similarly, Wide-EP MoE redundant-expert dispatch must balance bursty token blocks synchronously in a single All-to-All barrier.
-\end{itemize}
+\textbf{3. Decentralized wave coordination.} Our wave planner currently assumes a centralized orchestrator (or synchronized controller barrier) to flush shells $U_1,\dots,U_{R_{\max}}$ in order. An open protocol question is executing Theorem~\ref{thm:ofib} completely decentralized over Holo IS-IS using per-rank hold-down timers~\cite{francois2007ofib} derived directly from each router's local reverse-Kahn rank $\text{rank}_{\text{new}}(u,t)$ after LSDB convergence.
 
-\textbf{Related Work.} VL2~\cite{greenberg2009vl2} and WCMP~\cite{zhou2014wcmp} established VLB and capacity-weighted ECMP on folded Clos trees; Jellyfish~\cite{singla2012jellyfish}, MARA~\cite{ohara2009mara}, and AWS SprayPoint~\cite{aws2026rng} explored non-Clos fabrics and 1-bit two-table routing; \texttt{oFIB}~\cite{francois2007ofib} ordered single-table IGP updates; and COYOTE~\cite{chiesa2016coyote} highlighted WCMP hash-collision failures. Our work unifies these threads via an \emph{\`{a} la carte}~\cite{swierstra2008datatypes,mokhov2018build} 1-bit proof boundary, extends \texttt{oFIB} to multipath sink DAGs, proves exact WCMP recovery plus valley subsumption in Lean~4, and introduces two-moment concave \chmm{} weight optimization.
+\textbf{Related Work.} VL2~\cite{greenberg2009vl2} cast folded Clos fabrics as physical VLB, and Google WCMP~\cite{zhou2014wcmp} extended Clos to asymmetric failures via valley-free capacity weights. Jellyfish~\cite{singla2012jellyfish}, MARA~\cite{ohara2009mara}, and AWS SprayPoint~\cite{aws2026rng} explored non-Clos graphs, multipath sink DAGs, and 1-bit two-table forwarding. \texttt{oFIB}~\cite{francois2007ofib} ordered single-table shortest-path convergence, LetFlow~\cite{vanini2017letflow} leveraged asymmetric flowlet elasticity, and COYOTE~\cite{chiesa2016coyote} exposed hash-collision limits of capacity-only weights. Our contribution is synthesizing these threads around one \emph{\`{a} la carte}~\cite{swierstra2008datatypes,mokhov2018build} 1-bit proof boundary: generalizing \texttt{oFIB} to arbitrary multipath sink DAGs, proving exact multi-tier WCMP recovery plus safe valley subsumption in Lean~4, and demonstrating that one daemon and verifier span expanders, healthy Clos, and damaged Clos.
 
-\textbf{Conclusion.} Separating \emph{certified loop-free paths} ($\ptTable$ + reverse-Kahn waves) from \emph{collision-aware weights} (\caphop{} / \chmm) around a commodity 1-bit context boundary collapses expander routing, Clos ECMP/WCMP, safe valley detours, and elephant-aware dispatch into one formally verified, reproducible stack. \emph{This work raises no ethical issues.}
+\textbf{Conclusion.} Treating the 1-bit $\spTable \to \ptTable$ transition as a generic loop-free combinator collapses expander routing, Clos ECMP/WCMP, safe 1-bounce valleys, and hitless \texttt{oFIB} waves onto a single verified commodity-FIB substrate. \emph{This work raises no ethical issues.}
 
 \balance
 \bibliographystyle{ACM-Reference-Format}
