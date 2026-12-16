@@ -1,6 +1,6 @@
 # Part 6: When Lower Prediction Error Makes Worse Decisions — Parity Traps and Tail Calibration Holdouts
 
-*Part 6 of [SprayPoint at Home](./). Previous: [Part 5: The Flat-Optimum Trap](05-the-flat-optimum-trap.md).*
+*Part 6 of [SprayPoint at Home](./). Previous: [Part 5: The Flat-Optimum Trap](05-the-flat-optimum-trap.md). Next: [Part 7: Changing Engines in Mid-Air](07-changing-engines-in-mid-air.md).*
 
 Suppose you are running a network controller on a flat fabric. You know from [Part 4](04-more-paths-higher-load.md) that SprayPoint beats `SPF-ECMP` on sparse, splittable workloads and loses on dense or elephant-heavy ones. You don’t want to simulate 2,000 flow-hash realizations every time traffic shifts—you just want a fast analytical formula that answers two questions:
 
@@ -53,7 +53,7 @@ Look at those numbers:
 
 Two concrete mechanisms caused the wreck—and one of them is now a permanent Rust unit test in [`routing-variance-v1`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/routing-variance-v1/README.md):
 
-1. **Squared error pulls outliers at the expense of the `1.000` boundary.** On regular or grid graphs with elephant flows, SprayPoint’s realized peak can sit $+100\%$ above expectation ($\ln(R/E) \approx +0.7$), whereas on `bridge32` the single bottleneck bridge fixes the peak near parity ($R_{\text{SP}}/R_{\text{ECMP}} \approx 1.028$, with almost zero realization gap). A global linear regression minimizes squared residuals on the $+0.7$ outliers by learning a positive upward shift or steep slope—which nudges near-parity cases (`0.98` or `1.02`) right across `1.000`, flipping every close call!
+1. **Surrogate-loss mismatch: squared error pulls outliers at the expense of the `1.000` decision boundary.** On regular or grid graphs with elephant flows, SprayPoint’s realized peak can sit $+100\%$ above expectation ($\ln(R/E) \approx +0.7$), whereas on `bridge32` the single bottleneck bridge fixes the peak near parity ($R_{\text{SP}}/R_{\text{ECMP}} \approx 1.028$, with almost zero realization gap). Fitting ridge/squared regression error on $\ln(R/E)$ rather than a classification margin around `ratio = 1.000` minimizes residuals on the $+0.7$ outliers by learning a positive upward shift or steep slope—which nudges near-parity cases (`0.98` or `1.02`) right across `1.000`, flipping every close call!
 2. **Marginal variance cannot see topological dominance.** Consider a 1-flow diamond (`50/50` split across two branches of capacity 1,000, demand 4) **followed in series by a single common egress link**. The common link has deterministic utilization `0.004` and variance `0`. The two diamond branches each have expected utilization `0.002` and positive variance $4 \times 10^{-6}$, yielding a positive marginal `competition` score of **`2.0`**—even though *neither branch can ever carry more load than the common link downstream*, so the network’s peak utilization is deterministically `0.004` on 100% of draws!
 
 Marginal per-edge moments fundamentally cannot tell whether two noisy links fluctuate *together* or *against* a deterministic bottleneck.

@@ -1,6 +1,6 @@
 # Part 2: Same FIB, Real Packets — Linux Netlink, Patched VPP/DPDK, and Distributed Holo IS-IS
 
-*Part 2 of [SprayPoint at Home](./). Previous: [Part 1: Implementing SprayPoint from Scratch](01-spraypoint-from-scratch.md).*
+*Part 2 of [SprayPoint at Home](./). Previous: [Part 1: Implementing SprayPoint from Scratch](01-spraypoint-from-scratch.md). Next: [Part 3: Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md).*
 
 A flow simulator will happily forward anything you put in a `BTreeMap`. Real routers have netlink quirks, asynchronous ARP, interface-index churn across daemon restarts, ECMP hash-policy flags that silently drop out of state dumps, and distributed link-state databases that disagree while a link is flapping.
 
@@ -16,7 +16,7 @@ Getting all three working across NixOS KVM fabrics turned up some great systems 
 
 ## Backend 1: Unmodified Linux 6.18 via Netlink (`spraypoint-linux`)
 
-Can standard Linux policy routing express SprayPoint’s two-context (`Spray` vs. `Pointing`) forwarding without eBPF or custom kernel modules? Yes—cleanly ([`docs/linux.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/linux.md)).
+Can standard Linux policy routing express SprayPoint’s two-context (`Spray` vs. `Pointing`) forwarding without eBPF or custom kernel modules? Yes—cleanly ([`docs/linux.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/linux.md); later chapters bump this initial Linux `6.18` / VPP `26.02` harness to Linux `7.3.7` / VPP `26.10` in [Part 11](11-rocev2-on-expanders.md)).
 
 Each router namespace runs `spraypointd` owning a strict slice of netlink IDs:
 
@@ -91,7 +91,7 @@ Then four uncomfortable facts jumped out of the same sweep:
 1. **All-pairs and elephant flows flipped the sign completely.** That exact same winning degree-16 configuration (`0.480× SPF` on 16 equal permutation flows) hit **1.707× SPF** on all-pairs traffic (losing 20/20 cases) and **1.200× SPF** as soon as one elephant flow carried 75% of each pair’s demand!
 2. **More waypoint levels broke construction.** Requesting `L=2` at `p=4` failed **0/20** constructions even on healthy degree-8 and degree-16 fabrics (`insufficient waypoint candidates`).
 3. **Passing a 100-case failure screen didn’t mean a parameter set was safe.** Degree-8 `p=4, h=2, L=1` passed 100/100 healthy and fault screen cases—and then **rejected on 4/4 fresh held-out graphs** when two links adjacent to one router failed!
-4. **Loop-free before + loop-free after $\neq$ loop-free during updates.** Stepping router-by-router from a stale post-fault FIB to a newly verified FIB produced **transient micro-loops in 40/96 SprayPoint schedules and 31/108 SPF schedules** (regardless of ascending, descending, or hashed router order). In the worst case—preserved as [`docs/sweeps/transient-loop.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/transient-loop.json)—mixed old/new state looped 2.34% of total fabric demand until step 126.
+4. **Loop-free before + loop-free after $\neq$ loop-free during updates.** Stepping router-by-router from a stale post-fault FIB to a newly verified FIB produced **transient micro-loops in 40/96 SprayPoint schedules and 31/108 SPF schedules** (regardless of ascending, descending, or hashed router order). In the worst case—preserved as [`docs/sweeps/transient-loop.json`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/transient-loop.json)—mixed old/new state looped 2.34% of total fabric demand until step 126. (Note: [Part 10](10-adaptive-wcmp.md) later proves that asynchronous updates to `SPRAY_TABLE` weights *alone* are loop-free over a fixed `POINTING_TABLE`, whereas hitless `POINTING_TABLE` topology transitions—via `oFIB` reverse-topological staging or 2-epoch packet tags—remain an open control-plane step.)
 
 ---
 

@@ -13,7 +13,7 @@ And two big questions remained open on the workbench:
 
 So I moved the NixOS KVM harness onto a 32-thread / 256 GiB Xeon host (`sokk-02`) and ran **29 full real-kernel KVM campaigns** ([`docs/campaigns-sokk02.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/campaigns-sokk02.md), [`scripts/run-sokk02-campaigns.sh`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scripts/run-sokk02-campaigns.sh), [`scripts/run-sokk02-wcmp.sh`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scripts/run-sokk02-wcmp.sh))—first mapping every strength, failure mode, and kernel edge case of unweighted SprayPoint up to **128 Linux routers / 384 links / 256 network namespaces in one VM** (Campaigns 1–7), and then implementing **zero-traffic-matrix `NHA_GROUP` WCMP weights (`16 : 4 : 1` geometric hop decay)** across `spraypoint-core` and `spraypoint-linux` (Campaign 8).
 
-All **29 / 29 campaigns passed**. Here is what broke, what surprised us, and how `16 : 4 : 1` `NHA_GROUP` weights + ECN-only FlowCut closed **61%–86%** of the `skewed-permutation` hop-tax gap (**47%–74%** on `all-pairs`) while delivering **`1.72×` more goodput per cable** than a 2-tier Clos at 32 hosts.
+All **29 / 29 campaigns passed**. Here is what broke, what surprised us, and how `16 : 4 : 1` `NHA_GROUP` weights + ECN-only FlowCut closed **61%–86%** of the `skewed-permutation` hop-tax gap (**47%–74%** on `all-pairs`) while delivering **`1.72×` more goodput per cable** than a leaf-radix-matched (`2×`-cable) 2-tier Clos at 32 hosts.
 
 ---
 
@@ -40,7 +40,7 @@ Next, Campaign 2 (`seed = 1`, `reps = 2–3`) pitted flat expanders (`regular/16
 
 Two structural caveats are essential when interpreting `Mbps / Switch`:
 1. **1-host-per-ToR Fat-Tree density:** A fully populated $k=6$ Fat-Tree supports $k^3/4 = 54$ hosts (`3` hosts per 6-port edge switch); Campaign 2 attached **1 host per edge switch (`18` hosts)** to keep host traffic scale comparable to `16`-host fabrics. At that 1-host/ToR density, 27 transit-only aggregation/core switches originate no host traffic, so unweighted `regular/16/6` delivers **`2.1×–2.2×` more goodput per switch** and **`1.7×–1.8×` more per cable** (`2.7×–3.0×` per switch and `2.3×–2.4×` per cable under `SPF-ECMP`).
-2. **Spine vs. leaf port radix:** `regular/32/6` uses 32 uniform **7-port** switches (`192` fabric ports total), whereas `clos(32,6)` requires 6 **32-port** spines alongside 32 7-port leaves (`384` fabric ports total). **`Mbps / cable` (equivalently `Mbps / fabric port`)** is therefore the radix-normalized hardware metric: even *before* WCMP weights, **`regular/32/6` beat `clos(32,6)` by `1.20×–1.31×` per cable** (`2.55` vs. `1.94 Mbps/cable` on BBR) using half the optics (`96` vs. `192` links), while trailing per box (`7.64` vs. `9.81 Mbps/switch`) due to unweighted hop tax.
+2. **Spine vs. leaf port radix (and matched-radix vs. matched-cable Clos):** `regular/32/6` uses 32 uniform **7-port** switches (`192` fabric ports total), whereas `clos(32,6)` requires 6 **32-port** spines alongside 32 7-port leaves (`384` fabric ports total). **`Mbps / cable` (equivalently `Mbps / fabric port`)** is therefore the port-normalized hardware metric: even *before* WCMP weights, **`regular/32/6` beat `clos(32,6)` by `1.20×–1.31×` per cable** (`2.55` vs. `1.94 Mbps/cable` on BBR) using half the optics (`96` vs. `192` links), while trailing per box (`7.64` vs. `9.81 Mbps/switch`) due to unweighted hop tax. Note the fairness boundary, though: because `clos(32,6)` matches leaf degree (`d = 6`) rather than cable budget, a 32-host 1-to-1 permutation leaves >70% of its 6-spine capacity idle (`Peak Util = 0.26–0.29`) while doubling the cable denominator; true *same-cable* Clos comparisons (`64` vs. `64` cables) follow in [Part 12](12-same-budget-zero-spines.md).
 3. **Radix scaling (`d = 4 \to 6 \to 8` at 32 switches, Campaign 7):** Sweeping switch degree scaled single-socket CUBIC `mptcp-8-static` **`104.3 → 138.5 → 155.3 Mbps`** ($\le 12$ retransmits) and `static-16` **`2.25× → 3.18× → 4.30×` `SPF-ECMP`**.
 
 ### 2. Mice tail FCT, collective `Ring-AllReduce`, and unreconverged link-failure survivability (Campaigns 4, 5, 6)
@@ -163,7 +163,7 @@ At 32 switches and 96 links (`campaign-8-wcmp-scale-32`), `spraypoint_d4` (`16:4
 - **CUBIC (`flowcut-ecn-only`):** `227.6 Mbps` $\to$ `294.6 Mbps` (`w8`) $\to$ **`297.1 Mbps` (`+30.5%`, `61%` of gap to `342.3 Mbps` SPF erased)**.
 
 Comparing `regular/32/6` + `spraypoint_d4` (**32 7-port switches, 96 cables**, `321.0 Mbps` BBR) against Campaign 2’s 2-tier **`clos(32,6)`** (**32 7-port leaves + 6 32-port spines = 38 switches, 192 cables**, `372.7 Mbps` BBR):
-- **Per cable / fabric port (radix-fair):** **`3.34 Mbps/cable`** vs. **`1.94 Mbps/cable`** — **`1.72×` more throughput per cable/optic** at half the transceiver budget!
+- **Per cable / fabric port (leaf-radix-matched `2×`-cable Clos; see [Part 12](12-same-budget-zero-spines.md) for matched-cable Clos):** **`3.34 Mbps/cable`** vs. **`1.94 Mbps/cable`** — **`1.72×` more throughput per cable/optic** at half the transceiver budget (`clos(32,6)` runs at `Peak Util = 0.26–0.29` on a 32-host permutation)!
 - **Per switch box (unequal spine radix):** **`10.03 Mbps/switch`** (`regular/32/6` + `spraypoint_d4`) vs. **`9.81 Mbps/switch`** (`clos(32,6)`)—reaching per-box parity across the two `seed = 1` runs while using only 7-port ToRs instead of 32-port spines *(and `spf_ecmp` on the same `regular/32/6` reaches `11.04 Mbps/switch`, trading away elephant breakouts)*.
 
 ### 3. `elephant-pairs`: 16-switch MPTCP gains vs. 32-switch static-bias trade-offs
@@ -201,7 +201,7 @@ Finally, pairing `spraypoint_d4` (`16:4:1`) with FlowCut delivered a second big 
 
 ---
 
-## The Complete *SprayPoint at Home* Recipe
+## The Parts 1–9 Static-WCMP Recipe
 
 Across nine posts—from a 400-line two-context calculator and an exhaustive 12,112-graph `nauty` census to LP/QP/MILP certificates, mid-flight iGPU/CPU campaign surgery, and 29 real-kernel Linux 6.18 KVM campaigns—here is the concrete engineering blueprint that actually works:
 

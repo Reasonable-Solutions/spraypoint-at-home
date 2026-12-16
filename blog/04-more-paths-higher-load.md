@@ -1,6 +1,6 @@
 # Part 4: Why More Paths Can Make Your Network 50% Worse — Demand Matrices, Flow Granularity, and the Size Myth
 
-*Part 4 of [SprayPoint at Home](./). Previous: [Part 3: Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md).*
+*Part 4 of [SprayPoint at Home](./). Previous: [Part 3: Testing Every 8-Node Graph in Existence](03-every-eight-node-graph.md). Next: [Part 5: The Flat-Optimum Trap](05-the-flat-optimum-trap.md).*
 
 If you look at path diversity alone, SprayPoint on small networks looks like a triumph. Across the 125 supported graphs in our initial small-network traffic panel at $(p, h, \ell) = (2, 2, 1)$, SprayPoint exposed an average of **4.16 FIB-permitted paths** (and **2.85 edge-disjoint paths**) per endpoint pair, compared to **1.32** for `SPF-ECMP` ([`clickhouse-findings.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/small-v1/clickhouse-findings.md)).
 
@@ -99,7 +99,7 @@ After verifying all **2,926,835 campaign artifacts**, out of 140 requested strat
 | **`n = 24`, degree 8, `short-switch`** | `(4, 4, 1)` *(and `(2,2,1)` anchor!)* | `0.7406` | `0.8114` | `0.8625` |
 | **`n = 256`, degree 8, `long-switch`** | `(8, 4, 2)` | `0.7450` | `0.8685` | `0.9079` |
 
-Every other stratum landed in conditional territory (`85` mixed across seeds/workloads/failures, `22` no-supported-selection, `16` insufficient independent shapes, `8` not-practically-robust, `4` inconclusive margin). Notice that **24 routers at degree 8 passed**, while larger modular or lower-degree strata at 64, 128, and 256 routers did not!
+Every other stratum landed in conditional territory (`85` mixed across seeds/workloads/failures, `22` no-supported-selection, `16` insufficient independent shapes, `8` not-practically-robust, `4` inconclusive margin). Notice that **24 routers at degree 8 passed**, while larger modular or lower-degree strata at 64, 128, and 256 routers did not! That refutes any *size-only* cutoff at fixed modest switch radix ($d \le 8$, $n \le 256$)—separate from AWS’s joint high-radix regime ($d = 64, n = 1{,}000$), which we test directly in [Part 14](14-swapping-the-dag-underneath.md).
 
 Fitting fixed $\alpha = 1$ ridge regressions on discovery lineages and scoring held-out validation lineages confirmed the same lesson quantitatively:
 

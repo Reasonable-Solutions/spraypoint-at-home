@@ -2,7 +2,7 @@
 
 *Part 10 of [SprayPoint at Home](./). Previous: [Part 9: Killing the Hop Tax](09-killing-the-hop-tax.md). Next: [Part 11: RoCEv2 on Flat Expanders](11-rocev2-on-expanders.md).*
 
-[Part 9](09-killing-the-hop-tax.md) closed with a surprisingly simple victory: programming `16 : 4 : 1` `NHA_GROUP` weights (`HopDecay { max_weight: 16, decay: 4 }`) from SprayPoint’s exact `Pointing`-DAG path lengths erased **61%–86%** of SprayPoint’s `skewed-permutation` hop tax (**47%–74%** on `all-pairs`) and delivered **`1.72×` more goodput per cable** than a 2-tier `clos(32,6)` at 32 hosts (`10.03` vs. `9.81 Mbps/switch` per box, using 7-port ToRs instead of 32-port spines).
+[Part 9](09-killing-the-hop-tax.md) closed with a surprisingly simple victory: programming `16 : 4 : 1` `NHA_GROUP` weights (`HopDecay { max_weight: 16, decay: 4 }`) from SprayPoint’s exact `Pointing`-DAG path lengths erased **61%–86%** of SprayPoint’s `skewed-permutation` hop tax (**47%–74%** on `all-pairs`) and delivered **`1.72×` more goodput per cable** than a leaf-radix-matched (`2×`-cable) 2-tier `clos(32,6)` at 32 hosts (`10.03` vs. `9.81 Mbps/switch` per box, using 7-port ToRs instead of 32-port spines; true same-cable Clos showdowns follow in [Part 12](12-same-budget-zero-spines.md)).
 
 Then four uncomfortable questions landed on the bench:
 
@@ -114,7 +114,7 @@ $$U_{\text{rx,other}} = \sum_{k \neq k^*} u_{\text{rx}, k}, \qquad \rho_r = \fra
 Suppose fraction $f \in (0, 1]$ of hosts inject traffic at rate $g \cdot C$ with mean fabric path length $\bar{L}$. By global flow conservation, average fabric ingress per router is $f \cdot g \cdot \bar{L}$ while an active source router sees $I_{\text{host}} = g$—so **flow rate $g$, link speed $C$, and switch radix $d$ cancel out of $\rho_r \approx f \cdot \bar{L}$**:
 
 - **Sparse / bidirectional hotspot (`elephant-pairs`, $f \le 0.5$, $\bar{L} \approx 1$ on direct $k^*$):** Non-$k^*$ fabric ingress carries only minor detour spillover ($\rho_r \approx 0.0\text{–}0.45 \le 0.60$). Crucially, when router $r$ drops $\gamma_r \to 2$, its own spillover exits on *egress* `tx`, leaving its *ingress* $\rho_r$ low—**zero self-feedback oscillation!**
-- **Diffuse global permutation / `all-pairs` / `Ring-AllReduce` ($f = 1$, $\bar{L} \approx 1.8\text{–}2.2$):** Every router receives multi-hop transit traffic on its non-$k^*$ fabric ports ($\rho_r \approx 1.4\text{–}2.4 \ge 1.35$), immediately identifying global load regardless of radix $d \in \{4, 6, 8\}$!
+- **Diffuse global permutation / `all-pairs` / `Ring-AllReduce` ($f = 1$, $\bar{L} \approx 1.8\text{–}2.2$):** Every router receives multi-hop transit traffic on its non-$k^*$ fabric ports ($\rho_r \approx 1.4\text{–}2.4 \ge 1.35$), immediately identifying global load regardless of radix $d \in \{4, 6, 8\}$! *(Known local blind spot: because $U_{\text{rx,other}}$ cannot distinguish transit packets from packets terminating at router $r$’s own local host, a router simultaneously receiving heavy many-to-one incast across multiple fabric ports while originating an isolated outbound elephant can observe $\rho_r \ge 1.35$ and tighten $\gamma_r \to 16$ locally even when the rest of the fabric is idle—separating local-delivery `host_tx` bytes from transit `U_rx,other` would remove that confusion.)*
 
 ```mermaid
 flowchart LR
@@ -153,7 +153,7 @@ First, we built a non-stationary 12-second workload (`tcp-phase-shift` in [`crat
 - **Phase 2 (`4–8 s`, Diffuse):** All 16 hosts erupt in a dense `skewed-permutation` shockwave, turning the whole fabric into global transit.
 - **Phase 3 (`8–12 s`, Hotspot):** Permutation flows finish and a new wave of 4 elephant pairs hits the fabric.
 
-Across **all three congestion controllers (`BBR`, `CUBIC`, `DCTCP`)**, `spraypoint_ad` (`[2..16]`) **beat `SPF-ECMP` by `+22%–41%` on multipath transports AND beat (or tied within `0.5 Mbps`) every static strategy (`nd2`, `nd4`, `nd6`, `nd16`, and unweighted `spraypoint`)**:
+Across **all three congestion controllers (`BBR`, `CUBIC`, `DCTCP`)**, `spraypoint_ad` (`[2..16]`) **beat `SPF-ECMP` by `+22%–41%` and beat every static `NormalizedHopDecay` level (`nd2`, `nd4`, `nd6`, `nd16`) on all 8 multipath rows (`mptcp-4`, `mptcp-8`, `static-16`)**—trailing unweighted `spraypoint` by `1.3%–4.4%` only on 16-socket `static-16` (where 16 persistent sockets keep active routers at $\gamma_r = 2$ into Phase 2) and staying within `0.3–3.2 Mbps` (`0.2%–1.9%`) of `nd16` on single-stream `flowcut-ecn-25ms`:
 
 | CC & Treatment (`regular/16/6`, 3-rep mean) | **`spraypoint_ad` (`[2..16]`)** (`P1 → P2 → P3` Mbps) | Live Router $\gamma_r$ (`P1 → P2 → P3`) | Best Static (`nd2` / `nd4` / `nd6` / `nd16`) | Unweighted `spraypoint` | `spf_ecmp` (`P1 → P2 → P3`) | `ad` vs. `spf_ecmp` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -227,7 +227,7 @@ Across all three congestion controllers and $K = 3$ independent topology realiza
 
 ---
 
-## The Complete *SprayPoint at Home* Recipe (v2 — Final)
+## The Parts 1–10 Adaptive TCP/MPTCP Recipe
 
 Across ten posts and **47 full-VM real-kernel NixOS KVM campaigns**, here is the complete, battle-tested software architecture for flat expander fabrics—and the hardware boundary left to test next:
 

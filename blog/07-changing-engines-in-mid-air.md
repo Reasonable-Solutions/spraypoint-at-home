@@ -1,6 +1,6 @@
 # Part 7: Changing Engines in Mid-Air — OpenCL iGPU vs. Flat CPU and Live Campaign Surgery Without Breaking Provenance
 
-*Part 7 of [SprayPoint at Home](./). Previous: [Part 6: When Lower Prediction Error Makes Worse Decisions](06-when-lower-error-lies.md).*
+*Part 7 of [SprayPoint at Home](./). Previous: [Part 6: When Lower Prediction Error Makes Worse Decisions](06-when-lower-error-lies.md). Next: [Part 8: Ordered Chaos at Home](08-ordered-chaos-at-home.md).*
 
 When I launched the cross-scale `regime-v1` campaign ([Part 4](04-more-paths-higher-load.md))—spanning $n = 8 \dots 256$ routers, 950 distinct `nauty` graph shapes, 484,160 discovery jobs, and hundreds of millions of flow traces—the planner locked down provenance before computing a single route:
 
@@ -76,9 +76,9 @@ So I paused `spraypoint-regime-v1.service`, verified `MainPID=0`, and ran 22 pai
 
 *(Note: $n = 256, 512, 1024$ were separate runs under desktop conditions, so compare columns within each row rather than fitting a cross-row scaling curve.)*
 
-Pausing the background campaign made the "3.5× CPU win" at $n = 256$ vanish completely (`50.4` vs. `52.2 ms`), and at **$n = 512$ and $n = 1,024$ SprayPoint**, the laptop iGPU beat Flat CPU in **all 22 out of 22 paired repetitions (`2.0–2.3×` faster, and up to `25×` faster than the original tracer)**—because longer SprayPoint walks and multi-way `BLAKE3` ticket loops amortize OpenCL upload/readback overhead, whereas short `SPF-ECMP` hops still favor L2/L3-resident Flat CPU!
+Pausing the background campaign made the "3.5× CPU win" at $n = 256$ vanish completely (`50.4` vs. `52.2 ms`), and at **$n = 512$ and $n = 1,024$ SprayPoint**, the whole laptop iGPU beat **single-threaded** Flat CPU in **all 22 out of 22 paired repetitions (`2.0–2.3×` lower single-batch latency, and up to `25×` faster than the original tracer)**—because longer SprayPoint walks and multi-way `BLAKE3` ticket loops amortize OpenCL upload/readback overhead, whereas short `SPF-ECMP` hops still favor L2/L3-resident Flat CPU!
 
-And for our running `regime-v1` campaign—which capped out at $n = 256$, ran 12 parallel workers on the same package, and included thousands of small-$n$ and `SPF-ECMP` jobs—the benchmark gave an unmistakable engineering answer: **ship Flat CPU (`9×` faster than the original tracer with zero OpenCL driver contention), not GPU.**
+At the **package throughput** level, however, keep the thread count in view: the table compares the entire Arc 140T iGPU against **1 CPU thread**, whereas running 12 parallel `Flat CPU` worker processes across the Core Ultra 7 255H’s CPU cores still delivers ~`3–4×` higher aggregate batch throughput than the integrated GPU—even before accounting for shared-SoC power contention. For our running `regime-v1` campaign—which capped out at $n = 256$, ran 12 parallel workers on the same package, and included thousands of small-$n$ and `SPF-ECMP` jobs—the benchmark gave an unmistakable engineering answer: **ship multi-worker Flat CPU (`9×` per-core speedup over the original tracer with zero OpenCL driver contention), not iGPU.**
 
 ---
 

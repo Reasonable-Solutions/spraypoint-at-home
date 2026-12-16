@@ -1,6 +1,6 @@
 # Part 5: The Flat-Optimum Trap — Why Min-Max LP Weights Maximize Variance (and How Coarsening Rescues Elephants)
 
-*Part 5 of [SprayPoint at Home](./). Previous: [Part 4: Why More Paths Can Make Your Network 50% Worse](04-more-paths-higher-load.md).*
+*Part 5 of [SprayPoint at Home](./). Previous: [Part 4: Why More Paths Can Make Your Network 50% Worse](04-more-paths-higher-load.md). Next: [Part 6: When Lower Prediction Error Makes Worse Decisions](06-when-lower-error-lies.md).*
 
 By [Part 4](04-more-paths-higher-load.md), it was tempting to write off SprayPoint on dense traffic matrices like all-pairs: it burned ~60% more hop-capacity work than `SPF-ECMP` and lost peak utilization by 27–54%.
 
@@ -44,7 +44,7 @@ SprayPoint wasn’t losing all-pairs because its two-context DAG banned good pat
 
 ## Step 2: Installing LP & QP weights—and hitting an invisible wall
 
-Naturally, the next move was to **install those optimal LP split ratios as integer nexthop weights** (`total = 65,536` per group via largest-remainder rounding, minimum weight `1`, splitting shared groups where `Spray` and `Pointing` wanted different ratios) and run the exact same 512 hash draws through the simulator ([`allocation-weights-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-v1/README.md)).
+Naturally, the next move was to **install those optimal LP split ratios as integer nexthop weights** (`total = 65,536` per group via largest-remainder rounding, minimum weight `1`, splitting shared groups where `Spray` and `Pointing` wanted different ratios—isolating ideal continuous weight precision in simulation before [Part 9](09-killing-the-hop-tax.md) quantizes into Linux `NHA_GROUP`’s 1-byte `1..=255` hardware budget) and run the exact same 512 hash draws through the simulator ([`allocation-weights-v1/README.md`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-weights-v1/README.md)).
 
 The good news:
 - **$E / A$ dropped to `1.000` everywhere** (worst quantization error `1.6e-4`).
@@ -83,7 +83,7 @@ In [`unsplittable-oracle-v1/README.md`](https://github.com/Reasonable-Solutions/
 
 Why did every convex LP and QP leave $(R - E)/P$ stuck around `0.52` on equal flows and `0.82` on elephants?
 
-Write down the exact load variance on directed edge $e$ when each flow $f$ of demand $d_f$ takes an independent walk traversing $e$ with probability $q_{fe}$:
+Write down the exact load variance on directed edge $e$ when each flow $f$ of demand $d_f$ takes an independent walk traversing $e$ with probability $q_{fe}$ (note that the 1-bit `Spray -> Pointing` transition plus strict `Pointing` rank guarantees every walk visits any directed edge *at most once*, $N_{fe} \in \{0, 1\}$, so the Bernoulli variance formula below is exact without multi-visit covariance corrections):
 
 $$\text{Var}_e \;=\; \sum_f \left(\frac{d_f}{C_e}\right)^2 q_{fe}(1 - q_{fe}).$$
 

@@ -1,6 +1,6 @@
 # Part 3: Testing Every 8-Node Graph in Existence — Why Connected Networks Reject SprayPoint
 
-*Part 3 of [SprayPoint at Home](./). Previous: [Part 2: Same FIB, Real Packets](02-same-fib-real-packets.md).*
+*Part 3 of [SprayPoint at Home](./). Previous: [Part 2: Same FIB, Real Packets](02-same-fib-real-packets.md). Next: [Part 4: Why More Paths Can Make Your Network 50% Worse](04-more-paths-higher-load.md).*
 
 At the end of [Part 2](02-same-fib-real-packets.md), a 128-router degree-8 SprayPoint configuration (`p=4, h=2, L=1`) sailed through 100 healthy and faulted screening topologies, then failed construction on **4 out of 4 fresh held-out graphs** when two links adjacent to a single router went down.
 
@@ -99,7 +99,7 @@ Watch what happens depending on parent `7`’s hash coin-flip:
 
 Look at the second row. Leaf `0` is physically connected to destination `6` in two hops (`0 -> 7 -> 6`). Nothing in the physical network is partitioned! Yet because parent `7` picked `2` instead of `0`, `WP1 = {1, 2, 3}` has **zero edges back out to the unassigned residual graph**, leaving `Inner Ring = ∅` while `Outer Ring = {0}` has nowhere to point!
 
-The exact same failure mode—not physical disconnection, and not insufficient degree—is also what kills **4-spine Clos topologies** (`K_{12,4}` and `K_{28,4}` fail `0/4` seeds at `(2, 2, 1)` in [`allocation-scale-v1`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-scale-v1/README.md) with `outer ring has no inner-ring target`!).
+The exact same failure mode—not physical disconnection, and not insufficient degree—is also what kills **4-spine Clos topologies** (`K_{12,4}` and `K_{28,4}` fail `0/4` seeds at `(2, 2, 1)` in [`allocation-scale-v1`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/docs/sweeps/allocation-scale-v1/README.md) with `outer ring has no inner-ring target`!). Crucially, this obstruction belongs specifically to AWS’s uncoordinated `(p, h, ℓ)` waypoint-ring recruitment—not to two-context `Spray -> Pointing` routing itself, which reaches `100.00%` admissibility across all 12,112 graphs and Clos fabrics once `WaypointRings` is swapped for `ShortestPathDag` or `Slack1Dag` in [Part 14](14-swapping-the-dag-underneath.md).
 
 ---
 
@@ -134,7 +134,7 @@ Adding that exact **avoidable-component condition** in [`coverage/README.md`](ht
 | Shallow disconnected $G - N[d]$ | 7,802 | 2,990 | **0** | 72.3% |
 | **Avoidable shallow component** (`coverage_refine.py`) | **7,802** | **694** | **0** | **91.8%** |
 
-Across all graphs with $n \le 6$ and **all trees up to $n = 8$**, the avoidable-component test has **zero** false positives and **zero** false negatives.
+Across all graphs with $n \le 6$ and **all trees up to $n = 8$**, the avoidable-component test has **zero** false positives and **zero** false negatives. (Because `91.8%` precision is scored against the 4-seed empirical labels `{0, 1, 42, 72555}`, any of the 694 "false positive" graphs that only fail on an untested 5th seed make true $\exists$-failing-seed precision at least `91.8%`.)
 
 ---
 

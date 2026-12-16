@@ -1,6 +1,6 @@
 # Part 1: Implementing AWS’s SprayPoint from Scratch (and Proving Every Hop Honest)
 
-*Part 1 of [SprayPoint at Home](./).*
+*Part 1 of [SprayPoint at Home](./). Next: [Part 2: Same FIB, Real Packets](02-same-fib-real-packets.md).*
 
 In May 2026, AWS published [*RNG: Flat Datacenter Networks at Scale*](https://arxiv.org/html/2604.15261v3) (`arXiv:2604.15261v3`), describing how to replace multi-tier Clos trees with flat random-expander fabrics routed by an algorithm called **SprayPoint**.
 
@@ -23,7 +23,7 @@ Section 5 of the RNG paper avoids per-packet tunnel state on the wire by splitti
 1. **`Spray` (host ingress):** When a packet arrives from a locally attached server for a remote destination, the ingress router hashes the flow across **all active fabric neighbors**.
 2. **`Pointing` (fabric ingress):** Once a packet traverses *any* fabric link, every subsequent router—**including the source router itself, if hop 2 happens to bounce right back through it**—looks up the destination in its `Pointing` table.
 
-For `Pointing` to be loop-free, the pointing entries for each destination router $t$ have to form a directed acyclic sink tree rooted at $t$. SprayPoint builds that DAG one destination at a time using parameters $(p, h, \ell)$:
+For `Pointing` to be loop-free, the pointing entries for each destination router $t$ have to form a directed acyclic sink graph (DAG) rooted at $t$. SprayPoint builds that DAG one destination at a time using parameters $(p, h, \ell)$:
 
 ```text
 Destination t
