@@ -2823,6 +2823,159 @@
             profile = "campaign-roce-isocost";
             customName = "c17-ch-ft-k6";
           };
+          campaign-17b-elastic-clos-16-4-dmg = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "clos";
+            routers = 16;
+            degree = 4;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                0
+                17
+              ]
+              [
+                1
+                16
+              ]
+              [
+                2
+                19
+              ]
+              [
+                3
+                18
+              ]
+              [
+                4
+                17
+              ]
+              [
+                5
+                16
+              ]
+              [
+                6
+                19
+              ]
+              [
+                7
+                18
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spray_spf_cap_d2"
+              "wcmp_chernoff"
+              "spray_spf_chernoff"
+            ];
+            cores = 8;
+            memorySize = 12288;
+            timeout = 3600;
+            profile = "campaign-roce-c17-elastic";
+            customName = "c17b-el-clos-16-4";
+          };
+          campaign-17b-elastic-fattree-k4-dmg = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "fat-tree";
+            routers = 4;
+            degree = 0;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 25;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                6
+                0
+              ]
+              [
+                11
+                2
+              ]
+              [
+                14
+                1
+              ]
+              [
+                19
+                3
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spray_spf_cap_d2"
+              "wcmp_chernoff"
+              "spray_spf_chernoff"
+            ];
+            cores = 8;
+            memorySize = 12288;
+            timeout = 3600;
+            profile = "campaign-roce-c17-elastic";
+            customName = "c17b-el-ft-k4";
+          };
+          campaign-17b-elastic-fattree-k6-dmg = self.lib.mkSpraypointFlowletVmTest {
+            inherit system;
+            topology = "fat-tree";
+            routers = 6;
+            degree = 0;
+            seed = 1;
+            flowsPerPair = 2;
+            linkRateMbps = 20;
+            linkDelayMs = 1;
+            queueLimitBytes = 64000;
+            ecn = true;
+            roce = true;
+            ecnCeThresholdUs = 1000;
+            downLinks = [
+              [
+                12
+                0
+              ]
+              [
+                12
+                1
+              ]
+              [
+                19
+                3
+              ]
+              [
+                26
+                6
+              ]
+              [
+                30
+                2
+              ]
+              [
+                37
+                4
+              ]
+            ];
+            strategies = [
+              "wcmp"
+              "spray_spf_cap_d2"
+              "wcmp_chernoff"
+              "spray_spf_chernoff"
+            ];
+            cores = 8;
+            memorySize = 16384;
+            timeout = 3600;
+            profile = "campaign-roce-c17-elastic";
+            customName = "c17b-el-ft-k6";
+          };
           holo-chaos-16 = self.lib.mkSpraypointVmTest {
             inherit system;
             topologySource = "holo";

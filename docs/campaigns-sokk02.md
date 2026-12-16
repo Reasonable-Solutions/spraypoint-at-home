@@ -1072,6 +1072,22 @@ Executed via [run-sokk02-chernoff-wcmp.sh](../scripts/run-sokk02-chernoff-wcmp.s
 | **Fat-Tree `k=6`** | `wcmp_chernoff` | `162.57` | `359.71` (`-1.7%`) | **`316.65`** (`-2.8%`) | `247.57` | `0.730` |
 | **Fat-Tree `k=6`** | `spray_spf_chernoff` | `163.92` | `366.11` | `329.69` | `239.44` | `0.723` |
 
+### Campaign 17b — Per-QP Elastic Moment & `FlowCut` Backup-Port Validation (`72` Linux `7.3.7` KVM Cells, `0` QP Errors)
+
+Fixing `nix/tests/flowlet.py` to stream per-QP moments (`effective_streams = flows_per_pair * qps_per_flow`, $n_{\text{eff}} = Q$), matching `roce-write` equal-rate pair volumes, retaining `1`-quantum backup nexthops (`prune_subquantum = false`) under `MODE_FLOWCUT`, and adding `LogSumExp` softmax plateau tie-breaking + shortest-hop uniform multi-start (`multi_starts = 2`) in `crates/chernoff-mm` (`campaign-17b-elastic-{clos-16-4,fattree-k4,fattree-k6}-dmg`, `skewed-permutation / roce-write`, `duration_ms = 3000`, `n = 2` interleaved `[rep 0, rep 1]`):
+
+| Damaged Topology (`downLinks`) | Treatment | `wcmp` `[r0, r1]` | `spray_spf_cap_d2` | `wcmp_chernoff` `[r0, r1]` | **`spray_spf_chernoff`** `[r0, r1]` | Best Ch vs. WCMP |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Fat-Tree `k=4`** (`4` Agg–Core, `25M`) | `roce-1qp-static` | `64.6` `[66.2, 63.0]` | `61.2` | `110.5` `[108.7, 112.3]` | **`112.7`** `[114.6, 110.8]` | **`+74.5%`** |
+| **Fat-Tree `k=4`** (`4` Agg–Core, `25M`) | `roce-4qp-static` | **`117.1`** `[115.0, 119.3]` | `119.0` | `115.1` `[114.6, 115.6]` | `116.2` `[117.5, 115.0]` | `-0.8%` *(tie)* |
+| **Fat-Tree `k=4`** (`4` Agg–Core, `25M`) | `roce-4qp-escape` | `111.0` `[112.6, 109.4]` | `111.3` | `112.8` `[111.0, 114.6]` | **`115.6`** `[115.0, 116.2]` | **`+4.1%`** |
+| **Fat-Tree `k=6`** (`45` sw, `6` cuts, `20M`) | `roce-1qp-static` | `232.8` `[229.6, 236.1]` | `227.2` | **`243.7`** `[241.4, 246.0]` | `237.5` `[238.4, 236.6]` | **`+4.7%`** |
+| **Fat-Tree `k=6`** (`45` sw, `6` cuts, `20M`) | `roce-4qp-static` | **`282.4`** `[281.9, 282.9]` | `281.6` | `276.8` `[272.4, 281.2]` | `278.2` `[275.3, 281.1]` | `-1.5%` *(tie)* |
+| **Fat-Tree `k=6`** (`45` sw, `6` cuts, `20M`) | `roce-4qp-escape` | `258.5` `[255.0, 262.0]` | `260.5` | `265.3` `[266.1, 264.5]` | **`270.2`** `[268.7, 271.7]` | **`+4.5%`** |
+| **Clos(16, 4)** (`8` leaf–spine, `25M`) | `roce-1qp-static` | `291.9` `[288.1, 295.7]` | `250.8` | `291.8` `[289.2, 294.3]` | **`293.5`** `[292.9, 294.1]` | **`+0.5%`** |
+| **Clos(16, 4)** (`8` leaf–spine, `25M`) | `roce-4qp-static` | **`388.4`** `[377.8, 399.0]` | `354.5` | `373.2` `[372.2, 374.3]` | `346.3` `[341.1, 351.5]` | `-3.9%` *(overlaps)* |
+| **Clos(16, 4)** (`8` leaf–spine, `25M`) | `roce-4qp-escape` | **`354.2`** `[347.1, 361.2]` | `329.4` | `346.8` `[340.0, 353.6]` | `340.5` `[339.5, 341.6]` | `-2.1%` *(overlaps)* |
+
 ---
 
 ## Reproducing

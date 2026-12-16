@@ -15,7 +15,7 @@ pub struct NeighborhoodProfile {
     /// For each immediate neighbor: its neighbors outside the closed
     /// neighborhood. Includes empty lists, so leaves remain explicit.
     pub boundary_neighbors: BTreeMap<Id, Vec<Id>>,
-    /// Components of G - N[router], restricted to router's physical component.
+    /// Components of `G - N[router]`, restricted to `router`'s physical component.
     pub residual_components: Vec<ResidualComponent>,
 }
 

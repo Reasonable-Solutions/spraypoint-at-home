@@ -1086,7 +1086,13 @@ def is_adaptive_strategy(strategy_obj):
 
 
 def build_chernoff_sketches(
-    initial_inp, pairs, flows_per_pair, workload, noisy=False, seed=0
+    initial_inp,
+    pairs,
+    flows_per_pair,
+    workload,
+    noisy=False,
+    seed=0,
+    elastic_streams=1,
 ):
     """Build 2-counter `(sum_d, sum_d2)` flow sketches per active `(src_router, dst_host)`."""
     host_by_router = {h["router"]: h["id"] for h in initial_inp["hosts"]}
@@ -1094,21 +1100,36 @@ def build_chernoff_sketches(
     rng = random.Random(seed)
     acc = {}
     qps = max(1, int(flows_per_pair))
+    q_elastic = max(1, int(elastic_streams))
+    is_mixed_fct = workload in ("roce-mixed-fct", "tcp-mixed-fct")
+    is_moe = workload == "roce-moe-alltoall"
+    is_skewed_rate = workload in ("udp-burst", "tcp-chunked")
     for src, dst, is_heavy in pairs:
+        if is_mixed_fct and not is_heavy:
+            continue
         s_rid = int(src["router"])
         d_rid = int(dst["router"])
         d_hid = host_by_router.get(d_rid)
         if d_hid is None or s_rid == d_rid:
             continue
-        pair_vol = 400.0 if (has_mix and is_heavy) else 100.0
+        if is_mixed_fct or (is_skewed_rate and has_mix and is_heavy):
+            pair_vol = 400.0
+        elif is_moe and has_mix and is_heavy:
+            pair_vol = 280.0
+        else:
+            pair_vol = 100.0
         if noisy:
             pair_vol *= math.exp(rng.gauss(0.0, 0.25))
         d_flow = max(1, int(round(pair_vol / qps)))
-        s1, s2 = acc.get((s_rid, d_hid), (0, 0))
-        acc[(s_rid, d_hid)] = (s1 + qps * d_flow, s2 + qps * d_flow * d_flow)
+        s1, s2, prev_q = acc.get((s_rid, d_hid), (0, 0, 1))
+        acc[(s_rid, d_hid)] = (
+            s1 + qps * d_flow,
+            s2 + qps * d_flow * d_flow,
+            max(prev_q, q_elastic),
+        )
     # Mixed FCT adds background mice alongside heavy elephants; sketch a sparse
     # 4-peer-per-host bulk background so the LP stays compact on large fabrics.
-    if workload in ("roce-mixed-fct", "tcp-mixed-fct"):
+    if is_mixed_fct:
         routers = sorted(host_by_router)
         n_r = len(routers)
         for idx_s, s_rid in enumerate(routers):
@@ -1117,21 +1138,26 @@ def build_chernoff_sketches(
                 d_hid = host_by_router[d_rid]
                 mice_n = 16
                 mice_d = 4
-                s1, s2 = acc.get((s_rid, d_hid), (0, 0))
+                s1, s2, prev_q = acc.get((s_rid, d_hid), (0, 0, 1))
                 acc[(s_rid, d_hid)] = (
                     s1 + mice_n * mice_d,
                     s2 + mice_n * mice_d * mice_d,
+                    prev_q,
                 )
-    return [
-        {
+    out = []
+    for (s_rid, d_hid), (s1, s2, q_el) in sorted(acc.items()):
+        if s1 <= 0 or s2 <= 0:
+            continue
+        item = {
             "src_router": s_rid,
             "dst_host": d_hid,
             "sum_d": s1,
             "sum_d2": s2,
         }
-        for (s_rid, d_hid), (s1, s2) in sorted(acc.items())
-        if s1 > 0 and s2 > 0
-    ]
+        if q_el > 1:
+            item["elastic_streams"] = q_el
+        out.append(item)
+    return out
 
 
 def reset_adaptive_routers(manifest):
@@ -1949,6 +1975,14 @@ def run_cell(
     routers = host_routers(manifest)
     pairs = traffic_pairs(routers, pattern, manifest["links"])
     flows_per_pair = treatment["flows_per_pair"]
+    is_roce_cell = workload.startswith("roce-") or bool(treatment.get("roce", False))
+    use_mptcp = bool(treatment.get("mptcp", False))
+    subflow_mult = (
+        int(treatment.get("qps_per_flow", 1))
+        if is_roce_cell
+        else (int(treatment.get("mptcp_subflows", 4)) if use_mptcp else 1)
+    )
+    effective_streams = max(1, flows_per_pair * max(1, subflow_mult))
     if (
         strategy_obj
         and strategy_obj.get("kind") == "chernoff_reweight"
@@ -1957,25 +1991,33 @@ def run_cell(
         noisy = strategy_name.endswith("_noisy")
         det_seed = 202617
         if noisy:
-            for ch in f"{strategy_name}:{pattern}:{workload}:{flows_per_pair}":
+            for ch in f"{strategy_name}:{pattern}:{workload}:{effective_streams}":
                 det_seed = (det_seed * 131 + ord(ch)) & 0xFFFFFFFF
         sketches = build_chernoff_sketches(
             initial_inp,
             pairs,
-            flows_per_pair,
+            effective_streams,
             workload,
             noisy=noisy,
             seed=det_seed,
         )
-        sketch_sig = (str(stage), strategy_name, json.dumps(sketches, sort_keys=True))
+        allow_prune = bool(strategy_obj.get("prune_subquantum", True)) and (
+            treatment["mode"] != MODE_FLOWCUT
+        )
+        sketch_sig = (
+            str(stage),
+            strategy_name,
+            allow_prune,
+            json.dumps(sketches, sort_keys=True),
+        )
         if getattr(run_cell, "_last_chernoff_sig", None) != sketch_sig:
             cell_strat = copy.deepcopy(strategy_obj)
             cell_strat["sketches"] = sketches
+            cell_strat["prune_subquantum"] = allow_prune
             chernoff_stage = sub / "chernoff-fib"
             chernoff_stage.mkdir()
             apply_strategy(manifest, initial_inp, cell_strat, chernoff_stage)
             run_cell._last_chernoff_sig = sketch_sig
-    use_mptcp = bool(treatment.get("mptcp", False))
     if use_mptcp:
         set_mptcp_subflows(manifest, int(treatment.get("mptcp_subflows", 4)))
     barrier = sub / "start.barrier"
@@ -3884,6 +3926,17 @@ def main():
                 ),
             ]
         )
+    elif profile == "campaign-roce-c17-elastic":
+        reps = 2
+        duration_ms = 3000
+        tcp_ccs = ["roce"]
+        schedule = [
+            (
+                "skewed-permutation",
+                "roce-write",
+                ["roce-1qp-static", "roce-4qp-static", "roce-4qp-escape"],
+            ),
+        ]
     elif profile == "campaign-roce-physring":
         reps = 2
         duration_ms = 4500

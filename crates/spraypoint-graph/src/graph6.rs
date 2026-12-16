@@ -247,7 +247,9 @@ pub fn to_sparse6(graph: &Network) -> Result<String, String> {
         ]
     };
     bytes.extend(
-        bits.chunks_exact(6)
+        bits.as_chunks::<6>()
+            .0
+            .iter()
             .map(|c| c.iter().fold(0, |v, b| (v << 1) | b)),
     );
     Ok(format!(

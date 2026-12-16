@@ -108,12 +108,16 @@ and [scenario semantics](docs/scenarios.md).
 
 ## Layout
 
+- `chernoff-mm`: standalone zero-dependency Rust solver for hyperparameter-free
+  `Chernoff-MM` oblivious randomized dispatch over bipartite pools and multi-hop DAGs
+  (with LLM-inference breakout notes in `crates/chernoff-mm/README.md`).
 - `spraypoint-graph`: standalone graphs, generators, nauty adapters/codecs, exact
   structural scores, witnesses and failure scoring.
 - `spraypoint-experiments`: bounded-policy research cases, permitted/sample path
   metrics, SPF baselines, staged census, checkpoints and replay.
-- `spraypoint-core`: topology validation, SprayPoint/SPF calculation, portable FIB,
-  independent graph verifier, deterministic hashing/serialization, reconciliation.
+- `spraypoint-core`: topology validation, SprayPoint/SPF/WCMP/`ChernoffReweight`
+  calculation, portable FIB, reverse-Kahn graph verifier, deterministic
+  hashing/serialization, and hitless `oFIB` staged wave reconciliation.
 - `spraypoint-sim`: virtual event runner, flow tracing, accounting, graph generator,
   comparison and replay CLI.
 - `spraypoint-linux`: netlink FIB installation, kernel read-back, and reconciliation.
@@ -121,6 +125,12 @@ and [scenario semantics](docs/scenarios.md).
 - `spraypoint-topology`: source-neutral canonical graph and topology providers.
 - `holo-topology`: modeled Holo gNMI state decoding, local client and replay CLI.
 - `spraypointd`: daemon, Unix-socket control client, and VM fixture tools.
+- `lean`: Lean 4.35.0 + Mathlib4 formalization of 1-bit `Spray -> Pointing` safety,
+  reverse-Kahn `oFIB` wave loop-freedom, topological WCMP recovery, and real-analytic
+  `Chernoff-MM` variational subsumption (zero `sorry`).
+- `haskell`: `-XSafe` Haskell GADT safety kernel, `planHitlessWaves`, and five-axis
+  combinator library (`checks.x86_64-linux.haskell-alacarte`).
+- `blog`: seventeen-part mdBook engineering log (`.#blog`).
 - `nix/tests`: parameterized real-kernel fabric and independent packet observer.
 - `scenarios`: versioned, reproducible examples and golden digests.
 

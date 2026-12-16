@@ -192,7 +192,11 @@ for this campaign.
    the fitted load win.
 2. Investigate an update protocol with an explicit transient-safety argument,
    then sweep it against these retained mixed-FIB loop cases. Picking an arbitrary
-   router order is insufficient.
+   router order is insufficient. *(Closed via reverse-Kahn wave staging
+   `ReconcilePlan::staged_between` in `crates/spraypoint-core/src/reconcile.rs`,
+   mechanized in `lean/SpraypointProofs/ContextSafety.lean` and swept across all
+   204 retained schedules in `analysis/verify_hitless_ofib.py`: `0 / 96` SprayPoint
+   and `0 / 108` SPF transient loops in 5–6 parallel waves.)*
 3. Add independently seeded, application-shaped demand matrices and examine
    elephant handling. Any packet spraying or flowlet experiment would require
    extending the model; changing the number of flow IDs is not equivalent.

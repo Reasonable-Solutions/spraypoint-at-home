@@ -147,4 +147,172 @@ theorem spray_trace_hops_le_succ_rank {V : Type*} {adj point : V → V → Prop}
           simp only [List.length_cons]
           omega
 
+/-!
+## Reverse-Kahn Staged `POINTING_TABLE` Transitions (`oFIB` Wave Safety)
+
+During an asynchronous FIB transition from `pointOld` (possibly after physical link/router
+failures `alive : V → V → Prop`) to a newly verified `pointNew` with reverse-Kahn rank
+`rankNew : V → ℕ`:
+
+* Routers `u` satisfying `U u` have installed `pointNew`; routers `¬ U u` still run
+  `DamagedRel alive pointOld`.
+* Whenever `U` is **downward-closed** in `pointNew` (`∀ u v, U u → pointNew u v → U v`)
+  and bounded in new rank (`∀ u, U u → rankNew u ≤ B`)—which holds at every reverse-Kahn
+  rank wave `RankWave rankNew k u := rankNew u ≤ k` and at every router-by-router prefix
+  ordered by non-decreasing `rankNew`—the combined natural-number Lyapunov potential
+  `mixedRank U B rankOld rankNew u := if U u then rankNew u else (B + 1) + rankOld u`
+  is a strict `HasSinkRank` witness on `MixedPoint U (DamagedRel alive pointOld) pointNew`.
+* Consequently, **every** intermediate wave state is loop-free across **all** multipath
+  choices and under **arbitrary** hop-1 `SPRAY_TABLE` state `adj` (old, new, or mixed), with
+  zero packet-header version bits.
+-/
+
+/-- Surviving pointing edges after physical link/router failures `alive`. -/
+def DamagedRel {V : Type*} (alive point : V → V → Prop) (u v : V) : Prop :=
+  point u v ∧ alive u v
+
+/-- Deleting failed physical links from any ranked pointing DAG preserves `HasSinkRank`. -/
+theorem damagedRel_hasSinkRank {V : Type*} {alive point : V → V → Prop} {rank : V → ℕ}
+    (hrank : HasSinkRank point rank) :
+    HasSinkRank (DamagedRel alive point) rank := by
+  intro u v h
+  exact hrank u v h.1
+
+/-- Mixed transit forwarding table when subset `U` has updated to `pointNew` and `¬ U`
+still runs `pointOld`. -/
+def MixedPoint {V : Type*} (U : V → Prop) [DecidablePred U]
+    (pointOld pointNew : V → V → Prop) (u v : V) : Prop :=
+  if U u then pointNew u v else pointOld u v
+
+/-- A set of updated routers `U` is downward-closed in `pointNew` if every `pointNew`
+nexthop of an updated router is already updated. -/
+def DownwardClosed {V : Type*} (U : V → Prop) (pointNew : V → V → Prop) : Prop :=
+  ∀ u v, U u → pointNew u v → U v
+
+/-- Reverse-Kahn wave `k`: all routers whose new reverse-Kahn rank is at most `k`. -/
+def RankWave {V : Type*} (rankNew : V → ℕ) (k : ℕ) (u : V) : Prop :=
+  rankNew u ≤ k
+
+instance {V : Type*} (rankNew : V → ℕ) (k : ℕ) : DecidablePred (RankWave rankNew k) :=
+  fun u => inferInstanceAs (Decidable (rankNew u ≤ k))
+
+/-- Every reverse-Kahn rank wave `RankWave rankNew k` is downward-closed in `pointNew`. -/
+theorem rankWave_downwardClosed {V : Type*} {pointNew : V → V → Prop} {rankNew : V → ℕ}
+    (hrankNew : HasSinkRank pointNew rankNew) (k : ℕ) :
+    DownwardClosed (RankWave rankNew k) pointNew := by
+  intro u v hu hp
+  have hlt : rankNew v < rankNew u := hrankNew u v hp
+  exact Nat.le_of_lt (Nat.lt_of_lt_of_le hlt hu)
+
+/-- Lexicographic Lyapunov potential encoded in `ℕ`: updated routers `u ∈ U` take
+`0 .. B` via `rankNew u`; un-updated routers `u ∉ U` sit strictly above `B` at
+`(B + 1) + rankOld u`. -/
+def mixedRank {V : Type*} (U : V → Prop) [DecidablePred U] (B : ℕ)
+    (rankOld rankNew : V → ℕ) (u : V) : ℕ :=
+  if U u then rankNew u else (B + 1) + rankOld u
+
+/-- **Lexicographic Lyapunov Theorem for Staged `POINTING_TABLE` Updates:**
+Any downward-closed updated router set `U` bounded by `rankNew u ≤ B` preserves a global
+strictly decreasing sink rank `HasSinkRank` across the mixed old/new pointing relation. -/
+theorem mixedPoint_hasSinkRank {V : Type*} {U : V → Prop} [DecidablePred U]
+    {pointOld pointNew : V → V → Prop} {rankOld rankNew : V → ℕ} {B : ℕ}
+    (hrankOld : HasSinkRank pointOld rankOld)
+    (hrankNew : HasSinkRank pointNew rankNew)
+    (hclosed : DownwardClosed U pointNew)
+    (hbound : ∀ u, U u → rankNew u ≤ B) :
+    HasSinkRank (MixedPoint U pointOld pointNew) (mixedRank U B rankOld rankNew) := by
+  intro u v hstep
+  dsimp only [MixedPoint, mixedRank] at hstep ⊢
+  by_cases hu : U u
+  · rw [if_pos hu] at hstep ⊢
+    have hv : U v := hclosed u v hu hstep
+    rw [if_pos hv]
+    exact hrankNew u v hstep
+  · rw [if_neg hu] at hstep ⊢
+    by_cases hv : U v
+    · rw [if_pos hv]
+      have hle : rankNew v ≤ B := hbound v hv
+      omega
+    · rw [if_neg hv]
+      have hlt : rankOld v < rankOld u := hrankOld u v hstep
+      omega
+
+/-- **Zero-Transient-Loop Wave Theorem:** At every reverse-Kahn wave `k : ℕ`, under arbitrary
+link failures `alive` and arbitrary hop-1 `SPRAY_TABLE` relation `adj` (old, new, or mixed),
+no forwarding walk can ever form a transient cycle. -/
+theorem no_transient_cycle_during_reverse_kahn_wave {V : Type*}
+    {adj alive pointOld pointNew : V → V → Prop} {rankOld rankNew : V → ℕ}
+    (hrankOld : HasSinkRank pointOld rankOld)
+    (hrankNew : HasSinkRank pointNew rankNew)
+    (k : ℕ) (s : V × Context) :
+    ¬ PlusWalk
+        (ValidStep adj (MixedPoint (RankWave rankNew k) (DamagedRel alive pointOld) pointNew))
+        s s := by
+  have hMix :
+      HasSinkRank
+        (MixedPoint (RankWave rankNew k) (DamagedRel alive pointOld) pointNew)
+        (mixedRank (RankWave rankNew k) k rankOld rankNew) :=
+    mixedPoint_hasSinkRank
+      (damagedRel_hasSinkRank hrankOld)
+      hrankNew
+      (rankWave_downwardClosed hrankNew k)
+      (fun _ hu => hu)
+  exact no_forwarding_cycle hMix s
+
+/-- **Transient Wave Hop Bound:** During reverse-Kahn wave `k`, every trace from `(s, .spray)`
+terminates in at most `mixedRank ... s₁.1 + 1 ≤ (k + 1) + rankOld s₁.1 + 1` hops. -/
+theorem transient_wave_spray_hops_bounded {V : Type*}
+    {adj alive pointOld pointNew : V → V → Prop} {rankOld rankNew : V → ℕ}
+    (hrankOld : HasSinkRank pointOld rankOld)
+    (hrankNew : HasSinkRank pointNew rankNew)
+    (k : ℕ) {s : V} {s₁ : V × Context} {rest : List (V × Context)}
+    (ht : ValidTrace adj
+      (MixedPoint (RankWave rankNew k) (DamagedRel alive pointOld) pointNew)
+      ((s, .spray) :: s₁ :: rest)) :
+    (s₁ :: rest).length ≤
+      mixedRank (RankWave rankNew k) k rankOld rankNew s₁.1 + 1 := by
+  have hMix :
+      HasSinkRank
+        (MixedPoint (RankWave rankNew k) (DamagedRel alive pointOld) pointNew)
+        (mixedRank (RankWave rankNew k) k rankOld rankNew) :=
+    mixedPoint_hasSinkRank
+      (damagedRel_hasSinkRank hrankOld)
+      hrankNew
+      (rankWave_downwardClosed hrankNew k)
+      (fun _ hu => hu)
+  exact spray_trace_hops_le_succ_rank hMix ht
+
+/-- **Hitless Planned Drain & Live DAG Swap Theorem:** When all edges of `pointOld` and
+`pointNew` remain physically live (e.g., `DrainRankDag` maintenance drains, link restorations,
+or live `WaypointRings → Slack1Dag` migrations), every downward-closed intermediate state `U`
+is simultaneously cycle-free and blackhole-free (every non-destination router has a valid
+strictly rank-decreasing transit step to `dst`). -/
+theorem hitless_drain_or_swap_zero_blackhole_and_loop_free {V : Type*}
+    {U : V → Prop} [DecidablePred U]
+    {adj pointOld pointNew : V → V → Prop} {rankOld rankNew : V → ℕ}
+    {dst : V} {B : ℕ}
+    (hrankOld : HasSinkRank pointOld rankOld)
+    (hrankNew : HasSinkRank pointNew rankNew)
+    (hclosed : DownwardClosed U pointNew)
+    (hbound : ∀ u, U u → rankNew u ≤ B)
+    (hOldLive : ∀ u, u ≠ dst → ∃ v, pointOld u v)
+    (hNewLive : ∀ u, u ≠ dst → ∃ v, pointNew u v) :
+    (∀ s : V × Context, ¬ PlusWalk (ValidStep adj (MixedPoint U pointOld pointNew)) s s) ∧
+    (∀ u : V, u ≠ dst →
+      ∃ v : V, ValidStep adj (MixedPoint U pointOld pointNew) (u, .pointing) (v, .pointing)) := by
+  have hMix := mixedPoint_hasSinkRank hrankOld hrankNew hclosed hbound
+  refine ⟨fun s => no_forwarding_cycle hMix s, ?_⟩
+  intro u hne
+  by_cases hu : U u
+  · rcases hNewLive u hne with ⟨v, hp⟩
+    refine ⟨v, ValidStep.point_hop ?_⟩
+    dsimp only [MixedPoint]
+    rw [if_pos hu]
+    exact hp
+  · rcases hOldLive u hne with ⟨v, hp⟩
+    refine ⟨v, ValidStep.point_hop ?_⟩
+    dsimp only [MixedPoint]
+    rw [if_neg hu]
+    exact hp
+
 end SpraypointProofs

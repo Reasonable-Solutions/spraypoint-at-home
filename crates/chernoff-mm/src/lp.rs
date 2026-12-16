@@ -169,10 +169,14 @@ pub fn solve_lp(prob: &LpProblem) -> Result<LpSolution, LpError> {
             tab[m][col] = if is_art[col] { 1.0 } else { 0.0 };
         }
         tab[m][total_cols] = 0.0;
-        for r in 0..m {
-            if is_art[basis[r]] {
-                for c in 0..width {
-                    tab[m][c] -= tab[r][c];
+        {
+            let (rows, obj_part) = tab.split_at_mut(m);
+            let obj_row = &mut obj_part[0];
+            for (r, row) in rows.iter().enumerate() {
+                if is_art[basis[r]] {
+                    for (oc, &rc) in obj_row.iter_mut().zip(row.iter()).take(width) {
+                        *oc -= rc;
+                    }
                 }
             }
         }
@@ -202,19 +206,19 @@ pub fn solve_lp(prob: &LpProblem) -> Result<LpSolution, LpError> {
     }
 
     // Phase II: set original objective c^T x (artificial columns forbidden from entering)
-    for col in 0..width {
-        tab[m][col] = 0.0;
-    }
-    for col in 0..n {
-        tab[m][col] = prob.c[col];
-    }
+    tab[m][..width].fill(0.0);
+    tab[m][..n].copy_from_slice(&prob.c[..n]);
     // Eliminate basic variables from reduced-cost row
-    for r in 0..m {
-        let bcol = basis[r];
-        let coeff = tab[m][bcol];
-        if coeff.abs() > 1e-15 {
-            for c in 0..width {
-                tab[m][c] -= coeff * tab[r][c];
+    {
+        let (rows, obj_part) = tab.split_at_mut(m);
+        let obj_row = &mut obj_part[0];
+        for (r, row) in rows.iter().enumerate() {
+            let bcol = basis[r];
+            let coeff = obj_row[bcol];
+            if coeff.abs() > 1e-15 {
+                for (oc, &rc) in obj_row.iter_mut().zip(row.iter()).take(width) {
+                    *oc -= coeff * rc;
+                }
             }
         }
     }
@@ -330,27 +334,25 @@ fn pivot(tab: &mut [Vec<f64>], basis: &mut [usize], leave: usize, enter: usize, 
 
     // Normalize pivot row and collect non-zero columns for sparse elimination
     let mut nz_cols: Vec<(usize, f64)> = Vec::with_capacity(64);
-    for c in 0..width {
-        let v = tab[leave][c] * inv_piv;
+    for (c, cell) in tab[leave].iter_mut().enumerate().take(width) {
+        let v = *cell * inv_piv;
         if v.abs() > 1e-15 {
-            tab[leave][c] = v;
+            *cell = v;
             nz_cols.push((c, v));
         } else {
-            tab[leave][c] = 0.0;
+            *cell = 0.0;
         }
     }
     tab[leave][enter] = 1.0;
 
-    let rows = tab.len();
-    for r in 0..rows {
+    for (r, row_r) in tab.iter_mut().enumerate() {
         if r == leave {
             continue;
         }
-        let factor = tab[r][enter];
+        let factor = row_r[enter];
         if factor.abs() <= 1e-15 {
             continue;
         }
-        let row_r = &mut tab[r];
         for &(c, pv) in &nz_cols {
             row_r[c] -= factor * pv;
         }

@@ -700,6 +700,48 @@ class FlowletHarnessTests(unittest.TestCase):
             [(i, (i + 1) % 8) for i in range(8)],
         )
 
+    def test_build_chernoff_sketches_per_qp_and_workload_fidelity(self):
+        from flowlet import build_chernoff_sketches
+
+        initial_inp = {"hosts": [{"id": i, "router": i} for i in range(8)]}
+        routers = [{"router": i} for i in range(8)]
+        pairs = traffic_pairs(routers, "skewed-permutation")
+
+        # 1-QP bulk write: n_eff = 1 (`sum_d=100, sum_d2=10000`), omits `elastic_streams`,
+        # and does not inject fake 4x skew onto equal-throttle bulk write pairs.
+        sk_1qp = build_chernoff_sketches(
+            initial_inp, pairs, 1, "roce-write-bulk", elastic_streams=1
+        )
+        self.assertEqual(len(sk_1qp), 8)
+        for item in sk_1qp:
+            self.assertEqual(item["sum_d"], 100)
+            self.assertEqual(item["sum_d2"], 10_000)
+            self.assertNotIn("elastic_streams", item)
+
+        # 4-QP bulk write: per-QP moments (`sum_d=100, sum_d2=2500` => n_eff = 4);
+        # default omits `elastic_streams`, and explicit `elastic_streams=4` serializes cleanly.
+        sk_4qp = build_chernoff_sketches(initial_inp, pairs, 4, "roce-write")
+        self.assertEqual(len(sk_4qp), 8)
+        for item in sk_4qp:
+            self.assertEqual(item["sum_d"], 100)
+            self.assertEqual(item["sum_d2"], 2_500)
+            self.assertNotIn("elastic_streams", item)
+
+        sk_4qp_capped = build_chernoff_sketches(
+            initial_inp, pairs, 4, "roce-write", elastic_streams=4
+        )
+        for item in sk_4qp_capped:
+            self.assertEqual(item["elastic_streams"], 4)
+
+        # Mixed FCT: only the 4 heavy pairs carry bulk elephants (+ sparse mice background).
+        sk_mix = build_chernoff_sketches(
+            initial_inp, pairs, 1, "roce-mixed-fct", elastic_streams=1
+        )
+        heavy_srcs = {s["router"] for s, _, h in pairs if h}
+        for item in sk_mix:
+            if item["sum_d"] >= 400:
+                self.assertIn(item["src_router"], heavy_srcs)
+
 
 if __name__ == "__main__":
     unittest.main()

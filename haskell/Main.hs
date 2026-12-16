@@ -145,4 +145,36 @@ main = do
   assert ("Fat-Tree k=4 damaged pod recovers exact 1:2 WCMP [(4,126),(5,252)], got " ++ show ftWeights)
     (ftWeights == [(4, 126), (5, 252)])
 
-  putStrLn "OK: SprayPoint.Kernel & SprayPoint.Alacarte verified (Safe Haskell + GADTs + WCMP recovery)"
+  -- 6. Hitless `oFIB` reverse-Kahn wave transitions (`planHitlessWaves`) on `cubeGraph`:
+  --    migrating live between `shortestPathDag` and `slack1Dag` (both directions, across all
+  --    8 destinations) certifies EVERY intermediate mixed wave via `verifyPointingDAG` and
+  --    delivers 100% of packets with zero transient loops or drops under `asyncPolicies`.
+  sequence_
+    [ do
+        Just spfDag   <- pure (shortestPathDag cubeGraph dst)
+        Just slackDag <- pure (slack1Dag 42 cubeGraph dst)
+        sequence_
+          [ do
+              Just waves <- pure (planHitlessWaves cubeGraph fromDag toDag)
+              assert "hitless wave plan non-empty and converges to target"
+                (not (null waves) && last waves == toDag)
+              sequence_
+                [ let fibs = buildRouterFIBs cubeGraph fromDag asyncPolicies
+                  in sequence_
+                       [ case tracePacket fibs waveDag (AtIngress src h) of
+                           TraceDelivered path ->
+                             assert "hitless wave packet reaches dst within bounded hops"
+                               (not (null path) && last path == dst && length path <= 12)
+                           TraceDropped path ->
+                             assert ("hitless wave unexpected drop: " ++ show (dst, src, h, path)) False
+                       | src <- [0 .. 7]
+                       , h   <- [0 .. 15 :: Word64]
+                       ]
+                | waveDag <- waves
+                ]
+          | (fromDag, toDag) <- [(spfDag, slackDag), (slackDag, spfDag)]
+          ]
+    | dst <- [0 .. 7]
+    ]
+
+  putStrLn "OK: SprayPoint.Kernel & SprayPoint.Alacarte verified (Safe Haskell + GADTs + WCMP + Hitless oFIB)"

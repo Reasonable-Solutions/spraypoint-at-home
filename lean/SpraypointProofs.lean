@@ -25,11 +25,17 @@ elab "#assert_standard_axioms " id:ident : command => do
     unless allowed.contains ax do
       throwError "Theorem `{declName}` depends on disallowed axiom `{ax}`!"
 
--- 1. 1-Bit `Spray -> Pointing` Context Safety (`ContextSafety.lean`)
+-- 1. 1-Bit `Spray -> Pointing` Context Safety & Staged `oFIB` Wave Safety (`ContextSafety.lean`)
 #assert_standard_axioms SpraypointProofs.no_forwarding_cycle
 #assert_standard_axioms SpraypointProofs.spray_only_at_head
 #assert_standard_axioms SpraypointProofs.pointing_trace_hops_le_rank
 #assert_standard_axioms SpraypointProofs.spray_trace_hops_le_succ_rank
+#assert_standard_axioms SpraypointProofs.damagedRel_hasSinkRank
+#assert_standard_axioms SpraypointProofs.rankWave_downwardClosed
+#assert_standard_axioms SpraypointProofs.mixedPoint_hasSinkRank
+#assert_standard_axioms SpraypointProofs.no_transient_cycle_during_reverse_kahn_wave
+#assert_standard_axioms SpraypointProofs.transient_wave_spray_hops_bounded
+#assert_standard_axioms SpraypointProofs.hitless_drain_or_swap_zero_blackhole_and_loop_free
 
 -- 2. Theorem 1: Topology-Only WCMP Recovery & Valley Subsumption (`WcmpTopology.lean`)
 #assert_standard_axioms SpraypointProofs.damagedAdj_isTiered

@@ -699,6 +699,10 @@ const fn default_true() -> bool {
     true
 }
 
+const fn is_zero_or_one_u32(v: &u32) -> bool {
+    *v <= 1
+}
+
 /// Two-counter traffic-class sketch `(sum_d, sum_d2)` for `Strategy::ChernoffReweight`.
 /// Integer-scaled so `RoutingInput` remains deterministically hashable and `Eq`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -712,6 +716,11 @@ pub struct FlowSketchSpec {
     pub sum_d: u64,
     /// Scaled second moment (`sum_r d_r^2 > 0`).
     pub sum_d2: u64,
+    /// Optional closed-loop elastic subflow parallelism (`Q >= 2` for multi-QP RoCEv2 or
+    /// MPTCP subflows), activating the slack split-share bound `x_a <= beta / min(Q, K_eff)`
+    /// so `Chernoff-MM` never collapses parallel elastic subflows onto a single link.
+    #[serde(default, skip_serializing_if = "is_zero_or_one_u32")]
+    pub elastic_streams: u32,
 }
 
 /// Pre-resolved controller-computed group weights for a single `(router, dst_host, context)`
@@ -1482,6 +1491,7 @@ impl RoutingWorkspace {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn weighted_spf_dag(
         &mut self,
         graph: &crate::index::DenseGraph<'_>,
@@ -1573,9 +1583,9 @@ impl RoutingWorkspace {
 
         let mut comp_idx = vec![usize::MAX; n];
         let mut comp_nodes = Vec::new();
-        for u in 0..n {
+        for (u, slot) in comp_idx.iter_mut().enumerate().take(n) {
             if u != t && graph.components[u] == component {
-                comp_idx[u] = comp_nodes.len();
+                *slot = comp_nodes.len();
                 comp_nodes.push(u);
             }
         }
@@ -1794,6 +1804,7 @@ impl RoutingWorkspace {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn srlg_diverse_dag(
         &mut self,
         graph: &crate::index::DenseGraph<'_>,
@@ -2249,8 +2260,8 @@ fn calculate_observed(
         // Deduplicate by structural `(interface, hop_excess, cap_key)` signature so
         // group IDs in `SPRAY_TABLE` remain invariant across live `decay` updates
         // and `ReconcilePlan` emits only `PutGroup`.
-        let mut spray_dedup: Vec<BTreeMap<Vec<(Id, usize, u64)>, u64>> =
-            vec![BTreeMap::new(); graph.ids.len()];
+        type SpraySig = Vec<(Id, usize, u64)>;
+        let mut spray_dedup: Vec<BTreeMap<SpraySig, u64>> = vec![BTreeMap::new(); graph.ids.len()];
         let mut next_spray_id = vec![spray_id_base; graph.ids.len()];
         // Process destinations in external ID order, including deterministic errors.
         // Reuse parent scratch; retain each group once in a compact shared slice.
@@ -2656,21 +2667,21 @@ fn reweight_forwarding_chernoff(
     for (&u, hops) in &g.adj {
         for hop in hops {
             let key = (hop.link, u, hop.neighbor);
-            if !edge_index.contains_key(&key) {
+            if let std::collections::btree_map::Entry::Vacant(e) = edge_index.entry(key) {
                 let cap = topology
                     .links
                     .iter()
                     .find(|l| l.id == hop.link)
                     .map_or(1.0, |l| l.capacity.max(1) as f64);
                 let idx = edge_capacities.len();
-                edge_index.insert(key, idx);
+                e.insert(idx);
                 edge_capacities.push(cap);
             }
         }
     }
 
     // Group positive sketches by destination host
-    let mut by_dst: BTreeMap<Id, Vec<(Id, chernoff_mm::FlowSketch)>> = BTreeMap::new();
+    let mut by_dst: BTreeMap<Id, Vec<(Id, chernoff_mm::FlowSketch, usize)>> = BTreeMap::new();
     for sk in sketches {
         if sk.sum_d == 0 || sk.sum_d2 == 0 {
             continue;
@@ -2684,6 +2695,7 @@ fn reweight_forwarding_chernoff(
         by_dst.entry(sk.dst_host).or_default().push((
             sk.src_router,
             chernoff_mm::FlowSketch::from_moments(sk.sum_d as f64, sk.sum_d2 as f64),
+            sk.elastic_streams.max(1) as usize,
         ));
     }
     if by_dst.is_empty() {
@@ -2707,14 +2719,14 @@ fn reweight_forwarding_chernoff(
         let dst_r = host_router[&dst_host];
         let mut visited: BTreeSet<(Id, Context)> = BTreeSet::new();
         let mut stack: Vec<(Id, Context)> = Vec::new();
-        let mut valid_srcs: Vec<(Id, chernoff_mm::FlowSketch)> = Vec::new();
+        let mut valid_srcs: Vec<(Id, chernoff_mm::FlowSketch, usize)> = Vec::new();
 
-        for &(src_r, sk) in src_list {
+        for &(src_r, sk, q_el) in src_list {
             // Only include pairs whose source has a Group route to dst_host
             if let Some(fib) = state.routers.get(&src_r) {
                 if let Some(entry) = fib.spray.get(&dst_host) {
                     if matches!(entry.action, Action::Group { .. }) {
-                        valid_srcs.push((src_r, sk));
+                        valid_srcs.push((src_r, sk, q_el));
                         stack.push((src_r, Context::Spray));
                     }
                 }
@@ -2723,12 +2735,13 @@ fn reweight_forwarding_chernoff(
         if valid_srcs.is_empty() {
             continue;
         }
-        for (src_r, sk) in valid_srcs {
-            dag_demands.push(chernoff_mm::DagDemand {
-                dst: dst_host as usize,
-                src_state: encode_state(src_r, Context::Spray),
-                sketch: sk,
-            });
+        for (src_r, sk, q_el) in valid_srcs {
+            dag_demands.push(chernoff_mm::DagDemand::with_elastic_streams(
+                dst_host as usize,
+                encode_state(src_r, Context::Spray),
+                sk,
+                q_el,
+            ));
         }
 
         while let Some((u, ctx)) = stack.pop() {
@@ -2781,8 +2794,9 @@ fn reweight_forwarding_chernoff(
         continuation_scales: vec![0.25, 1.0],
         stage_iters: 1,
         polish_iters: 4,
-        multi_starts: 1,
+        multi_starts: 2,
         seed,
+        elastic_slack_beta: chernoff_mm::DEFAULT_ELASTIC_SLACK_BETA,
     };
     let Ok(sol) = chernoff_mm::solve_dag_sketch(&prob, &cfg) else {
         // Fallback safely to the verified base forwarding state if LP fails numerically
@@ -2790,7 +2804,8 @@ fn reweight_forwarding_chernoff(
     };
 
     // Collect optimized transition flows per (router, dst_host, ctx)
-    let mut state_flows: BTreeMap<(Id, Id, Context), BTreeMap<(Id, Id), f64>> = BTreeMap::new();
+    type HopFlowMap = BTreeMap<(Id, Id), f64>;
+    let mut state_flows: BTreeMap<(Id, Id, Context), HopFlowMap> = BTreeMap::new();
     for (idx, &(dst_host, router, ctx, link, neighbor)) in arc_meta.iter().enumerate() {
         *state_flows
             .entry((router, dst_host, ctx))
@@ -2803,8 +2818,7 @@ fn reweight_forwarding_chernoff(
     let prune_cutoff = 0.5 / budget;
 
     // Install quantized 1..=max_weight groups per router and prune orphaned groups
-    let mut per_router_updates: BTreeMap<Id, Vec<(Id, Context, BTreeMap<(Id, Id), f64>)>> =
-        BTreeMap::new();
+    let mut per_router_updates: BTreeMap<Id, Vec<(Id, Context, HopFlowMap)>> = BTreeMap::new();
     for ((router, dst_host, ctx), flows) in state_flows {
         per_router_updates
             .entry(router)
@@ -4191,26 +4205,35 @@ mod selection_tests {
                 dst_host: 1,
                 sum_d: 100,
                 sum_d2: 10_000,
+                elastic_streams: 0,
             },
             FlowSketchSpec {
                 src_router: 2,
                 dst_host: 1,
                 sum_d: 100,
                 sum_d2: 10_000,
+                elastic_streams: 0,
             },
             FlowSketchSpec {
                 src_router: 3,
                 dst_host: 1,
                 sum_d: 100,
                 sum_d2: 10_000,
+                elastic_streams: 0,
             },
             FlowSketchSpec {
                 src_router: 4,
                 dst_host: 5,
                 sum_d: 100,
                 sum_d2: 10_000,
+                elastic_streams: 0,
             },
         ];
+        // Legacy JSON without `elastic_streams` deserializes identically and omits the field on serialize.
+        let legacy_json = r#"{"src_router":0,"dst_host":1,"sum_d":100,"sum_d2":10000}"#;
+        let parsed_sk: FlowSketchSpec = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(parsed_sk, sketches[0]);
+        assert_eq!(serde_json::to_string(&sketches[0]).unwrap(), legacy_json);
         for base in [
             Strategy::Wcmp,
             Strategy::SprayDag {
@@ -4280,6 +4303,56 @@ mod selection_tests {
                 total_hops <= 4,
                 "ChernoffReweight should coarsen colliding elephant sources (got {total_hops} total nexthops across 3 sources)"
             );
+        }
+
+        // Elastic 4-QP permutation on damaged Clos(6, 4): `elastic_streams = 4` prevents
+        // single-spine collapse (`>= 2` active spines on every source, `>= 3` on healthy sources),
+        // and `prune_subquantum = false` retains 1-quantum backup nexthops for FlowCut escape.
+        let elastic_sketches: Vec<FlowSketchSpec> = (0..6u32)
+            .map(|r| FlowSketchSpec {
+                src_router: r,
+                dst_host: (r + 1) % 6,
+                sum_d: 100,
+                sum_d2: 2_500, // 4 x 25^2 => n_eff = 4
+                elastic_streams: 4,
+            })
+            .collect();
+        for prune in [true, false] {
+            let strat_el = Strategy::ChernoffReweight {
+                base: Box::new(Strategy::SprayDag {
+                    dag: PointingDag::ShortestPathDag { max_fanout: None },
+                    weights: SprayWeights::CapacityHopDecay {
+                        max_weight: 252,
+                        decay: 2,
+                        prune_subquantum: false,
+                    },
+                }),
+                sketches: elastic_sketches.clone(),
+                max_weight: 252,
+                prune_subquantum: prune,
+                resolved: vec![],
+            };
+            let calc_el =
+                calculate(&topo, &hosts, 1, &strat_el).expect("elastic ChernoffReweight solves");
+            validate_forwarding(&topo, &hosts, &calc_el.forwarding).unwrap();
+            for r in 0..6u32 {
+                let dst = (r + 1) % 6;
+                let Action::Group { id } = calc_el.forwarding.routers[&r].spray[&dst].action else {
+                    panic!("expected spray group");
+                };
+                let grp = &calc_el.forwarding.routers[&r].groups[&id];
+                assert!(
+                    grp.len() >= 2,
+                    "4-QP elastic source {r} -> {dst} must never collapse to 1 spine (got {grp:?})"
+                );
+                if !prune && r >= 2 {
+                    assert_eq!(
+                        grp.len(),
+                        4,
+                        "FlowCut prune_subquantum=false must retain all 4 uplinks on healthy leaf {r}"
+                    );
+                }
+            }
         }
     }
 
@@ -4461,8 +4534,8 @@ mod selection_tests {
         while let Some(u) = q.pop_front() {
             let du = dist[&u];
             for &v in &adj[&u] {
-                if !dist.contains_key(&v) {
-                    dist.insert(v, du + 1);
+                if let std::collections::btree_map::Entry::Vacant(e) = dist.entry(v) {
+                    e.insert(du + 1);
                     q.push_back(v);
                 }
             }

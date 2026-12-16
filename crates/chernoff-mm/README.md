@@ -1,37 +1,63 @@
-# `chernoff-mm`
+# `chernoff-mm` — Hyperparameter-Free Oblivious Dispatch via Two-Counter CGF Majorization
 
-Zero-hyperparameter **Chernoff cumulant-generating-function Majorization-Minimization (`Chernoff-MM`)** for oblivious randomized dispatch and multipath routing, with zero external Rust dependencies.
+`chernoff-mm` is a standalone, zero-external-dependency Rust crate (`std` only, bundled sparse Revised Simplex LP solver) for **static / epoch-refreshed oblivious randomized load balancing** over heterogeneous resources and multi-hop DAGs.
 
-## Problem
+Given $N$ demand classes, $M$ resources (or directed edges $e \in E$ of an arbitrary forwarding/routing DAG $\mathcal{D}$), and only **two $O(1)$ streaming counters per class**—first moment $M_i = \sum_r d_{ir}$ and second moment $V_i = \sum_r d_{ir}^2$—`chernoff-mm` computes oblivious split probabilities $x \in \Delta$ minimizing the non-asymptotic Chernoff–LogSumExp upper bound on expected peak resource load $\mathbb{E}[\max_j L_j(x)]$:
 
-Given traffic or job classes $i = 1, \dots, N$ that independently dispatch items of sizes $\{d_{ir}\}$ onto eligible resources $j \in \mathcal{E}_i$ using static oblivious probabilities $x_{ij} \in [0, 1]$ (with $\sum_j x_{ij} = 1$) and per-unit costs $c_{ij}$, minimize the realized expected peak load $\mathbb{E}[\max_j L_j(x)]$.
+$$B(x) \;=\; \min_{\theta > 0} \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\left(\sum_{i=1}^N n_{\text{eff}, i} \log\!\Big(1 - x_{ij} + x_{ij}\, e^{\theta d_{\text{eff}, i} c_{ij}}\Big)\right), \qquad d_{\text{eff}, i} = \frac{V_i}{M_i},\quad n_{\text{eff}, i} = \frac{M_i^2}{V_i}.$$
 
-Standard min-max LPs optimize only expected load $\mu_j(x)$, parking near fractional splits $x_{ij} \approx 1/2$ where Bernoulli variance $x_{ij}(1 - x_{ij})$ peaks. Deterministic integer rounding (`MILP-Det`, Lenstra–Shmoys–Tardos) forces $0/1$ corners, which blows up on fine-grained bulk streams and undersubscribed pools and times out at scale.
+Because $\log(1 - x + x e^{\theta w})$ is **strictly concave** in the Bernoulli dispatch probability $x \in [0, 1]$ for all $\theta w > 0$, linearizing $\Lambda_j(x; \theta)/\theta$ at $x^{(t)}$ yields a global affine upper bound (Majorization-Minimization / CCCP) solved by one sparse LP per step—with **zero tuning hyperparameters** ($\theta$ is chosen by 1D golden-section minimization of $B(x)$ itself, with geometric $\theta$-continuation).
 
-## Method
+### Core Regimes Unified on One Continuous Scale
+1. **Fluid limit ($n_{\text{eff}} \to \infty$):** Variance vanishes as $O(1/\sqrt{n_{\text{eff}}})$ and `Chernoff-MM` reduces in one LP step to exact fractional min-max multicommodity flow / capacity-proportional splitting.
+2. **Moderate-$n_{\text{eff}}$ saddle-point regime:** Automatically recovers $\max_j (\mu_j(x) + \sqrt{2 \log M_{\text{eff}}}\,\sigma_j(x))$ around the active bottleneck multiplicity $M_{\text{eff}} \in [1, M]$, pricing $x(1 - x)$ Bernoulli variance and skewed right tails simultaneously.
+3. **Atomic elephant limit ($n_{\text{eff}} = 1$):** Interior splits incur strict concave variance penalty while corners $x \in \{0, 1\}$ are exact, snapping indivisible heavy items onto disjoint resources without integer branch-and-bound or elephant-vs.-mouse class labels.
+4. **Closed-loop elastic multi-stream classes ($Q > 1$ parallel subflows/workers):** Optional slack split-share bounds $x_{ij} \le \min(1, \beta / \min(Q_i, K_i))$ ($\beta \in (1, 2]$) prevent open-loop single-resource collapse when $Q_i$ elastic streams can expand across parallel bottlenecks while keeping asymmetric capacity ratios feasible.
 
-For any tilting parameter $\theta > 0$, the exact cumulant generating function (log-MGF) of resource $j$'s load is
+---
 
-$$\Lambda_j(x; \theta) = \sum_{i, r} \log\!\big(1 - x_{ij} + x_{ij} e^{\theta d_{ir} c_{ij}}\big),$$
+## API Overview
 
-which is **strictly concave in $x$** and satisfies the provable, hyperparameter-free Chernoff upper bound
+- `FlowSketch { sum_d, sum_d2 }` (`d_eff()`, `n_eff()`): two-counter moment sketch for any demand class.
+- `BipartiteProblem` + `solve_bipartite_sketch` / `solve_bipartite_exact`: single-stage oblivious dispatch from $N$ classes onto $M$ unrelated/heterogeneous resources (`cost[i][j]`, `eligible[i][j]`, optional per-class elastic split cap).
+- `DagProblem` + `solve_dag_sketch`: multi-hop acyclic dispatch over arbitrary destination-rooted state DAGs via the exact **reverse-mode DAG Markov perturbation Jacobian** ($O(|\mathcal{A}| + |E|)$ per destination).
 
-$$\mathbb{E}[\max_j L_j(x)] \;\le\; \min_{\theta > 0} \frac{1}{\theta} \log \sum_{j=1}^M \exp\big(\Lambda_j(x; \theta)\big).$$
+Formal concavity, majorizer, fluid-limit, and reverse-mode Jacobian proofs are mechanized in Lean 4.35.0 + Mathlib4 (`lean/SpraypointProofs/ChernoffMm.lean`) with zero `sorry` axioms; benchmark and simulation harnesses live in `analysis/chernoff_mm.py`, `analysis/chernoff_benchmarks.py`, and [Part 16](../../blog/16-chernoff-mm-oblivious-dispatch.md) / [Part 17](../../blog/17-closing-the-clos-loop.md).
 
-Because $\Lambda_j(x; \theta)/\theta$ is strictly concave in $x$, its first-order Taylor expansion at the current iterate $x^{(t)}$ is a tight global affine majorizer. Minimizing the max of those affine majorizers is a single small LP per iteration, coupled with geometric $\theta$-continuation ($0.15\,\theta^* \to \theta^*$) to avoid local basins.
+---
 
-### Two-counter telemetry sketch (`FlowSketch`)
+## Breakout Roadmap Beyond Networking: LLM Inference & Serving
 
-Instead of full item-size histograms, `FlowSketch` summarizes each class by just two streaming counters $(M_i, V_i) = (\sum_r d_{ir}, \sum_r d_{ir}^2)$ via
+Although `chernoff-mm` was motivated by WCMP hardware group tables in `spraypoint-at-home`, the solver has zero packet or topology dependencies. An obvious standalone spin-out is **epoch-weighted oblivious dispatch in distributed LLM inference**.
 
-$$d_{\text{eff}, i} = \frac{V_i}{M_i}, \qquad n_{\text{eff}, i} = \frac{M_i^2}{V_i}.$$
+### 1. Exact Scope Boundary — When *Not* to Be Oblivious
 
-This recovers exact moments for both single-elephant classes ($n_{\text{eff}} = 1$) and fine-grained bulk streams ($n_{\text{eff}} \gg 1$), and can be collected in $O(1)$ memory from eBPF, sFlow, or switch counters.
+If inference replicas are completely stateless (zero prefix/KV-cache affinity, zero expert-placement locality) and a centralized HTTP gateway can poll every replica's live token queue before dispatching each request, **do not use oblivious randomized weights**—use **Join-the-Shortest-Queue (JSQ)** or power-of-two-choices.
 
-## API
+`Chernoff-MM` applies whenever **per-item live queue polling is impossible, breaks locality, or stalls a synchronous hardware datapath**, item service costs are heavy-tailed, and system latency or throughput is governed by the worst overloaded replica $\mathbb{E}[\max_j L_j]$:
 
-- `solve_bipartite_sketch(&BipartiteProblem, &ChernoffConfig)` — single-stage oblivious dispatch across heterogeneous servers, GPU pools, or consistent-hash shards.
-- `solve_dag_sketch(&DagProblem, &ChernoffConfig)` — multi-hop acyclic forwarding DAG weight optimization (used by `spraypoint-core`'s `Strategy::ChernoffReweight`).
-- `lp::solve_lp(&LpProblem)` — built-in zero-dependency sparse-aware two-phase Simplex LP solver with Bland's anti-cycling rule.
+### 2. Three Concrete LLM-Inference Targets
 
-For large-scale Python workloads backed by HiGHS (`scipy.optimize.linprog`), see `analysis/chernoff_mm.py`.
+#### A. Prefix- & KV-Cache Affinity Sharding (vLLM, SGLang, Dynamo, Mooncake)
+Modern LLM routers hash requests by system-prompt prefix, document tree, or tenant ID onto sticky replica subsets so multi-turn agents and RAG pipelines hit warm HBM/DRAM KV caches instead of recomputing prefill ($O(L^2)$ compute).
+- **Why expected-load weights fail:** Standard consistent-hashing rings weight buckets by mean token rate (`LP-MinMax`). Two enterprise agent/RAG buckets sending occasional `64k–128k`-token prefills ($n_{\text{eff}} \approx 1\text{–}3$) look identical in mean tokens/sec to a consumer chat bucket sending hundreds of `256`-token turns ($n_{\text{eff}} \gg 100$). Half-splitting or colliding two low-$n_{\text{eff}}$ long-context buckets onto the same replica spikes **Time-to-First-Token (`TTFT`) `p99`** and triggers KV-cache evictions.
+- **`Chernoff-MM` drop-in:** Stream `(sum_prefill_tokens, sum_prefill_tokens_sq)` (or estimated prefill FLOPs) per prefix bucket over a sliding EWMA window and solve `solve_bipartite_sketch` every 1–10 s to update consistent-hashing ring weights:
+  - Low-$n_{\text{eff}}$ long-context prefix buckets automatically pin (`0/1`) onto **disjoint** replica subsets (preserving warm KV cache while preventing prefill collisions).
+  - High-$n_{\text{eff}}$ short-prompt buckets split smoothly across remaining capacity across heterogeneous GPU pools.
+
+#### B. Wide-EP Mixture-of-Experts (`MoE`) Redundant-Expert Token Dispatch
+In wide expert-parallel (`Wide-EP`) serving (e.g., 64–320 GPUs running DeepSeek-V3/R1 or Qwen-MoE with `EPLB` redundant hot-expert placement and `DeepEP` / `NVSHMEM` fused `All-to-All` kernels):
+- Every MoE layer blocks on the `Combine` barrier: **layer latency is literally $\max_{j \in \text{ranks}} L_j$** across expert-hosting GPUs.
+- Inside a fused GPU-initiated RDMA `All-to-All` kernel, ranks cannot run a global cross-rack queue-depth consensus per layer (`~100–300 µs` budget); when a hot expert is replicated across $R$ GPUs, each source rank dispatches tokens using epoch-refreshed static split weights $x_{ij}$.
+- **Why mean-token `EPLB` splitting sub-optimizes mixed prefill/decode:** A prefill worker dumping a correlated 2,048-token burst into hot expert $e$ ($n_{\text{eff}} \approx 1$) has vastly higher collision variance than 64 decode workers each sending 32 tokens ($n_{\text{eff}} = 64$). Tracking `(sum_tokens, sum_tokens_sq)` per `(src_rank, logical_expert)` lets `Chernoff-MM` pin prefill-heavy ranks onto distinct physical replicas of expert $e$ while using decode ranks as fluid water-filling slack to equalize $\mathbb{E}[\max_j L_j]$.
+
+#### C. Multi-Pool / Neocloud Inference Gateways
+External multi-tenant gateways routing across heterogeneous GPU pools (`H100`, `H200`, `B200`, or third-party endpoints without sub-millisecond internal scheduler telemetry) match `BipartiteProblem` directly (`cost[i][j] = 1 / pool_tok_per_sec[j]`), using two counters `(sum_service_units, sum_service_units_sq)` per tenant or API-key tier.
+
+### 3. The Persistence Boundary (`C1`) and Prototype Benchmarks
+
+From [Part 16, §4](../../blog/16-chernoff-mm-oblivious-dispatch.md#4-two-counter-telemetry-sketches-and-out-of-sample-drift), two-counter `Chernoff-Sketch` holds 9–20% `p95` peak reductions under ±50% demand noise and 50% elephant churn **provided differences in $(n_{\text{eff}}, d_{\text{eff}})$ across classes persist across windows**. If every bucket is statistically identical and resamples heavy tails memorylessly from one window to the next (`C1`), uniform capacity-proportional `LP-MinMax` is optimal by symmetry. Both target inference regimes satisfy persistence structurally: tenant/agent prompt templates have persistent context-length distributions, and disaggregated/chunked prefill vs. decode ranks have persistent burstiness differences.
+
+**Next standalone prototype steps (outside the network dataplane):**
+1. **Wide-EP MoE trace benchmark:** Replay recorded per-layer `(rank, expert)` token matrices with redundant hot-expert placement (`EPLB`), comparing uniform replica splitting, expected-token `LP-MinMax`, and `Chernoff-Sketch` on `All-to-All` barrier straggler ratio $\mathbb{E}[\max_j L_j] / \bar{L}$.
+2. **Prefix-affinity KV-cache simulator / SGLang router plugin:** Compare consistent-hashing ring weights vs. `Chernoff-Sketch` bucket weights on mixed short-chat + long-context RAG/agent traces, measuring KV-cache hit rate and `TTFT` `p50`/`p99`.

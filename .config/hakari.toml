@@ -2,3 +2,6 @@ hakari-package = "workspace-hack"
 dep-format-version = "4"
 resolver = "2"
 platforms = []
+
+[final-excludes]
+workspace-members = ["chernoff-mm"]

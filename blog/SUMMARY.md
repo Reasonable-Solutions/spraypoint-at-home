@@ -18,4 +18,4 @@
 - [Swapping the DAG Underneath (`ShortestPathDag`, `Slack1Dag`, and Waypoint Rings)](14-swapping-the-dag-underneath.md)
 - [The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP](15-dag-zoo-and-wcmp-valleys.md)
 - [Escaping Networking (`Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch)](16-chernoff-mm-oblivious-dispatch.md)
-- [Closing the Clos Loop (Campaign 17 RoCEv2 & Lean 4 WCMP Subsumption)](17-closing-the-clos-loop.md)
+- [Closing the Clos Loop (Campaign 17 RoCEv2, Hitless `oFIB` Waves & Lean 4 WCMP)](17-closing-the-clos-loop.md)

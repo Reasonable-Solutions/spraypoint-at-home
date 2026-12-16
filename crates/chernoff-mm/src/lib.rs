@@ -82,6 +82,102 @@ impl FlowSketch {
     }
 }
 
+/// Default slack factor `beta` for closed-loop elastic multi-stream split-share caps
+/// (`alpha = min(1, beta / min(Q, K_eff))`). At `beta = 1.5`, `4-QP` flows cannot
+/// collapse onto a single link (`alpha <= 0.75` for `K_eff = 2`, `0.50` for `K_eff = 3`,
+/// `0.375` for `K_eff = 4`) while asymmetric Google WCMP downstream capacity ratios such
+/// as `(2/3, 1/3)` on damaged `k = 4` Fat-Trees and `(3/7, 3/7, 1/7)` on damaged `k = 6`
+/// Fat-Trees remain feasible.
+pub const DEFAULT_ELASTIC_SLACK_BETA: f64 = 1.5;
+
+/// Compute the slack split-share upper bound `alpha = min(1, beta / min(Q, K_eff))`
+/// for `elastic_streams = Q` parallel closed-loop subflows across effective fanout `k_eff`.
+/// Returns `None` when `Q <= 1`, `k_eff <= 1`, `slack_beta <= 0`, or `alpha >= 1`.
+pub fn elastic_split_cap(elastic_streams: usize, k_eff: f64, slack_beta: f64) -> Option<f64> {
+    if elastic_streams <= 1 || k_eff <= 1.0 + 1e-9 || slack_beta <= 0.0 {
+        return None;
+    }
+    let beta = slack_beta.max(1.0);
+    let denom = (elastic_streams as f64).min(k_eff);
+    if denom <= 1.0 + 1e-9 {
+        return None;
+    }
+    let alpha = beta / denom;
+    if alpha < 1.0 - 1e-9 {
+        Some(alpha)
+    } else {
+        None
+    }
+}
+
+/// Project `v` onto the box-capped simplex `{ x >= 0 : sum_k x_k = 1, x_k <= cap }`.
+fn project_capped_simplex(v: &mut [f64], cap_opt: Option<f64>) {
+    if v.is_empty() {
+        return;
+    }
+    let cap = cap_opt.unwrap_or(1.0).clamp(1.0 / v.len() as f64, 1.0);
+    for x in v.iter_mut() {
+        *x = x.max(0.0);
+    }
+    let sum: f64 = v.iter().sum();
+    if sum > 1e-12 {
+        for x in v.iter_mut() {
+            *x /= sum;
+        }
+    } else {
+        let u = 1.0 / v.len() as f64;
+        v.fill(u);
+        return;
+    }
+    if cap >= 1.0 - 1e-12 {
+        return;
+    }
+    let mut fixed = vec![false; v.len()];
+    let mut rem_mass = 1.0;
+    loop {
+        let mut excess = 0.0;
+        let mut free_sum = 0.0;
+        let mut free_cnt = 0usize;
+        for (k, &x) in v.iter().enumerate() {
+            if fixed[k] {
+                continue;
+            }
+            if x > cap + 1e-12 {
+                fixed[k] = true;
+                rem_mass -= cap;
+                excess += x - cap;
+            } else {
+                free_sum += x;
+                free_cnt += 1;
+            }
+        }
+        for (k, x) in v.iter_mut().enumerate() {
+            if fixed[k] {
+                *x = cap;
+            }
+        }
+        if excess <= 1e-12 || free_cnt == 0 {
+            break;
+        }
+        let target = rem_mass.max(0.0);
+        if free_sum > 1e-12 {
+            let scale = target / free_sum;
+            for (k, x) in v.iter_mut().enumerate() {
+                if !fixed[k] {
+                    *x *= scale;
+                }
+            }
+        } else {
+            let add = target / free_cnt as f64;
+            for (k, x) in v.iter_mut().enumerate() {
+                if !fixed[k] {
+                    *x = add;
+                }
+            }
+        }
+    }
+}
+
 /// Configuration for `Chernoff-MM` with `theta`-continuation and deterministic multi-starts.
 #[derive(Clone, Debug)]
 pub struct ChernoffConfig {
@@ -96,6 +192,9 @@ pub struct ChernoffConfig {
     pub multi_starts: usize,
     /// Deterministic PRNG seed for symmetry-breaking starts.
     pub seed: u64,
+    /// Slack factor `beta` (`>= 1.0`, or `<= 0.0` to disable) for elastic multi-stream classes
+    /// (`elastic_streams >= 2`), capping per-branch split share at `min(1, beta / min(Q, K_eff))`.
+    pub elastic_slack_beta: f64,
 }
 
 impl Default for ChernoffConfig {
@@ -106,6 +205,7 @@ impl Default for ChernoffConfig {
             polish_iters: 8,
             multi_starts: 3,
             seed: 2026,
+            elastic_slack_beta: DEFAULT_ELASTIC_SLACK_BETA,
         }
     }
 }
@@ -181,6 +281,8 @@ pub struct BipartiteProblem {
     pub eligible: Vec<Vec<(usize, f64)>>,
     /// Per-class 2-counter sketch `(sum_d, sum_d2)`.
     pub sketches: Vec<FlowSketch>,
+    /// Optional per-class closed-loop elastic stream count `Q_i` (`empty` or `<= 1` = unconstrained).
+    pub elastic_streams: Vec<usize>,
 }
 
 /// Solution to a `BipartiteProblem`.
@@ -238,6 +340,39 @@ pub fn solve_bipartite_sketch(
         .map(FlowSketch::effective_count)
         .collect();
     let sum_d: Vec<f64> = prob.sketches.iter().map(|s| s.sum_d).collect();
+    if !prob.elastic_streams.is_empty() && prob.elastic_streams.len() != n {
+        return Err(LpError::InvalidInput(
+            "elastic_streams length must be empty or match num_classes",
+        ));
+    }
+    let class_caps: Vec<Option<f64>> = (0..n)
+        .map(|i| {
+            let q = prob.elastic_streams.get(i).copied().unwrap_or(1);
+            let row = &prob.eligible[i];
+            // Effective capacity-weighted fanout: sum(1/cost) / max(1/cost), falling back to K when costs=0.
+            let mut sum_rate = 0.0;
+            let mut max_rate = 0.0f64;
+            for &(_, cost) in row {
+                let rate = if cost > 1e-12 { 1.0 / cost } else { 1.0 };
+                sum_rate += rate;
+                max_rate = max_rate.max(rate);
+            }
+            let k_eff = if max_rate > 0.0 {
+                (sum_rate / max_rate).min(row.len() as f64)
+            } else {
+                row.len() as f64
+            };
+            elastic_split_cap(q, k_eff, cfg.elastic_slack_beta)
+        })
+        .collect();
+    let mut cap_ub_rows: Vec<(Vec<(usize, f64)>, f64)> = Vec::new();
+    for (i, &cap_opt) in class_caps.iter().enumerate() {
+        if let Some(alpha) = cap_opt {
+            for idx in class_offsets[i]..class_offsets[i + 1] {
+                cap_ub_rows.push((vec![(idx, 1.0)], alpha));
+            }
+        }
+    }
 
     // Solve weighted min-max LP over flattened x[0..num_e], z = z_pos - z_neg
     let solve_step_lp = |grad: &[f64], const_res: &[f64]| -> Result<Vec<f64>, LpError> {
@@ -261,13 +396,14 @@ pub fn solve_bipartite_sketch(
                 ub_entries[j].push((idx, grad[idx]));
             }
         }
-        let mut ub_rows = Vec::with_capacity(m);
+        let mut ub_rows = Vec::with_capacity(m + cap_ub_rows.len());
         for j in 0..m {
             let mut row = std::mem::take(&mut ub_entries[j]);
             row.push((z_pos, -1.0));
             row.push((z_neg, 1.0));
             ub_rows.push((row, -const_res[j]));
         }
+        ub_rows.extend(cap_ub_rows.iter().cloned());
 
         let lp_prob = LpProblem {
             num_vars: num_e + 2,
@@ -277,21 +413,11 @@ pub fn solve_bipartite_sketch(
         };
         let sol = solve_lp(&lp_prob)?;
         let mut x = sol.x[..num_e].to_vec();
-        // Renormalize each class simplex cleanly
+        // Renormalize each class simplex cleanly (respecting any elastic split cap)
         for i in 0..n {
             let start = class_offsets[i];
             let end = class_offsets[i + 1];
-            let s: f64 = x[start..end].iter().map(|v| v.max(0.0)).sum();
-            if s > 1e-12 {
-                for v in &mut x[start..end] {
-                    *v = v.max(0.0) / s;
-                }
-            } else {
-                let u = 1.0 / (end - start) as f64;
-                for v in &mut x[start..end] {
-                    *v = u;
-                }
-            }
+            project_capped_simplex(&mut x[start..end], class_caps[i]);
         }
         Ok(x)
     };
@@ -443,6 +569,7 @@ pub fn solve_bipartite_sketch(
             for idx in start..end {
                 x_arg[idx] = 0.25 * x0[idx] + if idx == best_k { 0.75 } else { 0.0 };
             }
+            project_capped_simplex(&mut x_arg[start..end], class_caps[i]);
         }
         starts.push(x_arg);
     }
@@ -451,18 +578,10 @@ pub fn solve_bipartite_sketch(
         for i in 0..n {
             let start = class_offsets[i];
             let end = class_offsets[i + 1];
-            let mut s = 0.0;
             for v in &mut xp[start..end] {
                 *v = (*v + 0.12 * rng.next_sym()).clamp(0.0, 1.0);
-                s += *v;
             }
-            if s > 1e-12 {
-                for v in &mut xp[start..end] {
-                    *v /= s;
-                }
-            } else {
-                xp[start..end].copy_from_slice(&x0[start..end]);
-            }
+            project_capped_simplex(&mut xp[start..end], class_caps[i]);
         }
         starts.push(xp);
     }
@@ -517,6 +636,34 @@ pub struct DagDemand {
     pub dst: usize,
     pub src_state: usize,
     pub sketch: FlowSketch,
+    /// Closed-loop elastic subflow parallelism `Q` (`<= 1` = open-loop or single-QP atomic class;
+    /// `Q >= 2` activates the slack split-share bound `alpha = min(1, beta / min(Q, K_eff))`).
+    pub elastic_streams: usize,
+}
+
+impl DagDemand {
+    pub const fn new(dst: usize, src_state: usize, sketch: FlowSketch) -> Self {
+        Self {
+            dst,
+            src_state,
+            sketch,
+            elastic_streams: 1,
+        }
+    }
+
+    pub const fn with_elastic_streams(
+        dst: usize,
+        src_state: usize,
+        sketch: FlowSketch,
+        elastic_streams: usize,
+    ) -> Self {
+        Self {
+            dst,
+            src_state,
+            sketch,
+            elastic_streams,
+        }
+    }
 }
 
 /// Multi-hop loop-free forwarding DAG weight-optimization problem.
@@ -542,13 +689,16 @@ pub struct DagSolution {
     pub theta_star: f64,
 }
 
+type TopStep = (usize, Vec<usize>, Vec<Option<usize>>, Vec<usize>);
+type PolishCandidate = (Vec<f64>, f64, f64, Vec<f64>, Vec<Vec<f64>>);
+
 struct DstPlan {
     n_states: usize,
     pair_ids: Vec<usize>,
     pair_dems: Vec<f64>,
     src_local_state: Vec<usize>,
     /// Topological steps: `(local_state_u, arc_indices, next_local_states_opt, active_edge_indices)`
-    steps: Vec<(usize, Vec<usize>, Vec<Option<usize>>, Vec<usize>)>,
+    steps: Vec<TopStep>,
 }
 
 /// Optimize nexthop split ratios on any loop-free multi-hop forwarding DAG via `Chernoff-MM`.
@@ -612,6 +762,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
     for d in &prob.demands {
         eq_rhs[state_to_eq[&(d.dst, d.src_state)]] += d.sketch.sum_d / total_demand;
     }
+    let state_rhs = eq_rhs.clone();
     let base_eq_rows: Vec<(Vec<(usize, f64)>, f64)> = eq_entries
         .into_iter()
         .zip(eq_rhs)
@@ -641,6 +792,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
     }
 
     let mut dst_plans: Vec<DstPlan> = Vec::with_capacity(pairs_by_dst.len());
+    let mut elastic_ub_rows: Vec<(Vec<(usize, f64)>, f64)> = Vec::new();
     for (dst, pair_ids) in pairs_by_dst {
         let st_set = &dst_states_map[&dst];
         let mut indeg: BTreeMap<usize, usize> = st_set.iter().map(|&s| (s, 0)).collect();
@@ -655,6 +807,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                 }
             }
         }
+        let orig_indeg = indeg.clone();
         let mut queue: Vec<usize> = indeg
             .iter()
             .filter_map(|(&s, &deg)| (deg == 0).then_some(s))
@@ -696,6 +849,125 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                 steps.push((uid, aids.clone(), nexts, edges));
             }
         }
+
+        // Build closed-loop elastic split-share constraints when any demand to `dst` has Q >= 2.
+        if cfg.elastic_slack_beta > 0.0
+            && pair_ids
+                .iter()
+                .any(|&pi| prob.demands[pi].elastic_streams > 1)
+        {
+            let mut sink_phys_edges = BTreeSet::new();
+            for (_uid, aids, nexts, _edges) in &steps {
+                for (k, &ai) in aids.iter().enumerate() {
+                    if nexts[k].is_none() {
+                        sink_phys_edges.insert(prob.arcs[ai].edge);
+                    }
+                }
+            }
+            let c_sink: f64 = sink_phys_edges
+                .into_iter()
+                .map(|e| prob.edge_capacities[e])
+                .sum();
+
+            let mut min_hops = vec![usize::MAX / 2; order.len()];
+            let mut dag_cap = vec![0.0f64; order.len()];
+            for (uid, aids, nexts, _edges) in steps.iter().rev() {
+                let mut mh = usize::MAX / 2;
+                for &nxt_opt in nexts {
+                    let h = match nxt_opt {
+                        None => 1,
+                        Some(nxt) => 1 + min_hops[nxt],
+                    };
+                    mh = mh.min(h);
+                }
+                min_hops[*uid] = mh;
+                let mut sum_c = 0.0;
+                for (k, &ai) in aids.iter().enumerate() {
+                    let h = match nexts[k] {
+                        None => 1,
+                        Some(nxt) => 1 + min_hops[nxt],
+                    };
+                    if h != mh {
+                        continue;
+                    }
+                    let cap_ai = prob.edge_capacities[prob.arcs[ai].edge];
+                    let eff_c = match nexts[k] {
+                        None => cap_ai,
+                        Some(nxt) => cap_ai.min(dag_cap[nxt]),
+                    };
+                    sum_c += eff_c;
+                }
+                dag_cap[*uid] = if c_sink > 0.0 {
+                    sum_c.min(c_sink)
+                } else {
+                    sum_c
+                };
+            }
+
+            let mut state_q = vec![0usize; order.len()];
+            for &pi in &pair_ids {
+                let q = prob.demands[pi].elastic_streams;
+                if q > 1 {
+                    let init = local_id[&prob.demands[pi].src_state];
+                    state_q[init] = state_q[init].max(q);
+                }
+            }
+            for (uid, aids, nexts, _edges) in &steps {
+                let q_u = state_q[*uid];
+                if q_u > 1 && aids.len() >= 2 {
+                    let mh = min_hops[*uid];
+                    let mut max_arc_c = 0.0f64;
+                    for (k, &ai) in aids.iter().enumerate() {
+                        let h = match nexts[k] {
+                            None => 1,
+                            Some(nxt) => 1 + min_hops[nxt],
+                        };
+                        if h != mh {
+                            continue;
+                        }
+                        let cap_ai = prob.edge_capacities[prob.arcs[ai].edge];
+                        let eff_c = match nexts[k] {
+                            None => cap_ai,
+                            Some(nxt) => cap_ai.min(dag_cap[nxt]),
+                        };
+                        max_arc_c = max_arc_c.max(eff_c);
+                    }
+                    let k_eff = if max_arc_c > 1e-15 {
+                        (dag_cap[*uid] / max_arc_c).min(aids.len() as f64)
+                    } else {
+                        aids.len() as f64
+                    };
+                    if let Some(alpha) = elastic_split_cap(q_u, k_eff, cfg.elastic_slack_beta) {
+                        let orig_s = order[*uid];
+                        if orig_indeg[&orig_s] == 0 {
+                            let rhs_u = state_rhs[state_to_eq[&(dst, orig_s)]];
+                            if rhs_u > 1e-15 {
+                                for &ai in aids {
+                                    elastic_ub_rows.push((vec![(ai, 1.0)], alpha * rhs_u));
+                                }
+                            }
+                        } else if aids.len() <= 8 {
+                            for k in 0..aids.len() {
+                                let row: Vec<(usize, f64)> = aids
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(j, &aj)| (aj, if j == k { 1.0 - alpha } else { -alpha }))
+                                    .collect();
+                                elastic_ub_rows.push((row, 0.0));
+                            }
+                        }
+                    }
+                }
+                if q_u > 1 {
+                    for &nxt_opt in nexts {
+                        if let Some(nxt) = nxt_opt {
+                            state_q[nxt] = state_q[nxt].max(q_u);
+                        }
+                    }
+                }
+            }
+        }
+
         dst_plans.push(DstPlan {
             n_states: order.len(),
             pair_ids,
@@ -717,23 +989,41 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
         .collect();
     let totals: Vec<f64> = prob.demands.iter().map(|d| d.sketch.sum_d).collect();
 
-    // Helper: solve conserved-flow min-max LP from sparse per-edge row coefficients
+    // Helper: solve conserved-flow min-max LP from sparse per-edge row coefficients,
+    // with optional LogSumExp softmax directional tie-breaking `edge_weights` (`sum w_e = 1`)
+    // so non-bottleneck components descend `B_theta(x)` instead of parking at Simplex plateaus.
     let solve_rows_lp = |mut ub_entries: Vec<Vec<(usize, f64)>>,
-                         const_edge: &[f64]|
+                         const_edge: &[f64],
+                         edge_weights: Option<&[f64]>|
      -> Result<(Vec<f64>, f64), LpError> {
         let z_pos = n_arcs;
         let z_neg = n_arcs + 1;
         let mut c = vec![0.0; n_arcs + 2];
-        c[z_pos] = 1.0;
-        c[z_neg] = -1.0;
+        if let Some(w_e) = edge_weights {
+            let eps = 0.05;
+            c[z_pos] = 1.0 - eps;
+            c[z_neg] = -(1.0 - eps);
+            for le in 0..n_edges {
+                let wl = eps * w_e[le];
+                if wl > 1e-18 {
+                    for &(ai, coeff) in &ub_entries[le] {
+                        c[ai] += wl * coeff;
+                    }
+                }
+            }
+        } else {
+            c[z_pos] = 1.0;
+            c[z_neg] = -1.0;
+        }
 
-        let mut ub_rows = Vec::with_capacity(n_edges);
+        let mut ub_rows = Vec::with_capacity(n_edges + elastic_ub_rows.len());
         for le in 0..n_edges {
             let mut row = std::mem::take(&mut ub_entries[le]);
             row.push((z_pos, -1.0));
             row.push((z_neg, 1.0));
             ub_rows.push((row, -const_edge[le]));
         }
+        ub_rows.extend(elastic_ub_rows.iter().cloned());
         let lp_prob = LpProblem {
             num_vars: n_arcs + 2,
             c,
@@ -752,7 +1042,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                     ub_entries[le].push((ai, grad_arc[ai]));
                 }
             }
-            solve_rows_lp(ub_entries, const_edge)
+            solve_rows_lp(ub_entries, const_edge, None)
         };
 
     // Initial flat min-max LP
@@ -951,9 +1241,20 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                 }
             }
 
-            // 3. Affine majorizer constants per edge
+            // 3. Affine majorizer constants & LogSumExp softmax tie-breaking weights per edge
             let const_edge: Vec<f64> = g_cur.iter().zip(&lin_cur).map(|(g, l)| g - l).collect();
-            solve_rows_lp(ub_entries, &const_edge).ok().map(|(x, _)| x)
+            let max_lam = g_cur
+                .iter()
+                .map(|&g| g * theta)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let mut w_edge: Vec<f64> = g_cur.iter().map(|&g| (g * theta - max_lam).exp()).collect();
+            let w_sum: f64 = w_edge.iter().sum::<f64>().max(1e-300);
+            for w in &mut w_edge {
+                *w /= w_sum;
+            }
+            solve_rows_lp(ub_entries, &const_edge, Some(&w_edge))
+                .ok()
+                .map(|(x, _)| x)
         };
 
     let run_single = |x_init: &[f64]| -> (Vec<f64>, f64, f64) {
@@ -986,7 +1287,7 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
             let Some(nxt) = mm_step(&cur_x, th, &q, &reaches) else {
                 break;
             };
-            let mut improved = false;
+            let mut best_step: Option<PolishCandidate> = None;
             for &alpha in &[1.0, 0.5, 0.25] {
                 let try_x: Vec<f64> = cur_x
                     .iter()
@@ -994,18 +1295,19 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
                     .map(|(a, b)| (1.0 - alpha) * a + alpha * b)
                     .collect();
                 let (val, new_th, nq, nr) = eval_bound(&try_x);
-                if val < best_val - 1e-7 {
-                    best_val = val;
-                    best_x = try_x.clone();
-                    cur_x = try_x;
-                    th = new_th;
-                    q = nq;
-                    reaches = nr;
-                    improved = true;
-                    break;
+                let target = best_step.as_ref().map_or(best_val - 1e-7, |s| s.1 - 1e-9);
+                if val < target {
+                    best_step = Some((try_x, val, new_th, nq, nr));
                 }
             }
-            if !improved {
+            if let Some((tx, val, new_th, nq, nr)) = best_step {
+                best_val = val;
+                best_x = tx.clone();
+                cur_x = tx;
+                th = new_th;
+                q = nq;
+                reaches = nr;
+            } else {
                 break;
             }
         }
@@ -1015,7 +1317,67 @@ pub fn solve_dag_sketch(prob: &DagProblem, cfg: &ChernoffConfig) -> Result<DagSo
     let (mut best_x, mut best_val, mut best_th) = run_single(&x0);
     let mut rng = Rng::new(cfg.seed);
 
-    for _ in 1..cfg.multi_starts {
+    if cfg.multi_starts >= 2 {
+        // Shortest-hop uniform-split start (zero Simplex LP-vertex plateau bias).
+        let mut x_uni = vec![0.0f64; n_arcs];
+        for plan in &dst_plans {
+            let mut min_h = vec![usize::MAX / 2; plan.n_states];
+            for (uid, _aids, nexts, _edges) in plan.steps.iter().rev() {
+                let mut mh = usize::MAX / 2;
+                for &nxt_opt in nexts {
+                    let h = match nxt_opt {
+                        None => 1,
+                        Some(nxt) => 1 + min_h[nxt],
+                    };
+                    mh = mh.min(h);
+                }
+                min_h[*uid] = mh;
+            }
+            let mut inflow = vec![0.0f64; plan.n_states];
+            for (si, &init_st) in plan.src_local_state.iter().enumerate() {
+                inflow[init_st] += plan.pair_dems[si] / total_demand;
+            }
+            for (uid, aids, nexts, _edges) in &plan.steps {
+                let f_u = inflow[*uid];
+                if f_u <= 1e-15 || aids.is_empty() {
+                    continue;
+                }
+                let mh = min_h[*uid];
+                let k0 = nexts
+                    .iter()
+                    .filter(|&&nxt_opt| {
+                        let h = match nxt_opt {
+                            None => 1,
+                            Some(nxt) => 1 + min_h[nxt],
+                        };
+                        h == mh
+                    })
+                    .count()
+                    .max(1);
+                let share = f_u / k0 as f64;
+                for (k, &ai) in aids.iter().enumerate() {
+                    let h = match nexts[k] {
+                        None => 1,
+                        Some(nxt) => 1 + min_h[nxt],
+                    };
+                    if h == mh {
+                        x_uni[ai] += share;
+                        if let Some(nxt) = nexts[k] {
+                            inflow[nxt] += share;
+                        }
+                    }
+                }
+            }
+        }
+        let (cx, cv, ct) = run_single(&x_uni);
+        if cv < best_val {
+            best_val = cv;
+            best_x = cx;
+            best_th = ct;
+        }
+    }
+
+    for _ in 2..cfg.multi_starts {
         let pert_grad: Vec<f64> = base_grad
             .iter()
             .map(|&g| g * (1.0 + 0.08 * rng.next_sym()))
@@ -1061,6 +1423,7 @@ mod tests {
             num_resources: 4,
             eligible,
             sketches,
+            elastic_streams: vec![],
         };
         let sol = solve_bipartite_sketch(&prob, &ChernoffConfig::default()).expect("should solve");
 
@@ -1126,26 +1489,10 @@ mod tests {
             }
         }
         let demands = vec![
-            DagDemand {
-                dst: 2,
-                src_state: 0,
-                sketch: FlowSketch::from_items(&[100.0]),
-            },
-            DagDemand {
-                dst: 2,
-                src_state: 1,
-                sketch: FlowSketch::from_items(&[100.0]),
-            },
-            DagDemand {
-                dst: 0,
-                src_state: 2,
-                sketch: FlowSketch::from_items(&[100.0]),
-            },
-            DagDemand {
-                dst: 0,
-                src_state: 3,
-                sketch: FlowSketch::from_items(&[100.0]),
-            },
+            DagDemand::new(2, 0, FlowSketch::from_items(&[100.0])),
+            DagDemand::new(2, 1, FlowSketch::from_items(&[100.0])),
+            DagDemand::new(0, 2, FlowSketch::from_items(&[100.0])),
+            DagDemand::new(0, 3, FlowSketch::from_items(&[100.0])),
         ];
         let prob = DagProblem {
             edge_capacities,
@@ -1201,12 +1548,12 @@ mod tests {
                     edge: 4,
                 },
             ],
-            demands: vec![DagDemand {
-                dst: 99,
-                src_state: 0,
+            demands: vec![DagDemand::new(
+                99,
+                0,
                 // M = 3.0, V = 3e-5 => n_eff = 300,000 (fluid regime)
-                sketch: FlowSketch::from_moments(3.0, 3e-5),
-            }],
+                FlowSketch::from_moments(3.0, 3e-5),
+            )],
         };
         let pod_sol =
             solve_dag_sketch(&pod_prob, &ChernoffConfig::default()).expect("pod dag should solve");
@@ -1261,11 +1608,7 @@ mod tests {
             edge_capacities: edge_caps.clone(),
             arcs: arcs.clone(),
             demands: (0..3usize)
-                .map(|src| DagDemand {
-                    dst: 3,
-                    src_state: src,
-                    sketch: FlowSketch::from_moments(1.0, 1e-5),
-                })
+                .map(|src| DagDemand::new(3, src, FlowSketch::from_moments(1.0, 1e-5)))
                 .collect(),
         };
         let sol_fluid = solve_dag_sketch(&fluid_clos, &ChernoffConfig::default())
@@ -1281,11 +1624,7 @@ mod tests {
             edge_capacities: edge_caps,
             arcs,
             demands: (0..3usize)
-                .map(|src| DagDemand {
-                    dst: 3,
-                    src_state: src,
-                    sketch: FlowSketch::from_items(&[1.0]),
-                })
+                .map(|src| DagDemand::new(3, src, FlowSketch::from_items(&[1.0])))
                 .collect(),
         };
         let sol_atomic = solve_dag_sketch(&atomic_clos, &ChernoffConfig::default())
@@ -1295,6 +1634,152 @@ mod tests {
             (atomic_peak - 1.0).abs() < 2e-2 && sol_atomic.chernoff_bound < 1.15,
             "atomic Chernoff-MM should separate all 3 elephants onto disjoint spines (peak ~1.0 vs WCMP 1.75), got peak={atomic_peak}, bound={}",
             sol_atomic.chernoff_bound
+        );
+    }
+
+    #[test]
+    fn elastic_multi_qp_slack_cap_prevents_single_link_collapse_and_preserves_wcmp_ratios() {
+        // 1. Shared 3-ToR x 3-Agg Fat-Tree pod with Q = 4 QPs per ToR (n_eff = 4, [25.0; 4]):
+        //    Because sibling ToRs 0, 1, 2 share Aggs 10, 11, 12 (each with egress trunk cap 1.0),
+        //    open-loop fixed-demand Chernoff-MM pins each ToR 1-to-1 onto a dedicated Agg
+        //    (max share 1.0) to eliminate cross-ToR Binomial variance — capping closed-loop
+        //    4-QP throughput at 1 ToR-Agg uplink! With `elastic_streams = 4` (`beta = 1.5`),
+        //    `alpha = 1.5 / min(4, 3) = 0.50` forbids 1-Agg collapse and staggers every ToR
+        //    across >= 2 Aggs (`max_share <= 0.50`).
+        let mut pod_arcs = Vec::new();
+        let mut pod_caps = Vec::new();
+        // Edges 0..9: ToR t (0..3) -> Agg a (0..3, state 10+a)
+        for tor in 0..3usize {
+            for agg in 0..3usize {
+                let e = pod_caps.len();
+                pod_caps.push(1.0);
+                pod_arcs.push(DagArc {
+                    dst: 99,
+                    from_state: tor,
+                    to_state: Some(10 + agg),
+                    edge: e,
+                });
+            }
+        }
+        // Edges 9..12: shared Agg egress trunks (state 10+a -> dst 99)
+        for agg in 0..3usize {
+            let e = pod_caps.len();
+            pod_caps.push(1.0);
+            pod_arcs.push(DagArc {
+                dst: 99,
+                from_state: 10 + agg,
+                to_state: None,
+                edge: e,
+            });
+        }
+        let open_prob = DagProblem {
+            edge_capacities: pod_caps.clone(),
+            arcs: pod_arcs.clone(),
+            demands: (0..3usize)
+                .map(|tor| DagDemand::new(99, tor, FlowSketch::from_items(&[25.0; 4])))
+                .collect(),
+        };
+        let sol_open =
+            solve_dag_sketch(&open_prob, &ChernoffConfig::default()).expect("open 4qp solves");
+        let open_t0: Vec<f64> = (0..3).map(|a| sol_open.arc_flows[a] * 3.0).collect();
+        let open_max = open_t0.iter().copied().fold(0.0f64, f64::max);
+        assert!(
+            open_max > 0.95,
+            "open-loop fixed-demand solver pins 4-QP ToR onto 1 Agg to avoid cross-ToR variance: {open_t0:?}"
+        );
+
+        let elastic_prob = DagProblem {
+            edge_capacities: pod_caps,
+            arcs: pod_arcs,
+            demands: (0..3usize)
+                .map(|tor| {
+                    DagDemand::with_elastic_streams(99, tor, FlowSketch::from_items(&[25.0; 4]), 4)
+                })
+                .collect(),
+        };
+        let sol_el = solve_dag_sketch(&elastic_prob, &ChernoffConfig::default())
+            .expect("elastic 4qp solves");
+        for tor in 0..3usize {
+            let shares: Vec<f64> = (0..3)
+                .map(|a| sol_el.arc_flows[tor * 3 + a] * 3.0)
+                .collect();
+            let max_s = shares.iter().copied().fold(0.0f64, f64::max);
+            let active = shares.iter().filter(|&&s| s > 0.05).count();
+            assert!(
+                max_s <= 0.50 + 1e-6 && active >= 2,
+                "elastic 4-QP ToR {tor} must use >= 2 Aggs with max share <= 0.50, got {shares:?}"
+            );
+        }
+
+        // 2. Damaged Fat-Tree k=6 pod (unit ToR-Agg links, Aggs have 1 : 3 : 3 surviving Core
+        //    links to a 3-link destination ToR): with `elastic_streams = 4` (`alpha = 0.50`),
+        //    single-Agg collapse (`1.0`) is forbidden while asymmetric WCMP `(1/7, 3/7, 3/7)`
+        //    remains feasible and recovered in the high-Q / fluid limit.
+        let mut ft6_caps = vec![1.0, 1.0, 1.0]; // ToR 0 -> Aggs 1, 2, 3
+        let mut ft6_arcs = vec![
+            DagArc {
+                dst: 99,
+                from_state: 0,
+                to_state: Some(1),
+                edge: 0,
+            },
+            DagArc {
+                dst: 99,
+                from_state: 0,
+                to_state: Some(2),
+                edge: 1,
+            },
+            DagArc {
+                dst: 99,
+                from_state: 0,
+                to_state: Some(3),
+                edge: 2,
+            },
+        ];
+        // Agg 1 has 1 Core link -> Dst Agg 10; Agg 2 has 3 Core links -> Dst Aggs 10..12;
+        // Agg 3 has 3 Core links -> Dst Aggs 10..12; Dst Aggs 10..12 have 3 unit links -> dst 99.
+        let agg_degrees = [(1usize, 1usize), (2, 3), (3, 3)];
+        for &(agg, deg) in &agg_degrees {
+            for c in 0..deg {
+                let e = ft6_caps.len();
+                ft6_caps.push(1.0);
+                ft6_arcs.push(DagArc {
+                    dst: 99,
+                    from_state: agg,
+                    to_state: Some(10 + (c % 3)),
+                    edge: e,
+                });
+            }
+        }
+        for da in 0..3usize {
+            let e = ft6_caps.len();
+            ft6_caps.push(1.0);
+            ft6_arcs.push(DagArc {
+                dst: 99,
+                from_state: 10 + da,
+                to_state: None,
+                edge: e,
+            });
+        }
+        let ft6_4qp = DagProblem {
+            edge_capacities: ft6_caps.clone(),
+            arcs: ft6_arcs.clone(),
+            demands: vec![DagDemand::with_elastic_streams(
+                99,
+                0,
+                FlowSketch::from_items(&[25.0; 4]),
+                4,
+            )],
+        };
+        let sol_ft6 =
+            solve_dag_sketch(&ft6_4qp, &ChernoffConfig::default()).expect("ft6 4qp solves");
+        let tot = sol_ft6.arc_flows[0] + sol_ft6.arc_flows[1] + sol_ft6.arc_flows[2];
+        let s0 = sol_ft6.arc_flows[0] / tot;
+        let s1 = sol_ft6.arc_flows[1] / tot;
+        let s2 = sol_ft6.arc_flows[2] / tot;
+        assert!(
+            s0.max(s1).max(s2) <= 0.50 + 1e-6 && s1 > s0 && s2 > s0,
+            "ft6 4-QP should forbid single-Agg pinning and down-weight damaged Agg 1, got ({s0:.3}, {s1:.3}, {s2:.3})"
         );
     }
 }

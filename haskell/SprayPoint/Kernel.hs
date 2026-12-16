@@ -38,6 +38,7 @@ module SprayPoint.Kernel
   , dagAction
   , verifyPointingDAG
   , refinePointingWeights
+  , planHitlessWaves
   , RouterFIB (..)
   , StepOutcome (..)
   , stepPacket
@@ -195,6 +196,26 @@ refinePointingWeights f dag = do
       in if all (\(nh, _) -> Set.member nh allowed) (NE.toList newGrp)
            then Just newGrp
            else Nothing
+
+-- | Hitless `oFIB` reverse-Kahn wave scheduler between two verified `PointingDAG`s
+-- for the same destination on active graph `g`:
+-- peels `newDag` in ascending `dagRank newDag` waves `k = 1 .. maxRank` and certifies
+-- EVERY intermediate mixed `PointingDAG` through `verifyPointingDAG`.
+planHitlessWaves :: Graph -> PointingDAG -> PointingDAG -> Maybe [PointingDAG]
+planHitlessWaves g oldDag newDag
+  | dagDest oldDag /= dagDest newDag = Nothing
+  | otherwise =
+      let dst = dagDest newDag
+          maxR = Map.foldl' max 0 (dagRanks newDag)
+          waveSet k = Map.keysSet (Map.filter (<= k) (dagRanks newDag))
+          mixAt k =
+            let uSet    = waveSet k
+                fromNew = Map.restrictKeys (dagGroups newDag) uSet
+                fromOld = Map.withoutKeys (dagGroups oldDag) uSet
+            in Map.union fromNew fromOld
+      in if maxR == 0
+           then Just [newDag]
+           else traverse (verifyPointingDAG g dst . mixAt) [1 .. maxR]
 
 -- | Per-router FIB for one destination: local hop-1 `sprayGroup` + shared verified `PointingDAG`.
 data RouterFIB = RouterFIB

@@ -52,6 +52,9 @@ pub enum EventAction {
     Reconcile {
         router: Option<Id>,
     },
+    /// Hitless reverse-Kahn wave reconciliation (`ReconcilePlan::staged_between`),
+    /// emitting one timeline `Snapshot` per wave so every intermediate state is observed.
+    ReconcileStaged,
     TrafficStart {
         flow_ids: Option<Vec<u64>>,
     },
@@ -788,6 +791,49 @@ pub fn run(scenario: &Scenario) -> Result<SimulationResult, String> {
                         None => installed = desired.clone(),
                     }
                     operations = plan.operations;
+                }
+            }
+            EventAction::ReconcileStaged => {
+                if desired_view.as_ref() != Some(&known) {
+                    match calculate(&known, &s.hosts, s.seed, &s.strategy) {
+                        Err(error) => failures.push(Failure {
+                            time: e.time,
+                            sequence: e.sequence,
+                            error,
+                        }),
+                        Ok(calculation) => {
+                            warnings.extend(calculation.warnings);
+                            desired = calculation.forwarding;
+                            desired_view = Some(known.clone());
+                        }
+                    }
+                }
+                if desired_view.as_ref() == Some(&known) {
+                    let waves = ReconcilePlan::staged_between(&installed, &desired);
+                    if !waves.is_empty() {
+                        for wave in waves {
+                            observations.before_apply(&installed, &wave);
+                            wave.apply(&mut installed)?;
+                            let (flow_results, link_utilization, metrics) =
+                                observations.observe(&s.flows, &active, &installed, s.seed)?;
+                            let value =
+                                digest("forwarding-v1", &installed).map_err(|e| e.to_string())?;
+                            forwarding_digest = Some(value.clone());
+                            timeline.push(Snapshot {
+                                time: e.time,
+                                sequence: e.sequence,
+                                forwarding_digest: value,
+                                topology_synchronized: known == physical,
+                                reconciled: desired_view.as_ref() == Some(&known)
+                                    && installed == desired,
+                                operations: wave.operations,
+                                flow_results,
+                                link_utilization,
+                                metrics,
+                            });
+                        }
+                        continue;
+                    }
                 }
             }
         }

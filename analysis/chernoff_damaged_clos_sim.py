@@ -323,7 +323,15 @@ def forward_walk(x, mcf):
     return Q, reach
 
 
-def solve_chernoff_sketch_fib(fib, pair_sketches, n_edges, rng, n_starts=3):
+def solve_chernoff_sketch_fib(
+    fib,
+    pair_sketches,
+    n_edges,
+    rng,
+    n_starts=3,
+    elastic_streams=1,
+    elastic_slack_beta=1.5,
+):
     """Optimize FIB weights using only 2-counter `(sum_d, sum_d2)` sketches (`1..=252` weights)."""
     pairs_demands = {p: sk[0] for p, sk in pair_sketches.items()}
     mcf = fib_to_mcf(fib, pairs_demands, n_edges)
@@ -341,25 +349,119 @@ def solve_chernoff_sketch_fib(fib, pair_sketches, n_edges, rng, n_starts=3):
         dtype=float,
     )
 
-    def solve_lp(grad_arc, const_edge):
+    arc_bounds = [(0.0, None)] * n_arcs + [(None, None)]
+    extra_r, extra_c, extra_v = [], [], []
+    n_extra = 0
+    if elastic_streams > 1 and elastic_slack_beta > 0.0:
+        for d, (n_st, _n_src, _p_ids, _s_dems, s_init, steps) in mcf[
+            "dst_plans"
+        ].items():
+            sink_edges = {
+                int(e_ids[k])
+                for _uid, _a_ids, n_ids, e_ids in steps
+                for k in range(len(n_ids))
+                if n_ids[k] < 0
+            }
+            c_sink = float(len(sink_edges))
+            min_hops = np.full(n_st, 10**6, dtype=int)
+            dag_cap = np.zeros(n_st, dtype=float)
+            for uid, _a_ids, n_ids, _e_ids in reversed(steps):
+                mh = min(
+                    1 if n_ids[k] < 0 else 1 + int(min_hops[n_ids[k]])
+                    for k in range(len(n_ids))
+                )
+                min_hops[uid] = mh
+                sc = sum(
+                    (1.0 if n_ids[k] < 0 else min(1.0, dag_cap[n_ids[k]]))
+                    for k in range(len(n_ids))
+                    if (1 if n_ids[k] < 0 else 1 + int(min_hops[n_ids[k]])) == mh
+                )
+                dag_cap[uid] = min(sc, c_sink) if c_sink > 0.0 else sc
+            init_set = {int(u) for u in s_init}
+            state_inflow = defaultdict(int)
+            for _uid, _a_ids, n_ids, _e_ids in steps:
+                for nxt in n_ids:
+                    if nxt >= 0:
+                        state_inflow[int(nxt)] += 1
+            state_q = np.zeros(n_st, dtype=int)
+            for u0 in init_set:
+                state_q[u0] = elastic_streams
+            for uid, a_ids, n_ids, _e_ids in steps:
+                qu = int(state_q[uid])
+                if qu > 1 and len(a_ids) >= 2:
+                    mh = int(min_hops[uid])
+                    max_ac = max(
+                        (1.0 if n_ids[k] < 0 else min(1.0, dag_cap[n_ids[k]]))
+                        for k in range(len(n_ids))
+                        if (1 if n_ids[k] < 0 else 1 + int(min_hops[n_ids[k]])) == mh
+                    )
+                    k_eff = (
+                        min(float(len(a_ids)), dag_cap[uid] / max_ac)
+                        if max_ac > 1e-12
+                        else float(len(a_ids))
+                    )
+                    denom = min(float(qu), k_eff)
+                    if denom > 1.0 + 1e-9:
+                        alpha = max(1.0, float(elastic_slack_beta)) / denom
+                        if alpha < 1.0 - 1e-9:
+                            if state_inflow[int(uid)] == 0:
+                                # Source state: sum_{a in a_ids} x_a == s_dem / total_dem
+                                src_matches = [
+                                    _s_dems[idx]
+                                    for idx, s_u in enumerate(s_init)
+                                    if int(s_u) == int(uid)
+                                ]
+                                rhs_u = float(sum(src_matches)) / total_dem
+                                for ai in a_ids:
+                                    arc_bounds[int(ai)] = (0.0, alpha * rhs_u)
+                            elif len(a_ids) <= 8:
+                                for k in range(len(a_ids)):
+                                    for j, aj in enumerate(a_ids):
+                                        extra_r.append(n_extra)
+                                        extra_c.append(int(aj))
+                                        extra_v.append(
+                                            (1.0 - alpha) if j == k else -alpha
+                                        )
+                                    n_extra += 1
+                if qu > 1:
+                    for nxt in n_ids:
+                        if nxt >= 0:
+                            state_q[int(nxt)] = max(state_q[int(nxt)], qu)
+
+    def solve_lp(grad_arc, const_edge, w_edge=None):
         c = np.zeros(n_arcs + 1)
-        c[n_arcs] = 1.0
-        ur = np.concatenate([arc_edge, np.arange(n_edges, dtype=np.int32)])
+        if w_edge is not None:
+            eps = 0.05
+            c[:n_arcs] = eps * w_edge[arc_edge] * grad_arc
+            c[n_arcs] = 1.0 - eps
+        else:
+            c[n_arcs] = 1.0
+        ur = np.concatenate(
+            [
+                arc_edge,
+                np.arange(n_edges, dtype=np.int32),
+                np.array(extra_r, dtype=np.int32) + n_edges,
+            ]
+        )
         uc = np.concatenate(
             [
                 np.arange(n_arcs, dtype=np.int32),
                 np.full(n_edges, n_arcs, dtype=np.int32),
+                np.array(extra_c, dtype=np.int32),
             ]
         )
-        uv = np.concatenate([grad_arc, np.full(n_edges, -1.0)])
-        A_ub = coo_matrix((uv, (ur, uc)), shape=(n_edges, n_arcs + 1)).tocsr()
+        uv = np.concatenate(
+            [grad_arc, np.full(n_edges, -1.0), np.array(extra_v, dtype=float)]
+        )
+        A_ub = coo_matrix((uv, (ur, uc)), shape=(n_edges + n_extra, n_arcs + 1)).tocsr()
+        b_ub = np.concatenate([-const_edge, np.zeros(n_extra, dtype=float)])
         res = linprog(
             c,
             A_ub=A_ub,
-            b_ub=-const_edge,
+            b_ub=b_ub,
             A_eq=eq,
             b_eq=rhs,
-            bounds=[(0.0, None)] * n_arcs + [(None, None)],
+            bounds=arc_bounds,
             method="highs",
         )
         return np.maximum(res.x, 0.0) if (res.success and res.x is not None) else None
@@ -394,7 +496,10 @@ def solve_chernoff_sketch_fib(fib, pair_sketches, n_edges, rng, n_starts=3):
         return float(res.fun), float(np.exp(res.x)), Q, reach
 
     def mm_step(cur_x, theta, Q, reach):
-        g_cur = cgf_eval(Q, theta) / theta
+        lam = cgf_eval(Q, theta)
+        g_cur = lam / theta
+        w_e = np.exp(lam - np.max(lam))
+        w_e /= max(float(w_e.sum()), 1e-300)
         a = theta * d_eff[:, None]
         em = np.exp(-a)
         denom = np.maximum((1.0 - Q) * em + Q, 1e-300)
@@ -418,7 +523,7 @@ def solve_chernoff_sketch_fib(fib, pair_sketches, n_edges, rng, n_starts=3):
             arc_edge, weights=grad_arc * cur_x[:-1], minlength=n_edges
         )
         const_edge = g_cur - lin_cur
-        return solve_lp(grad_arc, const_edge)
+        return solve_lp(grad_arc, const_edge, w_edge=w_e)
 
     def run_single(x_init):
         cur_x = x_init.copy()
@@ -442,19 +547,18 @@ def solve_chernoff_sketch_fib(fib, pair_sketches, n_edges, rng, n_starts=3):
             nxt = mm_step(cur_x, th, Q, reach)
             if nxt is None:
                 break
-            improved = False
+            best_step = None
             for alpha in (1.0, 0.5, 0.25):
                 try_x = (1.0 - alpha) * cur_x + alpha * nxt
                 val, new_th, tQ, tR = eval_bound(try_x)
-                if val < best_val - 1e-7:
-                    best_val = val
-                    best_x = try_x.copy()
-                    cur_x = try_x
-                    th = new_th
-                    Q, reach = tQ, tR
-                    improved = True
-                    break
-            if not improved:
+                target = best_val - 1e-7 if best_step is None else best_step[1] - 1e-9
+                if val < target:
+                    best_step = (try_x, val, new_th, tQ, tR)
+            if best_step is not None:
+                try_x, best_val, th, Q, reach = best_step
+                best_x = try_x.copy()
+                cur_x = try_x
+            else:
                 break
         return best_x, best_val
 
@@ -589,6 +693,79 @@ def flows_to_sketch(flows, noise_sigma=0.0, rng=None):
     return sk
 
 
+def eval_elastic_maxmin_mbps(
+    fib, pairs, qps_per_pair, link_mbps, n_edges, trials=300, rng=None
+):
+    """Evaluate closed-loop max-min fair aggregate goodput (Mbps) across `qps_per_pair` elastic QPs."""
+    state_cdf = {}
+    for st, hops in fib.items():
+        ws = np.array([float(h[3]) for h in hops], dtype=float)
+        ws /= ws.sum()
+        state_cdf[st] = (hops, np.cumsum(ws))
+
+    totals_mbps = np.zeros(trials, dtype=float)
+    for _t in range(trials):
+        paths = []
+        edge_qps = defaultdict(list)
+        for s, d in pairs:
+            for _q in range(qps_per_pair):
+                cur = s
+                ctx = "spray"
+                edges_used = []
+                for _step in range(12):
+                    if cur == d:
+                        break
+                    st = (d, cur, ctx)
+                    if st not in state_cdf:
+                        break
+                    hops, cdf = state_cdf[st]
+                    if len(hops) == 1:
+                        nxt_v, nxt_c, e, _ = hops[0]
+                    else:
+                        idx = min(
+                            int(np.searchsorted(cdf, rng.random())), len(hops) - 1
+                        )
+                        nxt_v, nxt_c, e, _ = hops[idx]
+                    edges_used.append(e)
+                    cur = nxt_v
+                    ctx = nxt_c
+                qid = len(paths)
+                paths.append(edges_used)
+                for e in edges_used:
+                    edge_qps[e].append(qid)
+
+        rem_cap = np.full(n_edges, float(link_mbps), dtype=float)
+        cnt = np.zeros(n_edges, dtype=int)
+        for e, qlist in edge_qps.items():
+            cnt[e] = len(qlist)
+        frozen = np.zeros(len(paths), dtype=bool)
+        rates = np.zeros(len(paths), dtype=float)
+        unfrozen_left = len(paths)
+        while unfrozen_left > 0:
+            active_e = np.where(cnt > 0)[0]
+            if active_e.size == 0:
+                break
+            shares = rem_cap[active_e] / cnt[active_e]
+            r_min = float(np.min(shares))
+            tight_edges = active_e[shares <= r_min + 1e-9]
+            to_freeze = set()
+            for e in tight_edges:
+                for qid in edge_qps[int(e)]:
+                    if not frozen[qid]:
+                        to_freeze.add(qid)
+            if not to_freeze:
+                break
+            for qid in to_freeze:
+                frozen[qid] = True
+                rates[qid] = r_min
+                unfrozen_left -= 1
+                for e in paths[qid]:
+                    rem_cap[e] = max(0.0, rem_cap[e] - r_min)
+                    cnt[e] -= 1
+        totals_mbps[_t] = float(rates.sum())
+    return float(totals_mbps.mean()), float(np.percentile(totals_mbps, 5))
+
+
 def main():
     rng = np.random.default_rng(202616)
     topos = [
@@ -659,6 +836,71 @@ def main():
                 f"{vals[3]:.1f} | **{vals[4]:.1f}** | {vals[5]:.1f} | **{gain:+.1f}%** |"
             )
         print()
+
+    print(
+        "### Closed-Loop Elastic 4-QP Permutation Goodput Ablation (Max-Min Fair Mbps)"
+    )
+    print(
+        "| Damaged Fabric (`linkRateMbps`) | `wcmp` | `spray_cap_d2` | "
+        "C17 `Ch(n_eff=1)` | `Elastic Cap (β=1.5)` | **Per-QP `Ch(n_eff=4)`** | Per-QP vs WCMP |"
+    )
+    print("| :--- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    link_rates = [25.0, 25.0, 20.0]
+    for (tname, (n_r, hosts, adj, edges, tiers)), link_mbps in zip(topos, link_rates):
+        n_edges = len(edges)
+        fib_wcmp = build_permitted_fibs(n_r, hosts, adj, tiers, "wcmp")
+        fib_cap = build_permitted_fibs(n_r, hosts, adj, tiers, "spray_spf_cap_d2")
+        n_h = len(hosts)
+        heavy_idx = {0, n_h // 4, n_h // 2, (3 * n_h) // 4}
+        perm_pairs = [(hosts[i], hosts[(i + 2) % n_h]) for i in range(n_h)]
+
+        # 1. Campaign 17 buggy sketch: 1-QP aggregated + 400 vs 100 skew on write-bulk
+        sk_c17_bug = {
+            (hosts[i], hosts[(i + 2) % n_h]): (
+                400.0 if i in heavy_idx else 100.0,
+                (400.0 if i in heavy_idx else 100.0) ** 2,
+            )
+            for i in range(n_h)
+        }
+        # 2. Per-QP 4-QP equal-volume sketch (n_eff = 4): sum_d = 100, sum_d2 = 4 * 25^2 = 2500
+        sk_4qp = {p: (100.0, 2500.0) for p in perm_pairs}
+
+        fib_ch_bug = solve_chernoff_sketch_fib(
+            fib_cap, sk_c17_bug, n_edges, rng, n_starts=2, elastic_streams=1
+        )
+        fib_ch_elastic4 = solve_chernoff_sketch_fib(
+            fib_cap,
+            sk_4qp,
+            n_edges,
+            rng,
+            n_starts=2,
+            elastic_streams=4,
+            elastic_slack_beta=1.5,
+        )
+        fib_ch_per_qp4 = solve_chernoff_sketch_fib(
+            fib_cap, sk_4qp, n_edges, rng, n_starts=2, elastic_streams=1
+        )
+
+        seed = 20261704
+        mbps = []
+        for f in (fib_wcmp, fib_cap, fib_ch_bug, fib_ch_elastic4, fib_ch_per_qp4):
+            mean_m, _p5 = eval_elastic_maxmin_mbps(
+                f,
+                perm_pairs,
+                qps_per_pair=4,
+                link_mbps=link_mbps,
+                n_edges=n_edges,
+                trials=300,
+                rng=np.random.default_rng(seed),
+            )
+            mbps.append(mean_m)
+        delta_vs_wcmp = (mbps[4] / mbps[0] - 1.0) * 100.0
+        short = tname.split(" — ")[0]
+        print(
+            f"| {short} (`{int(link_mbps)} Mbps`) | {mbps[0]:.1f} | {mbps[1]:.1f} | "
+            f"{mbps[2]:.1f} | {mbps[3]:.1f} | **{mbps[4]:.1f}** | **{delta_vs_wcmp:+.1f}%** |"
+        )
+    print()
 
 
 if __name__ == "__main__":

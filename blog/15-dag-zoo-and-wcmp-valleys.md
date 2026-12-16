@@ -25,7 +25,7 @@ Every constructor in [`PointingDag`](https://github.com/Reasonable-Solutions/spr
 | **`SrlgDiverseDag`** | Round-robin parents across fault domains | 60.3% / 47.4% | Matches uncapped `Slack1Dag` SRLG diversity at 1.60 vs. 2.48 fan-out |
 | **`DrainRankDag`** | Drained routers ranked last + hop-1 `SPRAY` filter | — | 0 / 14,880 (0.00%) transit hits on drained routers (100% local host reachability)† |
 
-*\*Uncapped `Slack1Dag` (fan-out 2.48). †During a live maintenance drain, remove `r0` from `SPRAY_TABLE` one RTT before re-ranking `POINTING_TABLE` to avoid [Part 2](02-same-fib-real-packets.md)’s asynchronous pointing-update micro-loops.*
+*\*Uncapped `Slack1Dag` (fan-out 2.48). †Live maintenance drains and DAG swaps execute hitlessly via reverse-Kahn wave staging (`ReconcilePlan::staged_between`, mechanized in [Part 17](17-closing-the-clos-loop.md)), pre-shrinking `SPRAY_TABLE` in Wave 0 and peeling `POINTING_TABLE` outward from each destination with zero transient loops or drops.*
 
 Running five non-ring constructors head-to-head against AWS `spraypoint_adp` in **Campaign 15** ([`scripts/run-sokk02-zoo.sh`](https://github.com/Reasonable-Solutions/spraypoint-at-home/blob/main/scripts/run-sokk02-zoo.sh), 70 cells across `roce-16-d6`, `roce-32-d6`, and `tcp-32-d8`):
 

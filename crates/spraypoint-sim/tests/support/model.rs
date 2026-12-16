@@ -58,9 +58,9 @@ pub fn check(scenario: &Scenario) -> Result<(), TestCaseError> {
     let mut active = BTreeSet::new();
     let mut failures = Vec::new();
     let hosts: BTreeMap<_, _> = s.hosts.iter().map(|h| (h.id, h.clone())).collect();
-    prop_assert_eq!(result.timeline.len(), s.events.len());
-    for (event, snapshot) in s.events.iter().zip(&result.timeline) {
-        let mut expected_plan = ReconcilePlan::default();
+    let mut snapshots = result.timeline.iter();
+    for event in &s.events {
+        let mut expected_plans = vec![ReconcilePlan::default()];
         match &event.action {
             EventAction::LinkState { link, up } => {
                 physical
@@ -124,8 +124,36 @@ pub fn check(scenario: &Scenario) -> Result<(), TestCaseError> {
                             &target,
                             hash(s.seed, &[event.time, event.sequence]),
                         )?;
-                        expected_plan = ReconcilePlan::between(&installed, &target);
-                        expected_plan.apply(&mut installed).map_err(failure)?;
+                        expected_plans = vec![ReconcilePlan::between(&installed, &target)];
+                    }
+                    Err(error) => {
+                        prop_assert!(
+                            matches!(s.strategy, spraypoint_core::Strategy::Spraypoint { .. }),
+                            "SPF rejected a valid generated scenario: {:?}",
+                            error
+                        );
+                        prop_assert!(
+                            matches!(error, CalculationError::Unsupported { .. }),
+                            "unexpected calculation failure: {:?}",
+                            error
+                        );
+                        failures.push(Failure {
+                            time: event.time,
+                            sequence: event.sequence,
+                            error,
+                        });
+                    }
+                }
+            }
+            EventAction::ReconcileStaged => {
+                match calculate(&known, &s.hosts, s.seed, &s.strategy) {
+                    Ok(calculation) => {
+                        desired = calculation.forwarding;
+                        successful_view = Some(known.clone());
+                        let waves = ReconcilePlan::staged_between(&installed, &desired);
+                        if !waves.is_empty() {
+                            expected_plans = waves;
+                        }
                     }
                     Err(error) => {
                         prop_assert!(
@@ -147,133 +175,144 @@ pub fn check(scenario: &Scenario) -> Result<(), TestCaseError> {
                 }
             }
         }
-        prop_assert_eq!(
-            (snapshot.time, snapshot.sequence),
-            (event.time, event.sequence)
-        );
-        prop_assert_eq!(&snapshot.operations, &expected_plan.operations);
-        prop_assert_eq!(
-            &snapshot.forwarding_digest,
-            &digest("forwarding-v1", &installed).unwrap()
-        );
-        prop_assert_eq!(snapshot.topology_synchronized, known == physical);
-        prop_assert_eq!(
-            snapshot.reconciled,
-            successful_view.as_ref() == Some(&known) && installed == desired
-        );
+        for expected_plan in expected_plans {
+            expected_plan.apply(&mut installed).map_err(failure)?;
+            let snapshot = snapshots
+                .next()
+                .ok_or_else(|| failure("missing timeline snapshot"))?;
+            prop_assert_eq!(
+                (snapshot.time, snapshot.sequence),
+                (event.time, event.sequence)
+            );
+            prop_assert_eq!(&snapshot.operations, &expected_plan.operations);
+            prop_assert_eq!(
+                &snapshot.forwarding_digest,
+                &digest("forwarding-v1", &installed).unwrap()
+            );
+            prop_assert_eq!(snapshot.topology_synchronized, known == physical);
+            prop_assert_eq!(
+                snapshot.reconciled,
+                successful_view.as_ref() == Some(&known) && installed == desired
+            );
 
-        let graph = physical.graph();
-        let active_flows: Vec<_> = s
-            .flows
-            .iter()
-            .filter(|f| active.contains(&f.flow_id))
-            .collect();
-        let expected_flows: Vec<_> = active_flows
-            .iter()
-            .map(|flow| {
-                let src = &hosts[&flow.src];
-                let dst = &hosts[&flow.dst];
-                let reachable = graph.host_up(src)
-                    && graph.host_up(dst)
-                    && graph.distances([src.router]).contains_key(&dst.router);
-                trace_flow(&graph, &hosts, &installed, s.seed, flow, reachable)
-            })
-            .collect();
-        prop_assert_eq!(&*snapshot.flow_results, &expected_flows);
-        let mut loads = BTreeMap::new();
-        for link in &physical.links {
-            let a = graph.interfaces[&link.a].router;
-            let b = graph.interfaces[&link.b].router;
-            for (from, to) in [(a, b), (b, a)] {
-                loads.insert((link.id, from, to), (0u64, link.capacity));
-            }
-        }
-        let mut offered = 0;
-        let mut delivered = 0;
-        let mut dropped = 0;
-        let mut looped = 0;
-        let mut delivered_hops = Vec::new();
-        for (flow, traced) in active_flows.iter().zip(&expected_flows) {
-            offered += flow.demand;
-            match traced.outcome {
-                Outcome::Delivered => {
-                    delivered += flow.demand;
-                    delivered_hops.push(traced.hop_count);
-                }
-                Outcome::Looped { .. } => looped += flow.demand,
-                _ => dropped += flow.demand,
-            }
-            if snapshot.reconciled && snapshot.topology_synchronized {
-                prop_assert!(!traced.physically_reachable || traced.outcome == Outcome::Delivered);
-            }
-            for hop in &traced.path {
-                loads.get_mut(&(hop.link, hop.router, hop.next)).unwrap().0 += flow.demand;
-            }
-        }
-        prop_assert_eq!(snapshot.link_utilization.len(), loads.len());
-        for load in &snapshot.link_utilization {
-            prop_assert_eq!(
-                (load.demand, load.capacity),
-                loads[&(load.link, load.from, load.to)]
-            );
-        }
-        let metrics = &snapshot.metrics;
-        prop_assert_eq!(
-            (
-                metrics.offered_demand,
-                metrics.delivered_demand,
-                metrics.dropped_demand,
-                metrics.looped_demand
-            ),
-            (offered, delivered, dropped, looped)
-        );
-        delivered_hops.sort_unstable();
-        prop_assert_eq!(&metrics.delivered_hops, &delivered_hops);
-        let pairs: BTreeSet<_> = active_flows.iter().map(|f| (f.src, f.dst)).collect();
-        prop_assert_eq!(metrics.diversity.len(), pairs.len());
-        for (&(src, dst), diversity) in pairs.iter().zip(&metrics.diversity) {
-            let paths: BTreeSet<Vec<_>> = active_flows
+            let graph = physical.graph();
+            let active_flows: Vec<_> = s
+                .flows
                 .iter()
-                .zip(&expected_flows)
-                .filter(|(f, r)| (f.src, f.dst) == (src, dst) && r.outcome == Outcome::Delivered)
-                .map(|(_, r)| r.path.iter().map(|h| (h.link, h.router, h.next)).collect())
+                .filter(|f| active.contains(&f.flow_id))
                 .collect();
-            let first_hops: BTreeSet<_> = paths.iter().filter_map(|p| p.first()).collect();
-            let exposed = match installed.routers.get(&hosts[&src].router) {
-                Some(fib) => match fib.lookup(Context::Spray, hosts[&dst].address) {
-                    Some(Entry {
-                        action: Action::Group { id },
-                        ..
-                    }) => fib.groups.get(id).map_or(0, |group| group.len()),
-                    _ => 0,
-                },
-                None => 0,
-            };
-            prop_assert_eq!(
-                diversity,
-                &Diversity {
-                    src,
-                    dst,
-                    sampled_paths: paths.len(),
-                    sampled_first_hops: first_hops.len(),
-                    exposed_first_hops: exposed,
+            let expected_flows: Vec<_> = active_flows
+                .iter()
+                .map(|flow| {
+                    let src = &hosts[&flow.src];
+                    let dst = &hosts[&flow.dst];
+                    let reachable = graph.host_up(src)
+                        && graph.host_up(dst)
+                        && graph.distances([src.router]).contains_key(&dst.router);
+                    trace_flow(&graph, &hosts, &installed, s.seed, flow, reachable)
+                })
+                .collect();
+            prop_assert_eq!(&*snapshot.flow_results, &expected_flows);
+            let mut loads = BTreeMap::new();
+            for link in &physical.links {
+                let a = graph.interfaces[&link.a].router;
+                let b = graph.interfaces[&link.b].router;
+                for (from, to) in [(a, b), (b, a)] {
+                    loads.insert((link.id, from, to), (0u64, link.capacity));
                 }
+            }
+            let mut offered = 0;
+            let mut delivered = 0;
+            let mut dropped = 0;
+            let mut looped = 0;
+            let mut delivered_hops = Vec::new();
+            for (flow, traced) in active_flows.iter().zip(&expected_flows) {
+                offered += flow.demand;
+                match traced.outcome {
+                    Outcome::Delivered => {
+                        delivered += flow.demand;
+                        delivered_hops.push(traced.hop_count);
+                    }
+                    Outcome::Looped { .. } => looped += flow.demand,
+                    _ => dropped += flow.demand,
+                }
+                if snapshot.reconciled && snapshot.topology_synchronized {
+                    prop_assert!(
+                        !traced.physically_reachable || traced.outcome == Outcome::Delivered
+                    );
+                }
+                for hop in &traced.path {
+                    loads.get_mut(&(hop.link, hop.router, hop.next)).unwrap().0 += flow.demand;
+                }
+            }
+            prop_assert_eq!(snapshot.link_utilization.len(), loads.len());
+            for load in &snapshot.link_utilization {
+                prop_assert_eq!(
+                    (load.demand, load.capacity),
+                    loads[&(load.link, load.from, load.to)]
+                );
+            }
+            let metrics = &snapshot.metrics;
+            prop_assert_eq!(
+                (
+                    metrics.offered_demand,
+                    metrics.delivered_demand,
+                    metrics.dropped_demand,
+                    metrics.looped_demand
+                ),
+                (offered, delivered, dropped, looped)
+            );
+            delivered_hops.sort_unstable();
+            prop_assert_eq!(&metrics.delivered_hops, &delivered_hops);
+            let pairs: BTreeSet<_> = active_flows.iter().map(|f| (f.src, f.dst)).collect();
+            prop_assert_eq!(metrics.diversity.len(), pairs.len());
+            for (&(src, dst), diversity) in pairs.iter().zip(&metrics.diversity) {
+                let paths: BTreeSet<Vec<_>> = active_flows
+                    .iter()
+                    .zip(&expected_flows)
+                    .filter(|(f, r)| {
+                        (f.src, f.dst) == (src, dst) && r.outcome == Outcome::Delivered
+                    })
+                    .map(|(_, r)| r.path.iter().map(|h| (h.link, h.router, h.next)).collect())
+                    .collect();
+                let first_hops: BTreeSet<_> = paths.iter().filter_map(|p| p.first()).collect();
+                let exposed = match installed.routers.get(&hosts[&src].router) {
+                    Some(fib) => match fib.lookup(Context::Spray, hosts[&dst].address) {
+                        Some(Entry {
+                            action: Action::Group { id },
+                            ..
+                        }) => fib.groups.get(id).map_or(0, |group| group.len()),
+                        _ => 0,
+                    },
+                    None => 0,
+                };
+                prop_assert_eq!(
+                    diversity,
+                    &Diversity {
+                        src,
+                        dst,
+                        sampled_paths: paths.len(),
+                        sampled_first_hops: first_hops.len(),
+                        exposed_first_hops: exposed,
+                    }
+                );
+            }
+            let ratio = &metrics.max_link_utilization;
+            prop_assert!(ratio.denominator > 0);
+            prop_assert!(loads
+                .values()
+                .all(|&(d, c)| d as u128 * ratio.denominator as u128
+                    <= ratio.numerator as u128 * c as u128));
+            prop_assert!(
+                ratio.numerator == 0
+                    || loads
+                        .values()
+                        .any(|&(d, c)| d as u128 * ratio.denominator as u128
+                            == ratio.numerator as u128 * c as u128)
             );
         }
-        let ratio = &metrics.max_link_utilization;
-        prop_assert!(ratio.denominator > 0);
-        prop_assert!(loads
-            .values()
-            .all(|&(d, c)| d as u128 * ratio.denominator as u128
-                <= ratio.numerator as u128 * c as u128));
-        prop_assert!(
-            ratio.numerator == 0
-                || loads
-                    .values()
-                    .any(|&(d, c)| d as u128 * ratio.denominator as u128
-                        == ratio.numerator as u128 * c as u128)
-        );
     }
+    prop_assert!(snapshots.next().is_none());
     prop_assert_eq!(&result.failures, &failures);
     prop_assert_eq!(&result.final_topology, &physical);
     prop_assert_eq!(&result.final_known_topology, &known);

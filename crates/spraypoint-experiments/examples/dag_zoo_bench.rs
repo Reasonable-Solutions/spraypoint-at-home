@@ -342,7 +342,17 @@ fn dim3_matched_h_showdown() -> Result<(), String> {
         decay: 4,
         prune_subquantum: true,
     };
-    let specs: &[(&str, u32, u32, usize, usize, Option<usize>, &str, &[u64])] = &[
+    type BenchSpec<'a> = (
+        &'a str,
+        u32,
+        u32,
+        usize,
+        usize,
+        Option<usize>,
+        &'a str,
+        &'a [u64],
+    );
+    let specs: &[BenchSpec<'_>] = &[
         (
             "regular(128,8) h=2 perm-16",
             128,

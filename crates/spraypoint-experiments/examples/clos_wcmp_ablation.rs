@@ -222,6 +222,7 @@ fn build_wcmp_updown(
 ///     downstream pointing capacity, recovering WCMP at every tier!).
 ///   - In `SPRAY_TABLE`: hop-1 spray over ALL neighbors `v` weighted by
 ///     `cap_dag(v, t) * decay^(-delta(v, t))` (with optional valley suppression when decay is high).
+///
 /// Works on EVERY connected graph (Clos, Fat-Tree, expanders) with ZERO tier metadata!
 fn build_spray_spf_capacity_decay(
     topo: &Topology,
@@ -441,7 +442,7 @@ fn build_spray_spf_capacity_decay(
             .map(|(id, fib)| (id, Shared::from(fib)))
             .collect(),
     };
-    validate_forwarding(topo, hosts, &state).map_err(|e| format!("{e}"))?;
+    validate_forwarding(topo, hosts, &state).map_err(|e| e.to_string())?;
     Ok(state)
 }
 
