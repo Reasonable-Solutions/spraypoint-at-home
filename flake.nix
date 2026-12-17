@@ -154,6 +154,8 @@
             '';
         paper-hotnets = mkPaper "hotnets-anon" "hotnets";
         paper-preprint = mkPaper "preprint" "preprint";
+        paper-b-anon = mkPaper "paper-b-anon" "paper-b-anon";
+        paper-b = mkPaper "paper-b" "paper-b";
         paper-chernoff-primer = mkPaper "chernoff-mm-primer" "chernoff-primer";
         paper-routing-primer = mkPaper "routing-primer" "routing-primer";
       in
@@ -185,6 +187,8 @@
             haskell-alacarte
             paper-hotnets
             paper-preprint
+            paper-b-anon
+            paper-b
             paper-chernoff-primer
             paper-routing-primer
             ;
@@ -3072,6 +3076,8 @@
             haskell-alacarte
             paper-hotnets
             paper-preprint
+            paper-b-anon
+            paper-b
             paper-chernoff-primer
             paper-routing-primer
             ;

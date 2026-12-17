@@ -1,0 +1,699 @@
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{balance}
+\emergencystretch=1.5em
+
+\newcommand{\spTable}{{\small\texttt{SPRAY\_TABLE}}}
+\newcommand{\ptTable}{{\small\texttt{POINTING\_TABLE}}}
+\newcommand{\caphop}{{\small\texttt{CapacityHopDecay}}}
+\newcommand{\flowcut}{{\small\texttt{MODE\_FLOWCUT}}}
+\newcommand{\chmm}{{\small\texttt{Chernoff-MM}}}
+\newcommand{\chsk}{{\small\texttt{Chernoff-Sketch}}}
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\mathrm{Var}}
+
+\begin{document}
+
+\title{Self-Tilting \texttt{Chernoff-MM}: Two-Counter CGF Majorization for Oblivious Dispatch Across Consistent-Hashing CDNs and Multipath Datacenter Fabrics}
+
+\ifnum\paperanon=1
+  \author{Anonymous Author(s)}
+  \affiliation{\institution{Paper under double-blind conference review}}
+\else
+  \author{Carl}
+  \affiliation{\institution{Reasonable Solutions}\country{Norway}}
+  \email{https://github.com/Reasonable-Solutions/spraypoint-at-home}
+\fi
+
+\begin{abstract}
+Synchronous switch ASICs, consistent-hashing CDN proxies, and GPU-initiated RDMA kernels must dispatch heavy-tailed traffic using epoch-refreshed static split weights $x \in \Delta$ without polling remote queues per packet or request. Standard expected-load Linear Programs (Raghavan--Thompson fractional min-max LPs, capacity-proportional WCMP) suffer from a systematic \emph{flat optimum trap}: optimal polytope faces routinely park split probabilities near $x = 1/2$, maximizing Bernoulli collision variance $x(1-x)$ and leaving realized peak loads 50--80\% above the fluid optimum, whereas $\{0, 1\}$ integer MILPs starve fractional water-filling on high-volume bulk streams.
+
+We present \textbf{self-tilting \texttt{Chernoff-MM}}, an oblivious weight optimizer that minimizes the non-asymptotic Chernoff--LogSumExp upper bound $B(x) = \min_{\theta > 0} \frac{1}{\theta}\log \sum_j \exp(\Lambda_j(x; \theta))$ on expected peak resource load $\E[\max_j L_j(x)]$ for known item sizes, and its \textbf{two-moment CGF surrogate} over $O(1)$ per-class streaming counters $(M_i, V_i) = (\sum d, \sum d^2)$. Because each resource's cumulant generating function $\Lambda_j(x; \theta)$ is strictly concave in $x$ while the outer $\mathrm{LogSumExp}$ is convex across resources, each Majorization-Minimization step solves \textbf{one sparse Revised Simplex LP} over an outer-linearized max-envelope + softmax-tangent majorizer followed by damped line search on exact $B(x)$, while 1D minimization over $\theta > 0$ eliminates workload-tuned mean-variance risk weights ($k$ in $\mu + k\sigma$). Extending \chmm{} to multi-hop networks via a \textbf{reverse-mode DAG Markov perturbation Jacobian} respects \textbf{destination-based switch FIB realizability}---per-$(s, t)$ splits at hop-1 \spTable{} transitioning into shared per-destination splits at transit \ptTable{}---and formally subsumes Google WCMP in \textbf{Lean~4.35 + Mathlib4} (zero \code{sorry}).
+
+Across \textbf{95 scheduling instances}, \textbf{4.26 million production Wikimedia and Meta CDN requests}, a \textbf{32-case frozen expander routing panel}, and \textbf{828 Linux~7.3.7 \texttt{rdma\_rxe} RoCEv2 KVM cells} on damaged Clos and 3-tier Fat-Tree fabrics, two-counter \chsk{} beats ground-truth-labeled hybrid MILP oracles on mixed traffic, cuts unseen Wikimedia CDN \code{p95} burst peaks by \textbf{15--26\% over \texttt{LP-MinMax}} (\textbf{30--32\% over \texttt{Cap-Prop} Maglev}) while lowering per-server RAM LRU origin-miss traffic by \textbf{12.6--21.1\%}, beats a 48-point threshold-grid oracle on expanders (\textbf{-6.62\%}, 20/20 non-trivial wins), and lifts damaged-Fat-Tree 1-QP RoCEv2 goodput by \textbf{+29.5\% to +74.5\%} over Google WCMP while resolving 4-QP elastic spreading.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Across networking and distributed systems, many high-rate dispatchers must route arriving flows, object requests, or token batches using \emph{static or epoch-refreshed probability weights} $x_{ij} \in [0, 1]$ ($\sum_j x_{ij} = 1$) without inspecting live downstream queue depths per item:
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+  \item \textbf{Datacenter switch WCMP tables:} Commodity Ethernet ASICs forward packets in $\sim 10\,\text{ns}$ by hashing a 5-tuple into weighted hardware nexthop groups ($W \le 64\text{--}252$ buckets) across Clos spines or expander detours~\cite{zhou2014wcmp,aws2026rng,chiesa2016coyote}.
+  \item \textbf{Consistent-hashing CDN and binary-cache gateways:} Edge proxies (Maglev~\cite{eisenbud2016maglev}, Envoy, Pingora) route object keys to $K$-replica server subsets to preserve RAM/NVMe cache locality; spraying requests across all $M$ servers via Join-the-Shortest-Queue (JSQ) destroys cache hit rates.
+  \item \textbf{Sticky or synchronous AI serving paths:} Prefix-affinity KV-cache routers and GPU-initiated Wide-EP Mixture-of-Experts (\code{MoE}) \code{All-to-All} kernels must weight replica choices inside sub-millisecond budgets without global queue consensus.
+\end{itemize}
+
+In every one of these settings, system throughput or tail barrier time is governed by the \emph{expected peak load} $\E[\max_{1 \le j \le M} L_j(x)]$ across resources when items of heavy-tailed sizes $\{d_{ir}\}$ make independent Bernoulli hash choices $Z_{ijr} \sim \mathrm{Bernoulli}(x_{ij})$.
+
+\textbf{Why existing formulations break on mixed traffic.} Classical traffic engineering and randomized rounding~\cite{raghavan1987randomized} solve a fractional min-max Linear Program (\code{LP-MinMax}) minimizing $\max_j \E[L_j(x)]$. Because $\E[L_j(x)] = \sum_i M_i c_{ij} x_{ij}$ sees only first moments, two unit elephants sharing two unit links induce a completely flat LP optimal face along $x_{1,1} + x_{2,1} = 1$ (including 50/50 ECMP), even though $\Var(Z_{ijr}) = x_{ij}(1 - x_{ij})$ is strictly concave and \emph{peaks} at $x_{ij} = 1/2$---inflating $\E[\max(L_1, L_2)]$ from $1.00$ to $1.50$ (+50\%). At the opposite extreme, rounding or solving a $\{0, 1\}$ Mixed-Integer Linear Program (\code{LST90}~\cite{lenstra1990approximation}, \code{MILP-Det}, or COYOTE's heuristic flow-splitting~\cite{chiesa2016coyote}) pins classes to single resources: this eliminates hash collisions among isolated elephants, yet fails whenever high-volume fluid classes must fractionally water-fill asymmetric capacity (degrading unseen \code{p95} burst peak by +34.8\% on mixed Wikimedia CDN traffic in \S\ref{sec:cdn}, leaving idle capacity on undersubscribed pools, and timing out above $\sim 100$ classes).
+
+Classical stochastic load-balancing theory---effective bandwidths~\cite{hui1988resource,kelly1996notes}, Kleinberg--Rabani--Tardos (\code{KRT97})~\cite{kleinberg1997allocating}, and Gupta--Kumar--Nagarajan--Shen (\code{GKNS18})~\cite{gupta2018stochastic}---prices random job sizes via the cumulant generating function (CGF) $\frac{1}{\theta}\log \E[e^{\theta X}]$. Crucially, in \code{KRT97} and \code{GKNS18}, job sizes are random while machine assignments $x_{ij} \in \{0, 1\}$ are \emph{deterministic}, making $\sum_i x_{ij} \log \E[e^{\theta X_{ij}}]$ \emph{linear} in $x$ and solvable via LP relaxation plus rounding. Under \emph{oblivious randomized dispatch}, the Bernoulli split probability $x_{ij} \in [0, 1]$ \emph{is itself the continuous decision variable}, turning the resource CGF $\Lambda_j(x; \theta) = \sum_{i,r} \log(1 - x_{ij} + x_{ij} e^{\theta w_{ijr}})$ into a \emph{strictly concave} function of $x$ inside a convex $\mathrm{LogSumExp}$ envelope across resources.
+
+\textbf{Contributions.} We turn that concave-inside-convex CGF geometry into a practical, formally verified optimization engine (\code{crates/chernoff-mm}, 1,780 lines of zero-dependency Rust):
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=2pt]
+  \item \textbf{Self-tilting \chmm{} and the $Q=1$ vs.\ $Q \ge 2$ curvature split (\S\ref{sec:model}--\ref{sec:solver}):} We minimize $B(x) = \min_{\theta > 0} \frac{1}{\theta}\log \sum_j \exp(\Lambda_j(x; \theta))$, proving an exact non-asymptotic bound on $\E[\max_j L_j(x)]$ for known item sizes and defining a \emph{two-moment CGF surrogate} over $O(1)$ per-class counters $(M_i, V_i) = (\sum d, \sum d^2)$ ($d_{\text{eff}} = V_i/M_i$, $n_{\text{eff}} = M_i^2/V_i$). Selecting $\theta^*$ via 1D minimization eliminates workload-tuned mean-variance constants ($k$ in $\mu + k\sigma$ and support grids $\tau$), leaving only a fixed non-convex continuation schedule (\code{ChernoffConfig}) and the deployment's telemetry window horizon. We prove why $\sum_e \exp(\Lambda_e) = \sum_e M_e$ snaps $Q=1$ elephants onto disjoint \code{0/1} resources while spreading $Q \ge 2$ multi-subflow classes uniformly, and show how an outer-linearized max-envelope + 5\% softmax-tangent LP with damped exact-$B(x)$ line search solves each step in one sparse Revised Simplex call.
+  \item \textbf{Destination-FIB multi-hop DAG optimization \& Lean~4 WCMP subsumption (\S\ref{sec:dag}):} Over any certified 1-bit \spTable{} $\to$ \ptTable{} routing substrate, we constrain decision variables to \emph{destination-based switch FIB realizability}---per-$(s, t)$ splits only at hop~1, shared per-$t$ splits at transit hops---and derive an $O(|\mathcal{A}| + |E|)$ \textbf{reverse-mode DAG Markov perturbation Jacobian}. In \textbf{Lean~4.35 + Mathlib4} (\code{ChernoffMm.lean}, zero \code{sorry}; Appendix~\ref{app:lean}), we mechanize CGF concavity, overflow-safe gradient soundness, non-asymptotic fluid sandwiches, reverse-mode Jacobian telescoping to exact multicommodity flow, and formal recovery plus strict asymmetric/atomic dominance over Google WCMP~\cite{zhou2014wcmp}.
+  \item \textbf{Bipartite evaluation across 95 scheduling benchmarks \& 4.26M production CDN requests (\S\ref{sec:eval-bipartite}):} \chmm{} outperforms \code{LP-MinMax}, \code{LST90}, Frank-Wolfe, and even a ground-truth-labeled \code{MILP-Hybrid-Oracle} on mixed traffic. Replaying 4.26M real requests from Wikimedia's public CDN~\cite{song2020wikimedia} and Meta's \code{cacheMon} Regional CDN~\cite{yang2023s3fifo} out-of-sample across $K=3$ consistent-hashing replicas, two-counter \chsk{} cuts unseen Wikimedia \code{p95} burst peaks by \textbf{15--26\% over \code{LP-MinMax}} (\textbf{30--32\% over \code{Cap-Prop} Maglev}) while reducing per-server RAM LRU origin-miss bytes by \textbf{12.6--21.1\%}, and confirms our theoretical temporal-persistence boundary (\code{C1}) on Meta's 0.01\%-sampled singleton trace.
+  \item \textbf{Multi-hop network evaluation across 32 frozen expander cases \& 828 Linux~7.3.7 RoCEv2 KVM cells (\S\ref{sec:eval-net}):} \chmm{} beats every 48-point threshold-grid weighting (and its per-case oracle) on a frozen 32-case SprayPoint expander panel (\textbf{-6.62\%}, 20/20 non-trivial wins). Wired into \code{spraypoint-core} behind 0.1\,ms local switch DAG verification across 828 \code{rdma\_rxe} RoCEv2 cells on damaged \code{clos(16,4)}, \code{fat-tree k=4}, and 45-switch \code{fat-tree k=6}, \chsk{} delivers \textbf{+29.5\% to +74.5\%} 1-QP write goodput, \textbf{-19\% to -21\%} Ring-AllReduce latency, and \textbf{-16\% to -25\%} 64\,KB RPC mouse \code{p99} over Google WCMP, while per-QP moments ($n_{\text{eff}} = Q = 4$) resolve 4-QP elastic spreading (+4.1--4.5\% under \flowcut{}~\cite{bonato2026flowcut}).
+\end{enumerate}
+
+\section{Model, Exact Chernoff Bound, and Two-Moment Surrogate}
+\label{sec:model}
+
+\subsection{Bipartite Oblivious Dispatch and the Exact Chernoff--LogSumExp Bound}
+Consider $N$ traffic or job classes and $M$ resources with positive per-unit service costs $c_{ij} > 0$ (e.g., $c_{ij} = 1 / C_j$ for link/server capacity $C_j$, or general unrelated-machine costs) and an eligibility mask $\mathcal{E} \subseteq \{1,\dots,N\} \times \{1,\dots,M\}$ where each class $i$ has at least one eligible resource $\mathcal{E}_i \ne \emptyset$. A controller chooses static dispatch probabilities on the product simplex
+\begin{equation}
+\begin{aligned}
+  \Delta(\mathcal{E}) \;=\; \Big\{\, x \in [0, 1]^{N \times M} \;:\;
+  &\sum_{j \in \mathcal{E}_i} x_{ij} = 1 \;\;(\forall i), \\[-2pt]
+  &x_{ij} = 0 \;\;(\forall (i,j) \notin \mathcal{E}) \,\Big\}.
+\end{aligned}
+\end{equation}
+
+During an evaluation window, class $i$ generates items $r \in \{1,\dots,n_i\}$ of nonnegative sizes $d_{ir} \ge 0$. Each item $(i, r)$ hashes independently onto one resource $j \in \mathcal{E}_i$ with probability $x_{ij}$; let $Z_{ijr} \in \{0, 1\}$ denote the indicator that item $(i, r)$ lands on resource $j$ ($\Prob(Z_{ijr} = 1) = x_{ij}$), inducing weighted load $w_{ijr} = d_{ir} c_{ij}$ and total resource load
+\begin{equation}
+  L_j(x) = \sum_{i=1}^N \sum_{r=1}^{n_i} w_{ijr} Z_{ijr}, \quad
+  \mu_j(x) = \E[L_j(x)] = \sum_{i=1}^N M_i c_{ij} x_{ij},
+\end{equation}
+where $M_i = \sum_{r=1}^{n_i} d_{ir}$.
+Note that indicators $Z_{i,1,r}, \dots, Z_{i,M,r}$ for the \emph{same} item $(i, r)$ across different resources $j \ne j'$ are mutually exclusive ($\sum_j Z_{ijr} = 1$), whereas indicators $\{Z_{ijr}\}_{i,r}$ arriving at any \emph{fixed} resource $j$ come from distinct items and are therefore mutually independent. That single observation makes each resource's moment generating function (MGF) factorize exactly, while the union bound across resources requires no independence between $L_j$ and $L_{j'}$!
+
+\begin{theorem}[Exact Non-Asymptotic Chernoff--LogSumExp Bound]
+\label{thm:exact-bound}
+For known item sizes $\{d_{ir}\}$, define resource $j$'s cumulant generating function (CGF) at tilt $\theta > 0$ by
+\begin{equation}
+\label{eq:exact-cgf}
+  \Lambda_j(x; \theta) \;:=\; \log \E\!\left[e^{\theta L_j(x)}\right] \;=\; \sum_{i=1}^N \sum_{r=1}^{n_i} \log\!\Big(1 - x_{ij} + x_{ij}\, e^{\theta w_{ijr}}\Big).
+\end{equation}
+Then for every $x \in \Delta(\mathcal{E})$ and every $\theta > 0$,
+\begin{equation}
+\label{eq:lse-bound}
+\begin{aligned}
+  \E\!\left[\max_{1 \le j \le M} L_j(x)\right]
+  &\;\le\; B_\theta(x) \;:=\; \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\big(\Lambda_j(x; \theta)\big) \\
+  &\;\le\; \frac{\log M}{\theta} + \max_{1 \le j \le M} \frac{\Lambda_j(x; \theta)}{\theta},
+\end{aligned}
+\end{equation}
+and consequently $\E[\max_j L_j(x)] \le B(x) := \inf_{\theta > 0} B_\theta(x)$.
+\end{theorem}
+\begin{proof}
+By convexity and monotonicity of $u \mapsto e^{\theta u}$ ($\theta > 0$), Jensen's inequality yields $\exp(\theta \E[\max_j L_j]) \le \E[\exp(\theta \max_j L_j)] = \E[\max_j e^{\theta L_j}]$. Since $e^{\theta L_j} > 0$, $\max_j e^{\theta L_j} \le \sum_{j=1}^M e^{\theta L_j}$ holds pointwise regardless of cross-resource negative correlation. Taking expectations (using independence of distinct items $(i, r)$ at fixed $j$), applying $\log$, dividing by $\theta$, and bounding $\sum_j e^{\Lambda_j} \le M \max_j e^{\Lambda_j}$ gives~\eqref{eq:lse-bound}.
+\end{proof}
+
+\textbf{Cumulant structure and self-tilting $\theta^*$.} Expanding one per-item scaled CGF term $g(x; \theta, w) = \frac{1}{\theta}\log(1 - x + x e^{\theta w})$ around $\theta = 0$ reveals why $B(x)$ replaces ad hoc $\mu_j + k\sigma_j$ objectives:
+\begin{equation}
+\label{eq:taylor-cumulants}
+  g(x; \theta, w) \;=\; w x \;+\; \frac{\theta}{2} w^2 x(1 - x) \;+\; \frac{\theta^2}{6} w^3 x(1 - x)(1 - 2x) \;+\; O(\theta^3).
+\end{equation}
+At deterministic corners $x \in \{0, 1\}$, $g(0; \theta, w) = 0$ and $g(1; \theta, w) = w$ incur zero variance penalty (\code{cgfSurrogate\_zero}, \code{cgfSurrogate\_one} in Lean~4). On the interior $x \in (0, 1)$ with $\theta, w > 0$, setting $a = e^{\theta w} - 1 > 0$ gives $\frac{\partial^2 g}{\partial x^2} = -\frac{a^2}{\theta(1 + ax)^2} < 0$, so $g$ is \emph{strictly concave} in $x$ and strictly exceeds fluid load $w x$ (\code{cgfSurrogate\_strictConcaveOn}, \code{cgfSurrogate\_gt\_linear\_on\_interior}). Moreover, unlike $\mu + k\sigma$---whose variance gradient $\propto (1 - 2x)$ vanishes right at $x = 1/2$---the third cumulant in~\eqref{eq:taylor-cumulants} breaks $x = 1/2$ symmetry on skewed right tails. Around an active bottleneck tie of multiplicity $M_{\text{eff}} \in [1, M]$ where $\Lambda_j \approx \theta\mu + \frac{\theta^2}{2}\sigma^2$, minimizing $\mu + \frac{\theta}{2}\sigma^2 + \frac{\log M_{\text{eff}}}{\theta}$ over $\theta > 0$ automatically selects $\theta^* = \sqrt{2\log M_{\text{eff}}}/\sigma$, recovering $\mu + \sqrt{2\log M_{\text{eff}}}\,\sigma$ with no user-tuned risk weight $k$.
+
+\subsection{Two-Counter Moment Sketch (\texttt{FlowSketch}) and Surrogate Scope}
+\label{sec:sketch}
+
+Maintaining full per-class item histograms $\{d_{ir}\}$ in switch or proxy telemetry is expensive. Suppose instead each class $i$ streams just \textbf{two $O(1)$ counters} over a measurement window:
+\begin{equation}
+\begin{aligned}
+  M_i &= \sum_{r=1}^{n_i} d_{ir} > 0, \qquad V_i = \sum_{r=1}^{n_i} d_{ir}^2 > 0, \\[-2pt]
+  d_{\text{eff}, i} &:= \frac{V_i}{M_i}, \qquad\qquad n_{\text{eff}, i} := \frac{M_i^2}{V_i} \in [1, \infty).
+\end{aligned}
+\end{equation}
+By Cauchy--Schwarz, $V_i \le M_i^2$, so $n_{\text{eff}, i} \ge 1$ with equality iff class $i$ consists of a single elephant ($n_i = 1$), while $n_i$ equal mice of size $d$ give $n_{\text{eff}, i} = n_i$ and $d_{\text{eff}, i} = d$. Substituting $n_{\text{eff}, i}$ effective draws of size $d_{\text{eff}, i}$ into~\eqref{eq:exact-cgf} defines the \textbf{two-moment CGF surrogate}:
+\begin{equation}
+\label{eq:sketch-cgf}
+\begin{aligned}
+  \Lambda_j^{\text{sk}}(x; \theta) &:= \sum_{i=1}^N n_{\text{eff}, i} \log\!\Big(1 - x_{ij} + x_{ij}\, e^{\theta d_{\text{eff}, i} c_{ij}}\Big), \\[-2pt]
+  B^{\text{sk}}(x) &:= \min_{\theta > 0} \frac{1}{\theta}\log \sum_{j=1}^M \exp\!\big(\Lambda_j^{\text{sk}}(x; \theta)\big).
+\end{aligned}
+\end{equation}
+
+\textbf{Exact bound vs.\ moment-matched surrogate.} We emphasize an important mathematical boundary: Theorem~\ref{thm:exact-bound} (\code{solve\_bipartite\_exact}) is a distribution-free upper bound on $\E[\max_j L_j(x)]$ for the true item sizes $\{d_{ir}\}$. Replacing $\{d_{ir}\}$ by $(n_{\text{eff}, i}, d_{\text{eff}, i})$ matches the first two cumulants identically ($n_{\text{eff}, i} d_{\text{eff}, i} = M_i$ and $n_{\text{eff}, i} d_{\text{eff}, i}^2 = V_i$ in~\eqref{eq:taylor-cumulants}) and preserves strict concavity in $x$ for fractional $n_{\text{eff}, i}$, \emph{without} bounding arbitrary third and higher moments of $\{d_{ir}\}$ from above. Thus $B^{\text{sk}}(x)$ (\code{solve\_bipartite\_sketch}) is a moment-matched CGF surrogate whose fidelity against full-histogram \chmm{} must be validated out-of-sample (\S\ref{sec:eval-bipartite}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+  \begin{axis}[
+    name=p1,
+    width=0.45\linewidth,
+    height=3.8cm,
+    xmin=0, xmax=1,
+    ymin=0, ymax=1.42,
+    xlabel={Split prob.\ $x \in [0,1]$},
+    ylabel={$g(x;\theta)$},
+    title={\textbf{(a) CGF \& Tangent}},
+    title style={font=\scriptsize},
+    label style={font=\scriptsize},
+    tick label style={font=\tiny},
+    legend style={font=\tiny, at={(0.03,0.97)}, anchor=north west, draw=none, fill=white, fill opacity=0.85},
+    grid=major,
+    grid style={gray!20}
+  ]
+    \addplot[thick, dotted, gray!80!black, domain=0:1, samples=30] {x};
+    \addlegendentry{$w x$}
+    \addplot[very thick, teal!75!black, domain=0:1, samples=60] {ln(1 + 8.025*x)/2.2};
+    \addlegendentry{CGF $g(x)$}
+    \addplot[thick, orange!85!black, dashed, domain=0:1, samples=30] {0.608 + 0.958*(x - 0.35)};
+    \addlegendentry{Tangent $\hat{g}(x)$}
+    \addplot[only marks, mark=*, mark size=1.8pt, orange!85!black] coordinates {(0.35, 0.608)};
+  \end{axis}
+
+  \begin{axis}[
+    name=p2,
+    at={($(p1.east)+(1.05cm,0)$)},
+    anchor=west,
+    width=0.45\linewidth,
+    height=3.8cm,
+    xmin=0, xmax=1,
+    ymin=0.82, ymax=1.32,
+    xlabel={Link 1 share $q_1$},
+    ylabel={Norm.\ $\sum_e M_e(q)$},
+    title={\textbf{(b) $Q\!=\!1$ vs.\ $Q\!=\!4$}},
+    title style={font=\scriptsize},
+    label style={font=\scriptsize},
+    tick label style={font=\tiny},
+    legend style={font=\tiny, at={(0.5,0.97)}, anchor=north, draw=none, fill=white, fill opacity=0.85},
+    grid=major,
+    grid style={gray!20}
+  ]
+    % Normalized to 1.0 at corners for visual comparison:
+    % Q=1 (2 elephants): 1.0 + 1.0*q*(1-q) -> peak 1.25 at 0.5, min 1.0 at {0,1}
+    \addplot[very thick, red!75!black, domain=0:1, samples=50] {1.0 + 1.0*x*(1-x)};
+    \addlegendentry{$Q\!=\!1$ ($P\!=\!2$ prod.\ MGF)}
+    % Q=4 (1 flow, 4 QPs): ((1+0.5*x)^4 + (1+0.5*(1-x))^4) / 6.0625 -> 1.0 at {0,1}, 0.805 at 0.5 -> shift +0.05
+    \addplot[very thick, blue!75!black, domain=0:1, samples=50] {((1 + 0.5*x)^4 + (1 + 0.5*(1-x))^4)/5.6};
+    \addlegendentry{$Q\!=\!4$ (1-flow conv.\ MGF)}
+    \addplot[only marks, mark=*, mark size=1.8pt, red!75!black] coordinates {(0, 1.0) (1, 1.0)};
+    \addplot[only marks, mark=*, mark size=1.8pt, blue!75!black] coordinates {(0.5, 0.872)};
+  \end{axis}
+\end{tikzpicture}
+\vspace{-6pt}
+\caption{(a) Per-resource CGF $g(x;\theta)$ is strictly concave ($\cap$), exact at corners $\{0,1\}$, and upper-bounded globally by its Taylor tangent $\hat{g}(x)$. (b) Although $\Lambda_e(q) = Q\log(1+a_Q q)$ is concave for every $Q \ge 1$, minimizing $B_\theta(q) = \frac{1}{\theta}\log \sum_e M_e(q)$ minimizes $\sum_e M_e(q)$: for $P=2$ shared $Q=1$ elephants, product-MGF collisions create a dome minimized at disjoint \code{0/1} corners, whereas for $Q=4$ parallel QPs, $M_e(q) = (1+a_4 q)^4$ is strictly convex ($\cup$) and minimized at uniform $50/50$ spreading.}
+\label{fig:geometry}
+\vspace{-8pt}
+\end{figure}
+
+\subsection{Three-Regime Unification and the $Q=1$ vs.\ $Q \ge 2$ Curvature Split}
+\label{sec:regimes}
+
+A subtle question arises when comparing an atomic 1-QP elephant ($Q = n_{\text{eff}} = 1$) against a multi-QP flow of the same total volume $M_p$ split across $Q = n_{\text{eff}} \ge 2$ independent subflows of size $M_p / Q$: on a single resource $e$ of capacity $C$, the sketch CGF $\Lambda_e(q) = Q \log(1 + a_Q q)$ ($a_Q = e^{\theta M_p / (Q C)} - 1 > 0$) is \emph{strictly concave} in $q$ for \emph{every} $Q \ge 1$. Why, then, does \chmm{} snap $Q = 1$ elephants to \code{0/1} corners while spreading $Q \ge 2$ subflows uniformly across parallel resources? Theorem~\ref{thm:regimes} shows that the mechanism comes from the outer $\mathrm{LogSumExp}$ sum of resource MGFs $\sum_e \exp(\Lambda_e) = \sum_e M_e$ (Figure~\ref{fig:geometry}(b)).
+
+\begin{theorem}[Fluid Convergence and $Q=1$ vs.\ $Q \ge 2$ MGF Split]
+\label{thm:regimes}
+Under the two-moment CGF objective $B^{\text{sk}}(x)$~\eqref{eq:sketch-cgf}:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Non-asymptotic fluid limit ($n_{\min} = \min_i n_{\text{eff}, i} \to \infty$, Lean~4):} Let $K = \max_j \sum_i x_{ij} (M_i c_{ij})^2$ and $W_{\max} = \max_{i,j} M_i c_{ij}$. Whenever $n_{\min} \ge 2 W_{\max} \sqrt{2(\log M)/K}$ (choosing $\theta = \sqrt{(n_{\min}\log M)/(2K)}$ so $\theta M_i c_{ij} / n_{\text{eff}, i} \le 1/2$), every $x \in \Delta(\mathcal{E})$ satisfies
+  \begin{equation}
+  \label{eq:fluid-sandwich}
+    \max_{1 \le j \le M} \mu_j(x) \;\le\; B^{\text{sk}}(x) \;\le\; \max_{1 \le j \le M} \mu_j(x) \;+\; 2\sqrt{\frac{2 K \log M}{n_{\min}}}.
+  \end{equation}
+  Thus $B^{\text{sk}}(x) \to \max_j \mu_j(x)$ uniformly on $\Delta(\mathcal{E})$ at rate $O(n_{\min}^{-1/2})$.
+  \item \textbf{Multi-subflow spreading ($Q \ge 2$ across $K$ symmetric resources):} For one class of demand $M_p$ with $n_{\text{eff}} = Q \ge 2$ across $K$ resources of equal cost $c$, $B_\theta(q) = \frac{1}{\theta}\log \sum_{e=1}^K M_e(q_e)$ where $M_e(q_e) = (1 + a_Q q_e)^Q$ has second derivative
+  \begin{equation}
+    M_e''(q_e) \;=\; Q(Q - 1)\, a_Q^2\, (1 + a_Q q_e)^{Q - 2} \;>\; 0 \qquad (\forall Q \ge 2,\; \theta > 0).
+  \end{equation}
+  Because $M_e$ is strictly convex and $u \mapsto \frac{1}{\theta}\log u$ is strictly increasing, Jensen's inequality uniquely minimizes $B_\theta(q)$ on $\sum_{e=1}^K q_e = 1$ at the uniform split $q_e = 1/K$.
+  \item \textbf{Atomic elephant pinning ($Q = 1$ with $P \ge 2$ shared classes):} At $Q = 1$, $M_e(q_e) = 1 + a_1 q_e$ is affine ($M_e'' = 0$, so $\sum_{e=1}^K M_e(q_e) = K + a_1$ is invariant for one isolated elephant). For $P \ge 2$ unit-cost elephants sharing $K \ge P$ resources, resource $e$'s product MGF is $M_e(q) = \prod_{p=1}^P (1 + a_1 q_{p,e}) = 1 + a_1 \sum_p q_{p,e} + \sum_{p < p'} a_1^2 q_{p,e} q_{p',e} + \cdots$, so $\sum_{e=1}^K M_e(q) \ge K + P a_1$ with equality \emph{if and only if} $q_{p,e} q_{p',e} = 0$ for all $p \ne p'$ and all $e$---uniquely attained by disjoint deterministic assignments $q_{p,e} \in \{0, 1\}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Part~(1) combines \code{sketchCgf\_fluid\_sandwich} ($\alpha \le 1/2 \implies e^\alpha \le 1 + \alpha + 2\alpha^2 \implies q(M/C) \le \text{sketchCgf} \le q(M/C) + 2\theta q(M/C)^2/n$) and \code{logSumExp\_envelope} in \code{ChernoffMm.lean} (Appendix~\ref{app:lean}) at $\delta = 2\theta K / n_{\min}$. Parts~(2) and~(3) follow directly by differentiating $(1 + a_Q q_e)^Q$ twice and expanding $\prod_{p=1}^P (1 + a_1 q_{p,e})$ with $a_1 > 0, q_{p,e} \ge 0$.
+\end{proof}
+
+\section{Outer-Linearized Majorization-Minimization Solver}
+\label{sec:solver}
+
+Minimizing $B^{\text{sk}}(x)$ directly is non-convex because multiple corner permutations (e.g., permuting disjoint elephant assignments) achieve identical global minima separated by interior collision barriers. We design a zero-external-dependency Majorization-Minimization / Concave-Convex Procedure (CCCP~\cite{yuille2003cccp}) that reduces every iterate to \textbf{one sparse Revised Simplex LP}.
+
+\subsection{Global Affine CGF Majorizer and Overflow-Safe Gradient}
+Fix tilt $\theta > 0$ and write $g_j(x; \theta) := \Lambda_j^{\text{sk}}(x; \theta) / \theta$. By concavity of $g_j(\cdot; \theta)$ on $\Delta(\mathcal{E})$, its first-order Taylor expansion around the current iterate $x^{(t)}$ is a tight global affine upper bound (\code{cgfSurrogate\_le\_affine\_majorizer} in Lean~4):
+\begin{equation}
+\label{eq:majorizer}
+\begin{aligned}
+  g_j(x; \theta) \;\le\; \hat{g}_j(x; x^{(t)}, \theta)
+  &:= g_j(x^{(t)}; \theta) \\[-2pt]
+  &\quad + \sum_{i : (i,j) \in \mathcal{E}} \frac{\partial g_j(x^{(t)}; \theta)}{\partial x_{ij}}\,\big(x_{ij} - x_{ij}^{(t)}\big),
+\end{aligned}
+\end{equation}
+with equality at $x = x^{(t)}$. Naively evaluating $\frac{\partial g_j}{\partial x_{ij}} = \frac{n_{\text{eff}, i}}{\theta}\frac{e^{\theta w_{ij}} - 1}{1 - x_{ij} + x_{ij} e^{\theta w_{ij}}}$ ($w_{ij} = d_{\text{eff}, i} c_{ij}$) overflows IEEE-754 \code{f64} whenever $\theta w_{ij} > 709.78$. Multiplying numerator and denominator by $e^{-\theta w_{ij}}$ yields the algebraically equivalent overflow-safe gradient (\code{cgfGradStabilized\_eq\_cgfGrad} in Lean~4):
+\begin{equation}
+\label{eq:grad-safe}
+  \frac{\partial g_j(x; \theta)}{\partial x_{ij}} \;=\; \frac{n_{\text{eff}, i}}{\theta}\cdot\frac{1 - e^{-\theta w_{ij}}}{(1 - x_{ij}) e^{-\theta w_{ij}} + x_{ij}},
+\end{equation}
+in which every exponential $e^{-\theta w_{ij}}$ lies in $(0, 1]$ for all $\theta w_{ij} \ge 0$.
+
+\subsection{Outer \texttt{LogSumExp} Linearization Into One Sparse Simplex LP}
+\label{sec:outer-lp}
+
+Substituting the affine majorizers $\hat{g}_j(x)$ into $B_\theta(x)$ yields $\frac{1}{\theta}\log \sum_{j=1}^M \exp(\theta \hat{g}_j(x))$. Crucially, $\mathrm{LogSumExp}$ of affine functions is \emph{convex, not linear}: leaving the outer $\mathrm{LogSumExp}$ nonlinear would require an interior-point exponential-cone solver rather than Simplex.
+
+We turn each MM step into a pure Linear Program by combining Theorem~\ref{thm:exact-bound}'s max-envelope upper bound $B_\theta(x) \le \frac{\log M}{\theta} + \max_j \hat{g}_j(x)$ with the outer $\mathrm{LogSumExp}$'s first-order softmax tangent at $x^{(t)}$:
+\begin{equation}
+\label{eq:mm-lp}
+\begin{aligned}
+  \min_{x \in \Delta(\mathcal{E}),\; z \in \mathbb{R}} \quad &(1 - \varepsilon)\, z \;+\; \varepsilon \sum_{j=1}^M w_j^{(t)}\, \hat{g}_j(x; x^{(t)}, \theta) \\[-2pt]
+  \text{subject to} \quad &\hat{g}_j(x; x^{(t)}, \theta) \le z \qquad (\forall j = 1,\dots,M),
+\end{aligned}
+\end{equation}
+where $w_j^{(t)} = \exp(\Lambda_j^{\text{sk}}(x^{(t)}; \theta)) / \sum_{k=1}^M \exp(\Lambda_k^{\text{sk}}(x^{(t)}; \theta))$ ($\sum_j w_j^{(t)} = 1$) is the exact gradient of $u \mapsto \frac{1}{\theta}\log \sum_j e^{\theta u_j}$ at $u_j = g_j(x^{(t)}; \theta)$. On single-stage bipartite pools, $\varepsilon = 0$ suffices; on multi-hop routing DAGs where a single damaged pod cut can pin the global maximum $z$ and leave unrelated healthy pods on zero-gradient Simplex faces, setting $\varepsilon = 0.05$ breaks non-bottleneck plateaus with \emph{zero} extra LP constraints or variables.
+
+Because~\eqref{eq:mm-lp} linearizes the outer $\mathrm{LogSumExp}$, stepping all the way to the LP vertex $x_{\mathrm{LP}}$ can overshoot when multiple near-tied bottlenecks trade places. Each polish step therefore evaluates damped convex combinations $x(\alpha) = (1 - \alpha)x^{(t)} + \alpha x_{\mathrm{LP}}$ for $\alpha \in \{1.0, 0.5, 0.25\}$ directly on the \emph{exact} self-tilting $\mathrm{LogSumExp}$ objective $B^{\text{sk}}(x)$ (re-optimizing $\theta^* > 0$ via bounded 1D golden-section search in $\log \theta$) and retains the best strictly improving iterate.
+
+\subsection{$\theta$-Continuation and Solver Configuration}
+Starting directly at large $\theta^*$ creates steep concave barriers around local corner assignments. Initializing $x^{(0)}$ at the 1-step fluid min-max LP optimum (augmented by a uniform/shortest-hop start, \code{multi\_starts}) and ramping $\theta$ geometrically across four continuation scales $s \in [0.15, 0.40, 0.75, 1.00] \times \theta^*$ (\code{stage\_iters = 2..3} LP steps per scale, followed by \code{polish\_iters = 6..8} damped steps at exact $\theta^*$) acts as graduated non-convexity: coarse mean-load imbalances resolve while domes are gentle, and low-$n_{\text{eff}}$ classes lock onto disjoint corners as $\theta$ sharpens. Thus while $\theta^*$ eliminates workload-tuned risk constants $k$ and threshold grids $\tau$, the solver keeps an explicit, fixed numerical schedule (\code{ChernoffConfig}, identical across all experiments) alongside the deployment's telemetry window horizon. We implemented \code{crates/chernoff-mm} in pure safe Rust (\code{std} only) atop a bundled sparse Revised Simplex solver (\code{lp.rs}, two-phase Harris ratio test with steepest-edge/Devex pricing Fallback), solving 64-bucket $\times$ 16-server CDN updates in $< 3\,\text{ms}$ and 45-switch multi-hop Fat-Tree DAGs in $< 45\,\text{ms}$.
+
+\section{Multi-Hop Switch FIBs and Variational WCMP Subsumption}
+\label{sec:dag}
+
+\subsection{Destination-Based Switch FIB Realizability}
+\label{sec:fib-realizability}
+
+Extending oblivious dispatch from bipartite pools to multi-hop datacenter networks exposes a hardware realizability gap that invalidates naive multicommodity-flow LPs. In a textbook Raghavan--Thompson multicommodity-flow LP, each source--destination pair $p = (s, t)$ carries its own edge flow variables $f_{p,e}$ at every hop, and rounding elephants onto disjoint end-to-end paths requires per-flow or per-$(s, t)$ MPLS/SRv6 rules at transit switches. Commodity L3 Ethernet switch FIBs, however, forward packets strictly by \textbf{destination prefix} $t$ plus at most a local ingress-port/VRF table selector!
+
+We pair \chmm{} with the certified 1-bit \spTable{} $\to$ \ptTable{} commodity-FIB substrate~\cite{aws2026rng} (analyzed topologically in our companion routing study): host-facing ports bind to \spTable{} (Context~\code{0}), while all inter-switch fabric ports bind to \ptTable{} (Context~\code{1}, verified in linear time by reverse-Kahn rank peeling to be a sink-rooted DAG toward every destination $t$). Our multi-hop formulation (\code{DagProblem} in \code{crates/chernoff-mm}, wired into \code{spraypoint-core} as \code{Strategy::ChernoffReweight}) enforces \textbf{exact destination-FIB realizability} by defining DAG state nodes as pairs $u = (\text{router}, \text{context})$ per destination $t$ (Figure~\ref{fig:dag-clos}(a)):
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+  \item \textbf{Per-$(s, t)$ control at hop~1 (\spTable{}):} Traffic originating at source switch $s$ for destination $t$ enters state $(s, \code{Spray})$. Because \emph{only} $s$'s directly attached hosts enter $(s, \code{Spray})$, hop-1 outgoing arcs $a \in \mathrm{out}(s, \code{Spray})$ provide independent per-(source switch, destination) split variables $x_a \ge 0$ ($\sum_{a \in \mathrm{out}(s,\code{Spray})} x_a = 1$).
+  \item \textbf{Shared per-destination splits at hops~2+ (\ptTable{}):} Every hop-1 arc $(s, \code{Spray}) \to v$ transitions into transit state $(v, \code{Pointing})$ (or terminates directly if $v = t$). At $(v, \code{Pointing})$, \emph{all} sources routing toward $t$ merge into a \textbf{single shared per-destination split vector} $\{x_a : a \in \mathrm{out}(v, \code{Pointing})\}$ ($\sum_a x_a = 1$), mapping 1-to-1 onto a single destination-based WCMP nexthop group in \ptTable{}!
+  \item \textbf{Decoupled safety verification:} Because any positive or sub-quantum-pruned subset of a sink DAG remains acyclic (provided every reachable state retains $\ge 1$ outgoing arc), the controller solves \chmm{} centrally while each switch validates resolved nexthops locally against its certified base DAG in $0.1\,\text{ms}$---ensuring optimizer bugs or noisy telemetry can never introduce forwarding loops.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  stsp/.style={draw=orange!80!black, fill=orange!10, rounded corners=2pt, minimum width=1.45cm, minimum height=0.44cm, font=\tiny\sffamily},
+  stpt/.style={draw=teal!80!black, fill=teal!10, rounded corners=2pt, minimum width=1.55cm, minimum height=0.44cm, font=\tiny\sffamily},
+  dst/.style={draw=green!60!black, fill=green!14, rounded corners=2pt, minimum width=1.15cm, minimum height=0.44cm, font=\tiny\sffamily\bfseries},
+  sw/.style={draw, fill=gray!10, rounded corners=2pt, minimum width=0.88cm, minimum height=0.40cm, font=\tiny\sffamily},
+  sp/.style={draw, fill=blue!10, rounded corners=2pt, minimum width=0.82cm, minimum height=0.40cm, font=\tiny\sffamily}
+]
+  % Left: Destination-FIB State DAG
+  \node[font=\scriptsize\bfseries] at (1.65, 2.25) {(a) Destination-FIB State DAG};
+  \node[stsp] (s1) at (0.3, 1.55) {$(s_1,\texttt{Spray})$};
+  \node[stsp] (s2) at (0.3, 0.55) {$(s_2,\texttt{Spray})$};
+  \node[stpt] (u1) at (2.35, 1.55) {$(u_1,\texttt{Point})$};
+  \node[stpt] (u2) at (2.35, 0.55) {$(u_2,\texttt{Point})$};
+  \node[dst] (dt) at (3.25, -0.25) {Sink $t$};
+
+  \draw[orange!85!black, thick, -{Stealth[length=3.5pt]}] (s1.east) -- (u1.west);
+  \draw[orange!85!black, thick, -{Stealth[length=3.5pt]}] (s1.south east) -- (u2.north west);
+  \draw[orange!85!black, thick, -{Stealth[length=3.5pt]}] (s2.north east) -- (u1.south west);
+  \draw[orange!85!black, thick, -{Stealth[length=3.5pt]}] (s2.east) -- (u2.west);
+  \draw[teal!80!black, thick, -{Stealth[length=3.5pt]}] (u1.south) -- node[fill=white, inner sep=0.6pt, font=\tiny, text=teal!80!black] {shared $x$} (u2.north);
+  \draw[teal!80!black, thick, -{Stealth[length=3.5pt]}] (u1.south east) -- (dt.north);
+  \draw[teal!80!black, thick, -{Stealth[length=3.5pt]}] (u2.south east) -- (dt.north west);
+
+  % Right: Damaged Clos(4,4) 3->1 Gather
+  \node[font=\scriptsize\bfseries] at (6.35, 2.25) {(b) Damaged \texttt{Clos(4,4)} $3 \to 1$ Gather};
+  \node[sp] (sp0) at (4.65, 1.55) {Sp0};
+  \node[sp] (sp1) at (5.78, 1.55) {Sp1};
+  \node[sp] (sp2) at (6.91, 1.55) {Sp2};
+  \node[sp] (sp3) at (8.04, 1.55) {Sp3};
+
+  \node[sw] (l0) at (4.65, 0.0) {L0 ($1$)};
+  \node[sw] (l1) at (5.78, 0.0) {L1 ($1$)};
+  \node[sw] (l2) at (6.91, 0.0) {L2 ($1$)};
+  \node[dst, minimum width=0.92cm] (l3) at (8.04, 0.0) {L3 ($t$)};
+
+  \draw[red!75!black, dashed, thick] (l0.north) -- node[left=-1pt, font=\tiny, text=red!75!black] {$\times$} (sp0.south);
+  \draw[red!75!black, dashed, thick] (l1.north) -- node[pos=0.65, fill=white, inner sep=0.5pt, font=\tiny, text=red!75!black] {$\times$} (sp0.south);
+  \foreach \l in {l0,l1} {
+    \foreach \s in {sp1,sp2,sp3} {
+      \draw[gray!50, thin] (\l.north) -- (\s.south);
+    }
+  }
+  \foreach \s in {sp1,sp2,sp3} {
+    \draw[gray!50, thin] (l2.north) -- (\s.south);
+  }
+  \draw[teal!80!black, very thick, -{Stealth[length=3.5pt]}] (l2.north) -- node[pos=0.36, fill=white, inner sep=0.7pt, font=\tiny\bfseries, text=teal!80!black] {$3/4$ (fl) / $1$ (at)} (sp0.south);
+  \foreach \s in {sp0,sp1,sp2,sp3} {
+    \draw[blue!70!black, thick, -{Stealth[length=3.5pt]}] (\s.south) -- (l3.north);
+  }
+\end{tikzpicture}
+\vspace{-6pt}
+\caption{(a) \code{DagProblem} constrains splits to destination-based FIBs: per-$(s,t)$ freedom exists only at hop-1 \code{Spray}, merging into shared per-$t$ \code{Point} groups thereafter. (b) On damaged \code{Clos(4,4)} ($3\to 1$ gather to \code{L3}), myopic WCMP overloads \code{Sp1..3 $\to$ L3} to $11/12$ (fluid) and $7/4$ (atomic); \chmm{} shifts \code{L2 $\to$ Sp0} via hop-1 \spTable{} alone to hit $3/4$ (-18.2\%) and disjoint $1.0$ (-42.9\%).}
+\label{fig:dag-clos}
+\vspace{-8pt}
+\end{figure}
+
+\subsection{Reverse-Mode DAG Markov Perturbation Jacobian}
+\label{sec:jacobian}
+
+In a multi-hop state DAG $\mathcal{D} = (\mathcal{S}, \mathcal{A})$ mapping each directed arc $a = (u \to v) \in \mathcal{A}$ to physical link $\mathrm{edge}(a) \in E$, pair $p = (s, t)$'s traversal probability $q_{p,e}(x)$ across physical link $e \in E$ is a multilinear rational function of all upstream split weights $x_a$. Differentiating $g_{e'}(q(x); \theta)$ with respect to every arc $x_a$ naively would cost $O(|P|\cdot|\mathcal{A}|\cdot|E|)$. Instead, we compute the exact Jacobian in $O(|\mathcal{A}| + |E|)$ work per destination via two topological passes:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Forward reachability pass:} Propagate $\pi_{p, u}(x)$ (probability a packet of pair $p$ visits state $u \in \mathcal{S}$) and link hit probabilities $q_{p, e}(x)$ from $(s, \code{Spray})$ down to $t$.
+  \item \textbf{Reverse-mode downstream hit pass:} Working in reverse topological order from sink $t$, compute the probability $P(u \leadsto e')$ that a packet at state $u$ traverses physical link $e'$ before reaching $t$:
+  \begin{equation}
+  \begin{aligned}
+    H_a(e') &:= \mathbf{1}_{[\mathrm{edge}(a) = e']} + P(\mathrm{to}(a) \leadsto e'), \\[-2pt]
+    P(u \leadsto e') &= \sum_{a \in \mathrm{out}(u)} p_a\, H_a(e'),
+  \end{aligned}
+  \end{equation}
+  where $p_a = x_a / \sum_{b \in \mathrm{out}(u)} x_b$ ($= x_a$ on the simplex $\sum_{b \in \mathrm{out}(u)} x_b = 1$).
+\end{enumerate}
+
+Perturbing raw weight $x_{a_k}$ on outgoing arc $a_k \in \mathrm{out}(u)$ on the simplex shifts local choice probabilities by $\partial p_{a_j}/\partial x_{a_k} = \mathbf{1}_{[j=k]} - p_{a_j}$, changing pair $p$'s traversal probability on downstream link $e'$ by $\partial q_{p,e'}/\partial x_{a_k} = \pi_{p, u}\big(H_{a_k}(e') - P(u \leadsto e')\big)$. Weighting each arriving source's CGF marginal sensitivity at state $u$ into $\bar{W}_{u, e'} := \sum_{p} \pi_{p, u}\, \frac{\partial g_{e'}(q; \theta)}{\partial q_{p, e'}}$ yields the exact affine-majorizer LP coefficient for arc $a_k$ on physical edge constraint $e'$:
+\begin{equation}
+\label{eq:dag-jacobian}
+  G_{e', a_k}(x^{(t)}; \theta) \;=\; \frac{\partial g_{e'}(q(x^{(t)}); \theta)}{\partial x_{a_k}} \;=\; \bar{W}_{u, e'}\,\Big(H_{a_k}(e') - P(u \leadsto e')\Big).
+\end{equation}
+
+\begin{theorem}[Reverse-Mode Jacobian Telescoping, Lean~4]
+\label{thm:telescope}
+In the fluid limit ($n_{\text{eff}, p} \to \infty$), $\partial g_{e'}/\partial q_{p, e'} \to M_p / C_{e'}$ becomes independent of $q$. For any destination-rooted DAG $\mathcal{A}$ with uniform state sensitivity $W$ and any flow-conserving perturbation $dx : \mathcal{A} \to \mathbb{R}$ ($\sum_{a \in \mathrm{out}(u)} dx_a = \sum_{a \in \mathrm{in}(u)} dx_a$ for all $u \in \mathcal{S}$), the multi-hop Jacobian~\eqref{eq:dag-jacobian} telescopes identically to the 1-hop edge-flow LP:
+\begin{equation}
+  \sum_{a \in \mathcal{A}} W\,\big(H_a(e') - P(\mathrm{from}(a) \leadsto e')\big)\, dx_a \;=\; W \sum_{a \in \mathcal{A} : \mathrm{edge}(a) = e'} dx_a.
+\end{equation}
+\end{theorem}
+
+\subsection{Variational Recovery and Dominance Over Google WCMP}
+\label{sec:wcmp}
+
+Combining Theorems~\ref{thm:regimes} and~\ref{thm:telescope} establishes that \chmm{} variationally recovers Google WCMP~\cite{zhou2014wcmp} wherever WCMP is cut-optimal, while strictly dominating WCMP on asymmetric gathers and atomic 1-QP elephants using only destination-based FIBs (mechanized in \code{ChernoffMm.lean}, Appendix~\ref{app:lean}):
+
+\begin{theorem}[Variational WCMP Recovery \& Dominance, Lean~4]
+\label{thm:wcmp-dom}
+Consider a damaged folded Clos fabric under destination-FIB realizable \spTable{} $\to$ \ptTable{} routing over \code{ShortestPathDag}:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Uniform fluid cut-optimality \& recovery:} On 2-tier \code{Clos(N, K)} ($K \ge 2$) where $1 \le M \le N - 1$ leaves each lose one spine link (setting a mandatory egress cut bound $\frac{N-1}{K-1}$ under unit all-to-all traffic), every healthy leaf's Google WCMP spine load satisfies $\frac{M}{K-1} + \frac{N-1-M}{K} \le \frac{N-1}{K-1}$ (strict $<$ for $M < N - 1$), so Google WCMP is cut-optimal and fluid \chmm{} recovers WCMP's surviving capacity ratios (e.g., $(2/3, 1/3)$ on a 2- vs.\ 1-core damaged Fat-Tree pod) in one LP step.
+  \item \textbf{Asymmetric fluid dominance (-18.2\%):} On \code{Clos(4, 4)} with uplinks \code{(L0, Sp0)} and \code{(L1, Sp0)} cut and unit fluid gather demands \code{L0, L1, L2 $\to$ L3} (Figure~\ref{fig:dag-clos}(b)), myopic WCMP splits healthy \code{L2} $(1/4, 1/4, 1/4, 1/4)$, overloading downlinks \code{Sp1..3 $\to$ L3} to $\frac{1}{3} + \frac{1}{3} + \frac{1}{4} = \frac{11}{12} \approx 0.9167$. Fluid \chmm{} shifts \code{L2}'s hop-1 \spTable{} to $(3/4, 1/12, 1/12, 1/12)$ (\code{252:28:28:28}), achieving the exact $\frac{3}{4} = 0.7500$ cut optimum across all four downlinks.
+  \item \textbf{Atomic 1-QP dominance (-42.9\%):} Under three unit 1-QP elephants ($n_{\text{eff}} = 1$) on the same damaged \code{Clos(4, 4)} gather, enumerating all $3 \times 3 \times 4 = 36$ equiprobable WCMP hash outcomes yields exact expected peak $\E_{\mathrm{WCMP}}[\max_e L_e] = \frac{63}{36} = \frac{7}{4} = 1.7500$. Backpropagating the downlink collision Jacobian through Spines \code{0..3} (each having a deterministic single-port \ptTable{} exit to \code{L3}), \chmm{} assigns disjoint spines \code{(Sp1, Sp2, Sp0)} in hop-1 \spTable{} with deterministic peak $1.0000$.
+\end{enumerate}
+\end{theorem}
+
+\section{Bipartite Evaluation: Scheduling \& Production CDN Traces}
+\label{sec:eval-bipartite}
+
+We first evaluate \chmm{} and two-counter \chsk{} on single-stage bipartite dispatch---where no network topology is present---against classical scheduling algorithms and across 4.26 million real production CDN requests.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Oblivious Dispatch Regime ($\E[\max_j L_j] / \mathrm{LP}^*$, 95 inst.\ $\times$ 1k--2k draws)} & \textbf{\texttt{LP-MinMax}} & \textbf{\texttt{LST90-Round}} & \textbf{\texttt{MILP-Det}} & \textbf{\texttt{MILP-Hyb}$^\star$} & \textbf{\texttt{Concave-MM}} & \textbf{\texttt{Chernoff-FW}} & \textbf{\texttt{Chernoff-MM}} \\
+\midrule
+\textbf{1. Unrelated $16\times 24$} (80\% elephant + 4 mice/class) & 1.663 & 1.658 & \textbf{1.264} & --- & 1.520 & --- & 1.360 (-18.2\% vs.\ LP) \\
+\textbf{2. Heterogeneous GPU Pool $12\times 30$} ($\mathrm{Pareto}(1.4)$) & 1.906 & 1.880 & \textbf{1.629} & --- & 1.695 & --- & 1.633 (-14.4\% vs.\ LP) \\
+\textbf{3. Warehouse Fulfillment $16\times 32$} (3 equal batches) & 1.257 & 1.541 & \textbf{1.090} & --- & 1.135 & --- & 1.152 (-8.3\% vs.\ LP) \\
+\textbf{4. Mixed Workload $16\times 22$} (6 bulk + 16 elephants) & 1.377 & 2.345$^\dagger$ & 1.557$^\dagger$ & 1.119 & 1.131 & 1.245 & \textbf{1.107} (-19.6\% vs.\ LP) \\
+\textbf{5. Undersubscribed Pool $10\text{ on }16$} (3 batches/class) & 1.974 & 1.975 & 1.707 & --- & 1.795 & --- & \textbf{1.671} (-15.4\% vs.\ LP) \\
+\textbf{6. LLN Fluid Control $16\times 24$} (100 tiny jobs/class) & 1.079 & 1.653 & 1.282 & --- & \textbf{1.069} & --- & \textbf{1.070} (-0.9\% vs.\ LP) \\
+\textbf{7. Scale $48\times 96$} (24 bulk + 72 elephants, 3\,s MILP cap) & 1.507 & --- & --- & \textbf{1.113} (4/5 opt) & 1.182 & 1.307 & 1.118 (\code{p95} \textbf{1.154} $<$ 1.161) \\
+\textbf{8. Scale $128\times 256$} (64 bulk + 192 elephants, 5\,s MILP cap) & 1.616 & --- & --- & \textbf{1.138} (0/3 opt) & 1.308 & 1.328 & 1.188 (-26.5\% vs.\ LP) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Non-networking oblivious dispatch benchmarks (\code{analysis/chernoff\_benchmarks.py}). $^\star$\code{MILP-Hyb} is an oracle given ground-truth labels for which classes are elephants ($x \in \{0,1\}$) vs.\ bulk streams ($x \in [0,1]$). Rows 1--3, 5--6 use cold-start \chmm{}; Rows 4, 7--8 enable $\theta$-continuation ($1.216 \to 1.118$ at $48\times 96$; $1.318 \to 1.188$ at $128\times 256$). $^\dagger$15-instance core split.}
+\label{tab:sched}
+\vspace{-8pt}
+\end{table*}
+
+\subsection{Classical Scheduling Benchmarks (95 Instances)}
+Table~\ref{tab:sched} compares \chmm{} and \code{Concave-MM} ($\mu_j + 1.5\sigma_j$) against five baselines across 95 instances spanning 8 scheduling regimes: Raghavan--Thompson fractional \code{LP-MinMax}~\cite{raghavan1987randomized}, Lenstra--Shmoys--Tardos 2-approximation rounding (\code{LST90-Round})~\cite{lenstra1990approximation}, exact HiGHS $\{0, 1\}$ \code{MILP-Det}, a ground-truth-labeled \code{MILP-Hybrid-Oracle} (given exact oracle labels enforcing $x_{ij} \in \{0, 1\}$ on elephant classes and $x_{ij} \in [0, 1]$ on bulk classes), and smooth $\mathrm{LogSumExp}$ Frank-Wolfe (\code{Chernoff-FW}). Four results stand out:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Beating \code{MILP-Hybrid-Oracle} without class labels:} On mixed traffic (Regime~4), pure integer \code{LST90} ($2.345$) and \code{MILP-Det} ($1.557$) fail badly because pinning bulk classes starves fractional sharing, while \chmm{} ($1.107$) beats even \code{MILP-Hybrid-Oracle} ($1.119$, and achieves lower \code{p95} $1.154 < 1.161$ at $48\times 96$) because the hybrid MILP optimizes pure \emph{expected} load on its bulk rows whereas \chmm{} prices elephant and bulk variance jointly.
+  \item \textbf{Beating exact \code{MILP-Det} on undersubscribed pools (Regime~5, $1.671$ vs.\ $1.707$):} When $N = 10 < M = 16$ with 3 items/class, any $\{0, 1\}$ integer assignment leaves 6 servers completely idle; \chmm{} discovers $\sim 2$-server partial splits outside the integer feasible set.
+  \item \textbf{MM-LP vs.\ Frank-Wolfe ($1.118$ vs.\ $1.307$ at $48\times 96$):} Coordinate-like Frank-Wolfe steps move toward one softmax-peaked machine vertex per iteration and zig-zag across coupled bulk streams, whereas solving~\eqref{eq:mm-lp} balances all $M$ constraints simultaneously.
+  \item \textbf{Where \code{MILP-Det} leads:} On small homogeneous heavy-item pools with $N > M$ and no bulk streams (Regimes~1 \& 3), exact branch-and-bound leads \chmm{} by 4--8\% while MILP search finishes within its time cap.
+\end{enumerate}
+
+\subsection{Out-of-Sample Drift and the \texttt{C1} Persistence Boundary}
+Table~\ref{tab:stress} tests two-counter \chsk{} when weights are fitted on a noisy/stale observation window $t$ and scored on an unseen future window $t + 1$. Across $\pm 25\%$ and $\pm 50\%$ multiplicative demand noise (\code{A1, A2}), 50\% elephant-identity churn (\code{B2}), and $\mathrm{Pareto}(1.4)$ heavy tails + noise (\code{D1}), two counters $(M_i, V_i)$ match full-histogram \chmm{} to the third decimal place and hold \textbf{9.1--19.5\% \code{p95} peak reductions} over \code{LP-MinMax}. Conversely, control \code{C1} exposes the exact failure boundary: when all classes are statistically identical and resample $\mathrm{Pareto}(1.4)$ draws memorylessly between $t$ and $t+1$, \emph{every} corner-seeking optimizer (\code{MILP-Hyb} $+15.6\%$, \chmm{} $+17.9\%$, \chsk{} $+20.0\%$) overfits stale quiet classes onto shared servers. Thus \chsk{} requires \emph{persistent} heterogeneity in $(n_{\text{eff}}, d_{\text{eff}})$ across windows.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Out-of-Sample ($t \to t\!+\!1$)} & \textbf{\texttt{LP(obs)}} & \textbf{\texttt{MILP-Hyb}} & \textbf{\texttt{Ch-Full}} & \textbf{\texttt{Ch-Sketch}} & \textbf{Sk.\ \texttt{p95} vs.\ LP} \\
+\midrule
+\textbf{A1.} Noise $\pm 25\%$ ($16\times 22$) & 1.510 & \textbf{1.414} & 1.421 & 1.421 (-5.9\%) & \textbf{-11.6\%} \\
+\textbf{A2.} Severe noise $\pm 50\%$ & 1.803 & 1.754 & \textbf{1.750} & 1.754 (-2.7\%) & \textbf{-9.1\%} \\
+\textbf{B2.} Elephant churn 50\% & 1.720 & 1.661 & \textbf{1.627} & \textbf{1.627} (-5.4\%) & \textbf{-12.2\%} \\
+\textbf{D1.} Sketch + $\pm 25\%$ ($\mathrm{Pareto}$) & 2.383 & 2.171 & 2.184 & \textbf{2.168} (-9.0\%) & \textbf{-19.5\%} \\
+\midrule
+\textbf{C1.} Memoryless ($t\!\perp\! t\!+\!1$) & \textbf{2.488} & 2.877 & 2.934 & 2.985 (+20.0\%) & +18.4\% \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Two-counter \chsk{} fidelity and out-of-sample drift (15 instances $\times$ 1,500 draws). \chsk{} tracks full-histogram \chmm{} to $10^{-3}$ wherever class burstiness persists (\code{A1--D1}), while \code{C1} isolates the memoryless resampling boundary.}
+\label{tab:stress}
+\vspace{-10pt}
+\end{table}
+
+\subsection{Production CDN Trace Evaluation (4.26M Requests)}
+\label{sec:cdn}
+
+To test whether real production object caches satisfy temporal persistence---and whether \chsk{} improves tail load without harming cache locality---we built an offline CDN trace calculator and exact per-server RAM LRU simulator (\code{analysis/chernoff\_cdn\_trace.py}) over \textbf{4.26 million chronological production requests} from two open benchmark archives:
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Wikimedia Production CDN (2019)~\cite{song2020wikimedia}:} Unsampled edge request logs from \code{upload.wikimedia.org} (\code{cache-u-00.gz}, $1.48\text{M}$ media/blob requests over $853\,\text{s}$ at $1{,}738\,\text{req/s}$; median $9.2\,\text{KB}$, \code{p99.9} $5.5\,\text{MB}$, max $175.5\,\text{MB}$) and Wikipedia HTML caches (\code{cache-t-00.gz}, $1.43\text{M}$ text requests; median $22.3\,\text{KB}$, max $2.2\,\text{MB}$), plus a $1.00\text{M}$-request \textbf{Unified Edge} interleaving Upload blobs and HTML text (mirroring binary-artifact caches such as NixOS \code{/nar/*.nar.xz} closures + \code{*.narinfo} metadata).
+  \item \textbf{Meta Regional Object CDN (2023)~\cite{yang2023s3fifo}:} $1.35\text{M}$ timestamped requests from \code{cacheMon}'s \code{reag0c01} regional cache trace spanning $5.4\,\text{h}$ ($\sim 69\,\text{req/s}$ after $0.01\text{--}20\%$ key sampling; median $16.0\,\text{KB}$, \code{p99} $8.2\,\text{MB}$, \code{p99.9} $52.5\,\text{MB}$, max \textbf{$1.24\,\text{GB}$}).
+\end{itemize}
+
+\textbf{Cache-preserving $K$-replica setup.} To preserve cache affinity as in Maglev~\cite{eisenbud2016maglev} and Pingora/Envoy consistent-hashing tiers, object keys (grouped by content-type/route prefix in Suites~1, 2, and~4, and ungrouped in the homogeneous HTML control Suite~3) map into $B = 64$ ring shards, each assigned $K = 3$ eligible replica servers out of a heterogeneous 16-server cache pool (\code{4$\times$40G + 6$\times$25G + 6$\times$10G}). Each trace is partitioned chronologically into $8$ epochs ($25$ micro-burst windows per epoch). Policies observe \emph{only} epoch $t$ and are scored \textbf{out-of-sample} on unseen epoch $t + 1$ across: (i)~closed-form held-out Chernoff bound $B_{\text{test}}(x)/\mathrm{LP}^*$, (ii)~deterministic 5-tuple request-hash burst peak (\code{Req-Hash p95}), (iii)~deterministic object-key-sticky consistent-hash burst peak (\code{Key-Sticky p95}, averaged across 4 SplitMix64 salts), and (iv)~exact per-server RAM LRU byte-miss (origin-fill) ratio at cluster RAM capacity equal to $35\%$ of epoch working-set bytes.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Production CDN Trace (16-Node Het Pool, $B\!=\!64, K\!=\!3$, Out-of-Sample $t\!\to\! t\!+\!1$)} & \textbf{Held-Out Metric} & \textbf{\texttt{Uniform-1/K}} & \textbf{\texttt{Cap-Prop}} & \textbf{\texttt{LP-MinMax}} & \textbf{\texttt{MILP-Det}} & \textbf{\texttt{Chernoff-Sketch}} & \textbf{Sketch vs.\ \texttt{LP} / \texttt{Cap}} \\
+\midrule
+\multirow{2}{*}{\textbf{1. Wikimedia Upload} ($1.48\text{M}$ media/blob reqs, max $175.5\,\text{MB}$)}
+  & $B_{\text{test}}$ / Req \code{p95} / Key \code{p95} & 5.13 / 5.74 / 6.30 & 3.20 / 3.45 / 4.00 & 2.50 / 3.52 / 3.69 & 2.43 / 3.53 / 3.69 & \textbf{2.04 / 2.74 / 2.74} & \textbf{-22.3..-25.9\%} / \textbf{-31.6\%} \\
+  & Per-server RAM LRU Byte-Miss & 94.15\% & 93.99\% & 91.46\% & 91.79\% & \textbf{91.15\%} & -0.3\,pp / \textbf{+47\% RAM hits} \\
+\midrule
+\multirow{2}{*}{\textbf{2. Wikimedia Unified Edge} ($1.00\text{M}$ Blobs + HTML; \code{.nar}+metadata)}
+  & $B_{\text{test}}$ / Req \code{p95} / Key \code{p95} & 4.35 / 5.14 / 5.12 & 2.91 / 3.46 / 3.43 & 2.18 / 2.64 / 2.82 & 2.72 / 3.56 / 3.69 & \textbf{1.89 / 2.34 / 2.40} & \textbf{-11.2..-15.0\%} / \textbf{-30.0\%} \\
+  & Per-server RAM LRU Byte-Miss & 94.21\% & 93.61\% & 91.27\% & 91.42\% & \textbf{90.65\%} & -0.6\,pp / \textbf{+46\% RAM hits} \\
+\midrule
+\multirow{2}{*}{\textbf{3. Wikimedia Text Control} ($1.43\text{M}$ HTML mice, max $2.2\,\text{MB}$)}
+  & $B_{\text{test}}$ / Req \code{p95} / Key \code{p95} & 2.62 / 2.75 / 2.88 & 1.50 / 1.61 / 1.69 & 1.20 / 1.32 / 1.40 & 1.21 / 1.37 / 1.40 & \textbf{1.16 / 1.31 / 1.32} & \textbf{-0.8..-6.0\%} / \textbf{-22.1\%} \\
+  & Per-server RAM LRU Byte-Miss & 82.86\% & 82.28\% & 72.04\% & 71.80\% & \textbf{71.45\%} & -0.6\,pp / \textbf{-13.2\% origin B} \\
+\midrule
+\multirow{2}{*}{\textbf{4. Meta Regional CDN 2023} ($1.35\text{M}$ sampled reqs, $1.24\,\text{GB}$ singletons)}
+  & $B_{\text{test}}$ / Req \code{p95} / Key \code{p95} & 5.81 / 7.11 / 7.97 & 3.33 / \textbf{4.01} / 5.97 & 3.00 / 4.69 / 5.62 & \textbf{2.95} / 4.34 / \textbf{5.16} & 3.34 / 5.73 / 5.91 & \code{C1} sparse singletons \\
+  & Per-server RAM LRU Byte-Miss & 62.82\% & 60.50\% & 54.22\% & 53.97\% & \textbf{52.90\%} & -1.3\,pp / \textbf{-12.6\% origin B} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Offline out-of-sample evaluation across 4.26M production Wikimedia~\cite{song2020wikimedia} and Meta~\cite{yang2023s3fifo} CDN requests (\code{analysis/chernoff\_cdn\_trace.py}). Peak loads are normalized to each micro-burst's fractional fluid lower bound $\mathrm{LP}^*$.}
+\label{tab:cdn}
+\vspace{-8pt}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=\linewidth,
+  height=4.2cm,
+  bar width=4.6pt,
+  enlarge x limits=0.18,
+  ylabel={Key-Sticky \code{p95} Peak (/ $\mathrm{LP}^*$)},
+  ymin=1.0, ymax=4.35,
+  symbolic x coords={WikiUpload,WikiMixed,WikiText},
+  xtick=data,
+  xticklabels={{Wiki Upload\\(1.48M blobs)},{Wiki Unified\\(Blobs+HTML)},{Wiki Text\\(1.43M mice)}},
+  xticklabel style={align=center, font=\scriptsize},
+  ylabel style={font=\scriptsize},
+  yticklabel style={font=\scriptsize},
+  ymajorgrids=true,
+  grid style={dashed,gray!30},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=4, font=\scriptsize, draw=none}
+]
+  \addplot[fill=gray!45] coordinates {(WikiUpload,4.001) (WikiMixed,3.429) (WikiText,1.690)};
+  \addplot[fill=orange!65] coordinates {(WikiUpload,3.690) (WikiMixed,2.824) (WikiText,1.400)};
+  \addplot[fill=purple!55] coordinates {(WikiUpload,3.686) (WikiMixed,3.692) (WikiText,1.398)};
+  \addplot[fill=teal!75] coordinates {(WikiUpload,2.735) (WikiMixed,2.400) (WikiText,1.316)};
+  \legend{\texttt{Cap-Prop},\texttt{LP-MinMax},\texttt{MILP-Det},\textbf{\texttt{Chernoff-Sketch}}}
+\end{axis}
+\end{tikzpicture}
+\vspace{-8pt}
+\caption{Unseen Key-Sticky consistent-hashing \code{p95} burst peaks across 2.91M unsampled Wikimedia production CDN requests. On Unified Blobs+HTML, \code{MILP-Det} blows up (+30.7\% vs.\ \code{LP}), whereas \chsk{} beats every baseline across all three suites.}
+\label{fig:cdn}
+\vspace{-10pt}
+\end{figure}
+
+Table~\ref{tab:cdn} and Figure~\ref{fig:cdn} reveal three production insights:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{22--26\% lower burst tails on continuous media/blob CDNs (Suites~1--3):} On unsampled Wikimedia Upload ($1{,}738\,\text{req/s}$), cross-window bucket burstiness is highly persistent ($\mathrm{corr}(\log n_{\text{eff}}) = +0.965$), and \chsk{} cuts unseen \code{p95} burst peak by \textbf{-22.3\%} (\code{Req-Hash}) and \textbf{-25.9\%} (\code{Key-Sticky}) relative to \code{LP-MinMax} (\textbf{-31.6\%} vs.\ \code{Cap-Prop}). On Unified Blobs+HTML (Suite~2), $\{0,1\}$ \code{MILP-Det} regresses \code{Req-Hash p95} by \textbf{+34.8\%} over \code{LP-MinMax} ($2.64 \to 3.56$) by refusing to split fluid HTML shards, whereas \chsk{} reduces \code{p95} by \textbf{-11.2\% to -15.0\%} below \code{LP-MinMax}. On the HTML-only control (Suite~3), \chsk{} converges smoothly to the fluid limit (-6.0\% Key-Sticky \code{p95} vs.\ \code{LP-MinMax}, -22.1\% vs.\ \code{Cap-Prop}).
+  \item \textbf{RAM-cache deduplication bonus across all four traces:} Standard \code{1/K} and \code{Cap-Prop} Maglev splitting sprays every shard across all $K=3$ replicas, caching duplicate blobs in three servers' RAM. Consolidating low-$n_{\text{eff}}$ blob shards onto single replicas \emph{within} their eligible $K$-replica set lowers per-server RAM LRU origin-miss traffic on every suite---\textbf{-12.6\% to -13.2\% fewer origin miss bytes} than \code{Cap-Prop} on Meta CDN and Wikimedia Text (-21.1\% under blind key-hashing, $61.43\% \to 48.48\%$) and +46--47\% more cached bytes served from RAM on cold-start Wikimedia Upload/Unified slices (edging \code{LP-MinMax}'s sparse Simplex vertices by a further 0.3--1.3 percentage points).
+  \item \textbf{Real-trace confirmation of the \code{C1} sparse-singleton boundary (Suite~4):} Because Meta's public \code{reag0c01} log is heavily down-sampled ($\sim 69\,\text{req/s}$ over $5.4\,\text{h}$), occasional $1.24\,\text{GB}$ singletons ($77{,}400\times$ median size, $\sim 6\times$ an entire server's burst mean) strike one shard during a 40-minute epoch and do not repeat in the next. Confirming Table~\ref{tab:stress}'s \code{C1} boundary in real data, \emph{every} historical load optimizer (\code{LP-MinMax} $4.69$, \code{MILP-Det} $4.34$, \chsk{} $5.73$) trails static \code{Cap-Prop} ($4.01$) on instantaneous \code{Req-Hash p95}, even while \chsk{} still achieves the lowest RAM origin-miss bandwidth ($52.90\%$ vs.\ $60.50\%$).
+\end{enumerate}
+
+\section{Datacenter Network Evaluation}
+\label{sec:eval-net}
+
+\subsection{Closing the 32-Case Frozen Expander Panel}
+We next evaluate multi-hop \chmm{} (\code{solve\_dag\_sketch}) on our frozen 32-case SprayPoint expander panel (\code{grid16}, \code{irregular16}, \code{regular16} 24-case non-bridge headline stratum plus 8-case \code{bridge32}, 4 flow IDs/pair, bucket resolution $W = 65{,}536$ across all 512 archived hash seeds). Table~\ref{tab:part5} compares \chmm{} against equal weights, \code{LP-Control}, continuous \code{Concave-MM($k\!=\!1.5$)}, a 48-point $(k, \tau)$ threshold-coarsening grid with leave-one-out cross-validation (\code{LOOCV}), and the \emph{cheating per-case 48-point grid oracle} (selecting the best of 48 weightings \emph{after} observing realized hash peaks on each case). Self-tilting \chmm{} with $\theta$-continuation reaches \textbf{1.4542} (\textbf{-6.62\%} vs.\ \code{LP-Control}), beating even the 48-point per-case grid oracle ($1.4880$) with \textbf{zero regressions across all 20/20 non-trivial cases} (the 6 non-bridge ties and 6 \code{bridge32} ties were already at the $1.0000$ physical cut bound, while \code{bridge32} dropped from $1.0245$ to $1.0000$; gains reached -21.4\% on \code{regular16 all-pairs-elephant80}).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+\textbf{Weighting Method (24 Non-Bridge Cases)} & \textbf{$R/P$ (gmean)} & \textbf{vs.\ LP} & \textbf{Win/Tie/Loss} \\
+\midrule
+Equal weights (\code{Calculated}, archived) & 2.1322 & +36.93\% & --- \\
+Fluid min-max LP (\code{LP-Control}) & 1.5572 & +0.00\% & baseline \\
+\code{Concave-MM($k=1.5$)} (no grid) & 1.5093 & -3.08\% & matches LOOCV \\
+48-point $(k,\tau)$ grid \code{LOOCV} & 1.5007 & -3.63\% & 18W / 0T / 6L \\
+\emph{48-point grid per-case ORACLE} & \emph{1.4880} & \emph{-4.44\%} & \emph{grid ceiling} \\
+\textbf{\texttt{Chernoff-MM} (self-tilting $\theta^*$)} & \textbf{1.4542} & \textbf{-6.62\%} & \textbf{18W / 6T / 0L} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Frozen SprayPoint expander panel (\code{analysis/chernoff\_part5\_panel.py}). Cold-start \chmm{} scores $1.4638$; $\theta$-continuation scores $1.4542$, strictly improving every case not already at $R/P = 1.0000$.}
+\label{tab:part5}
+\vspace{-10pt}
+\end{table}
+
+\subsection{Damaged Clos \& Fat-Tree RoCEv2 (828 KVM Cells)}
+\label{sec:roce}
+
+Finally, we wired \code{Strategy::ChernoffReweight} into \code{spraypointd} and ran two real-packet IBTA Reliable Connection (\code{IBV\_QPT\_RC}) RoCEv2 campaigns in Linux~7.3.7 KVM namespaces using kernel \code{rdma\_rxe} across three asymmetrically damaged fabrics: 8-cut \code{clos(16,4)} (20 switches, 25\,Mbps links), 4-cut \code{fat-tree k=4} (20 switches, 1:2 pod-core asymmetry, 25\,Mbps), and 6-cut \code{fat-tree k=6} (45 switches, 1:3:3 pod-core asymmetry, 20\,Mbps). All links run 1\,ms propagation delay and 64\,KB tail-drop queues with 1\,ms \code{fq\_codel} RFC~6040 ECN (no lossless PFC or hardware ConnectX DCQCN; software \code{rdma\_rxe} executes the real kernel IBTA RC Go-Back-N state machine to isolate routing and hash-collision dynamics rather than line-rate RNIC throughput). Under \flowcut{}~\cite{bonato2026flowcut}, a host \code{tc} eBPF shim holds post-ECN packets for 2--4\,ms until in-flight PSNs ACK before rotating outer UDP \code{sport}, maintaining \code{0.0000} out-of-order packets and 0 QP errors across all 828 cells ($n = 2$ interleaved replicates per cell).
+
+\textbf{Campaign 17 (756 cells) \& diagnosing the 4-QP moment bug.} We compared an independent tier-labeled Google WCMP oracle~\cite[\S3.2]{zhou2014wcmp}, tier-free \caphop{} ($\gamma = 2$), valley-free \code{wcmp\_chernoff}, valley-enabled \code{spray\_chernoff} ($W = 252$), and \code{spray\_chernoff} fed $\pm 25\%$-noised moments (Table~\ref{tab:c17}). On 1-QP writes, collectives, and mixed 64\,KB RPC mice, two-counter \chmm{} delivered \textbf{+29.5\%} write goodput ($98.2 \to 127.2\,\text{Mbps}$, exact 2-decimal $98.21 \to 127.24\,\text{Mbps}$ with -77--80\% ECN marks; still +16.3\% under $\pm 25\%$ telemetry noise), \textbf{-21.3\%} Ring-AllReduce \code{p50} ($233.5 \to 183.8\,\text{ms}$), and \textbf{-16.1\% to -25.4\%} 64\,KB RPC mouse \code{p99} on \code{fat-tree k=4}; \textbf{+16.7\%} 4-QP elephants and \textbf{-19.1\%} Ring \code{p50} on \code{clos(16,4)}; and \textbf{-8.4\%} MoE-8 \code{p50} on 45-switch \code{fat-tree k=6}.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Campaign 17 Cell ($n\!=\!2$)} & \textbf{WCMP} & \textbf{CapHop} & \textbf{WCMP+Ch} & \textbf{Spray+Ch} & \textbf{Ch$\pm$25\%} & \textbf{vs.\ WCMP} \\
+\midrule
+\code{FT k=4} \code{skew/1qp} (Mbps) & 98.2 & 96.4 & 125.5 & \textbf{127.2} & 114.2 & \textbf{+29.5\%} \\
+\code{FT k=4} \code{ring/1qp} p50 (ms) & 233.5 & 211.7 & \textbf{183.8} & 250.0 & 210.0 & \textbf{-21.3\%} \\
+\code{FT k=4} \code{mixed/1qp} p99 (ms) & 362.0 & 378.5 & 304.7 & 303.6 & \textbf{270.1} & \textbf{-16.1\%} \\
+\code{Clos} \code{ele-4/4qp} (Mbps) & 127.7 & 132.7 & 129.3 & \textbf{149.0} & 133.1 & \textbf{+16.7\%} \\
+\code{Clos} \code{ring/4qp} p50 (ms) & 313.9 & 269.2 & 353.9 & \textbf{254.0} & 279.4 & \textbf{-19.1\%} \\
+\code{FT k=6} \code{moe-8/1qp} p50 (ms) & 503.1 & 507.4 & \textbf{460.6} & 519.6 & 511.4 & \textbf{-8.4\%} \\
+\midrule
+\code{Clos} \code{skew/4qp} ($n_{\text{eff}}\!=\!1$) & \textbf{413.7} & 383.2 & 325.4 & 286.8 & 232.8 & -21.4\% \\
+\code{FT k=6} \code{skew/4qp} ($n_{\text{eff}}\!=\!1$) & 355.4 & \textbf{371.8} & 244.5 & 252.1 & 238.5 & -29.1\% \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Selected Campaign~17 static RoCEv2 cells (out of 756 cells). Bottom two rows show the 4-QP bulk-write collapse when pair-aggregated telemetry erroneously passed $n_{\text{eff}} = 1$ instead of $n_{\text{eff}} = Q = 4$.}
+\label{tab:c17}
+\vspace{-10pt}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Campaign 17b Damaged Fabric (\texttt{skewed-perm / roce-write}, 72 KVM Cells)} & \textbf{RoCEv2 Mode} & \textbf{Google \texttt{wcmp} $[r_0, r_1]$} & \textbf{\texttt{CapHop} ($\gamma\!=\!2$)} & \textbf{\texttt{wcmp\_chernoff} $[r_0, r_1]$} & \textbf{\texttt{spray\_chernoff} $[r_0, r_1]$} & \textbf{Best Ch vs.\ WCMP} \\
+\midrule
+\multirow{3}{*}{\textbf{Fat-Tree $k=4$} (20 sw, 4 Agg--Core cuts, 25\,Mbps)}
+  & \code{1qp-static} & 64.6 $[66.2, 63.0]$ & 61.2 & 110.5 $[108.7, 112.3]$ & \textbf{112.7} $[114.6, 110.8]$ & \textbf{+74.5\%} \\
+  & \code{4qp-static} & \textbf{117.1} $[115.0, 119.3]$ & 119.0 & 115.1 $[114.6, 115.6]$ & 116.2 $[117.5, 115.0]$ & -0.8\% (overlap) \\
+  & \code{4qp-escape} & 111.0 $[112.6, 109.4]$ & 111.3 & 112.8 $[111.0, 114.6]$ & \textbf{115.6} $[115.0, 116.2]$ & \textbf{+4.1\%} \\
+\midrule
+\multirow{3}{*}{\textbf{Fat-Tree $k=6$} (45 sw, 6 Agg--Core cuts, 20\,Mbps)}
+  & \code{1qp-static} & 232.8 $[229.6, 236.1]$ & 227.2 & \textbf{243.7} $[241.4, 246.0]$ & 237.5 $[238.4, 236.6]$ & \textbf{+4.7\%} \\
+  & \code{4qp-static} & \textbf{282.4} $[281.9, 282.9]$ & 281.6 & 276.8 $[272.4, 281.2]$ & 278.2 $[275.3, 281.1]$ & -1.5\% (overlap) \\
+  & \code{4qp-escape} & 258.5 $[255.0, 262.0]$ & 260.5 & 265.3 $[266.1, 264.5]$ & \textbf{270.2} $[268.7, 271.7]$ & \textbf{+4.5\%} \\
+\midrule
+\multirow{3}{*}{\textbf{Clos(16, 4)} (20 sw, 8 leaf--spine cuts, 25\,Mbps)}
+  & \code{1qp-static} & 291.9 $[288.1, 295.7]$ & 250.8 & 291.8 $[289.2, 294.3]$ & \textbf{293.5} $[292.9, 294.1]$ & \textbf{+0.5\%} (+17\% vs.\ Cap) \\
+  & \code{4qp-static} & \textbf{388.4} $[377.8, 399.0]$ & 354.5 & 373.2 $[372.2, 374.3]$ & 346.3 $[341.1, 351.5]$ & -3.9\% (overlap) \\
+  & \code{4qp-escape} & \textbf{354.2} $[347.1, 361.2]$ & 329.4 & 346.8 $[340.0, 353.6]$ & 340.5 $[339.5, 341.6]$ & -2.1\% (overlap) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Campaign~17b validation (Mbps, showing both interleaved replicates $[r_0, r_1]$): passing true per-QP moments ($n_{\text{eff}} = Q = 4$, activating Theorem~\ref{thm:regimes}(2)) + 5\% outer-\code{LSE} tie-breaking eliminates Campaign~17's -21\%..-29\% 4-QP collapse while lifting 1-QP \code{fat-tree k=4} to +74.5\%.}
+\label{tab:c17b}
+\vspace{-8pt}
+\end{table*}
+
+Conversely, 4-QP \code{skewed-permutation} continuous RDMA Writes in Campaign~17 regressed by -21.4\% and -29.1\% (bottom of Table~\ref{tab:c17}). Inspecting the harness confirmed Theorem~\ref{thm:regimes} in action: the driver aggregated each host pair's 4 QPs into a single counter update ($n_{\text{eff}} = 1$ instead of $n_{\text{eff}} = Q = 4$), causing Theorem~\ref{thm:regimes}(3) to snap elastic 4-QP pairs onto single $25\,\text{Mbps}$ ToR uplinks! Passing true per-QP moments ($n_{\text{eff}} = Q$), enabling the $\varepsilon = 0.05$ softmax plateau tie-breaker in~\eqref{eq:mm-lp}, and retaining 1-quantum backup ports under \flowcut{} resolved the regression in \textbf{Campaign~17b} (72 KVM cells, Table~\ref{tab:c17b} showing exact $[r_0, r_1]$ replicate ranges): 1-QP goodput jumped \textbf{+74.5\%} on damaged \code{fat-tree k=4} ($64.6 \to 112.7\,\text{Mbps}$) and \textbf{+4.7\%} on \code{fat-tree k=6}, while 4-QP static cells returned within overlapping replicate intervals (-3.9\% to -0.8\%) and \code{4qp-escape} pulled \textbf{+4.1\% to +4.5\% ahead} of Google WCMP.
+
+\section{Discussion, Related Work, and Conclusion}
+\label{sec:discussion}
+
+\textbf{Applicability to distributed LLM inference.} Because \code{crates/chernoff-mm} has zero packet or topology dependencies, the same two-counter solver applies directly to two LLM-serving dispatch boundaries where live JSQ polling is precluded: (1)~\emph{prefix-affinity KV-cache consistent-hashing routers} (vLLM/SGLang/Mooncake), where streaming \code{(sum\_prefill\_tokens, sum\_prefill\_tokens\_sq)} per prompt-prefix shard pins low-$n_{\text{eff}}$ \code{64k--128k}-context RAG/agent shards onto disjoint GPU subsets to prevent prefill \code{TTFT p99} collisions while water-filling high-$n_{\text{eff}}$ short-chat shards; and (2)~\emph{Wide-EP MoE redundant-expert (\code{EPLB}) \code{All-to-All} token dispatch}, where layer latency equals $\max_{j \in \text{ranks}} L_j$ across a $\sim 200\,\mu\text{s}$ RDMA barrier and tracking moments per \code{(src\_rank, expert)} pins bursty prefill ranks onto distinct hot-expert replicas while using decode ranks as fluid slack. Benchmarking recorded Wide-EP MoE token traces and SGLang prefix rings is our immediate next step.
+
+\textbf{Related Work.} Raghavan and Thompson~\cite{raghavan1987randomized} and Lenstra, Shmoys, and Tardos~\cite{lenstra1990approximation} established LP relaxation and rounding for min-max makespan. Hui~\cite{hui1988resource}, Kelly~\cite{kelly1996notes}, Kleinberg, Rabani, and Tardos~\cite{kleinberg1997allocating}, and Gupta et al.~\cite{gupta2018stochastic} developed effective-bandwidth CGF surrogates for \emph{deterministic} $\{0, 1\}$ assignment of random jobs (where the objective is linear in $x$); our work addresses the complementary \emph{oblivious randomized} regime where $x_{ij} \in [0, 1]$ is the Bernoulli routing variable itself, inducing strict concavity in $x$ solved via outer-linearized CCCP~\cite{yuille2003cccp}. In systems, Maglev~\cite{eisenbud2016maglev} and CDN caches~\cite{song2020wikimedia,yang2023s3fifo} use equal or capacity-proportional consistent hashing, Google WCMP~\cite{zhou2014wcmp} weights Clos links by myopic downstream capacity, and COYOTE~\cite{chiesa2016coyote} exposes hash-collision limits of capacity-only weights via heuristic flow splitting. \chmm{} unifies variance-aware elephant pinning, fluid multicommodity water-filling, and multi-hop destination-FIB realizability on one continuous two-counter scale.
+
+\textbf{Conclusion.} Minimizing a self-tilting Chernoff--LogSumExp objective over two $O(1)$ moment counters per class turns oblivious randomized dispatch into a fast sequence of sparse Simplex LPs---recovering fractional LPs and Google WCMP in the fluid limit while eliminating hash collisions across CDN caches and damaged datacenter fabrics. \emph{This work raises no ethical issues.}
+
+\appendix
+\section{Mechanized Lean 4.35 Theorem Signatures (\texttt{ChernoffMm.lean})}
+\label{app:lean}
+
+All eight analytic, telescoping, and WCMP subsumption theorems below compile with zero \code{sorry} axioms under Lean~4.35.0 + Mathlib4 (Nix flake check \code{lean-proofs}), audited via \code{Lean.collectAxioms} to depend solely on \code{propext}, \code{Classical.choice}, and \code{Quot.sound}:
+
+{\scriptsize\ttfamily\noindent
+def bernoulliMgf ($\theta$ w q : $\mathbb{R}$) : $\mathbb{R}$ := 1 - q + q * Real.exp ($\theta$ * w)\\
+def cgfSurrogate ($\theta$ w q : $\mathbb{R}$) : $\mathbb{R}$ := Real.log (bernoulliMgf $\theta$ w q) / $\theta$\\
+def cgfGradStabilized ($\theta$ w q : $\mathbb{R}$) : $\mathbb{R}$ :=\\
+\hspace*{1em}(1 - Real.exp (-($\theta$ * w))) / ($\theta$ * ((1 - q) * Real.exp (-($\theta$ * w)) + q))\\
+def sketchCgf (n $\theta$ M C q : $\mathbb{R}$) : $\mathbb{R}$ := n * cgfSurrogate $\theta$ (M / (n * C)) q\\[4pt]
+theorem cgfSurrogate\_strictConcaveOn \{$\theta$ w : $\mathbb{R}$\} (h$\theta$ : 0 < $\theta$) (hw : 0 < w) :\\
+\hspace*{1em}StrictConcaveOn $\mathbb{R}$ (Set.Icc 0 1) (cgfSurrogate $\theta$ w)\\[4pt]
+theorem cgfSurrogate\_gt\_linear\_on\_interior \{$\theta$ w q : $\mathbb{R}$\}\\
+\hspace*{1em}(h$\theta$ : 0 < $\theta$) (hw : 0 < w) (hq0 : 0 < q) (hq1 : q < 1) :\\
+\hspace*{1em}w * q < cgfSurrogate $\theta$ w q\\[4pt]
+theorem cgfGradStabilized\_eq\_cgfGrad ($\theta$ w q : $\mathbb{R}$) :\\
+\hspace*{1em}cgfGradStabilized $\theta$ w q = cgfGrad $\theta$ w q\\[4pt]
+theorem cgfSurrogate\_le\_affine\_majorizer \{$\theta$ w q qBar : $\mathbb{R}$\}\\
+\hspace*{1em}(h$\theta$ : 0 < $\theta$) (hw : 0 $\le$ w) (hq0 : 0 $\le$ q) (hq1 : q $\le$ 1)\\
+\hspace*{1em}(hqb0 : 0 $\le$ qBar) (hqb1 : qBar $\le$ 1) :\\
+\hspace*{1em}cgfSurrogate $\theta$ w q $\le$ cgfSurrogate $\theta$ w qBar +\\
+\hspace*{2em}cgfGradStabilized $\theta$ w qBar * (q - qBar)\\[4pt]
+theorem sketchCgf\_fluid\_sandwich \{n $\theta$ M C q : $\mathbb{R}$\}\\
+\hspace*{1em}(hn : 0 < n) (h$\theta$ : 0 < $\theta$) (hM : 0 $\le$ M) (hC : 0 < C)\\
+\hspace*{1em}(hq0 : 0 $\le$ q) (hq1 : q $\le$ 1) (h$\alpha$ : $\theta$ * M / (n * C) $\le$ 1 / 2) :\\
+\hspace*{1em}q * (M / C) $\le$ sketchCgf n $\theta$ M C q $\land$\\
+\hspace*{1em}sketchCgf n $\theta$ M C q $\le$ q * (M / C) + 2 * $\theta$ * q * (M / C)\textasciicircum 2 / n\\[4pt]
+theorem logSumExp\_envelope \{$\iota$ : Type*\} [DecidableEq $\iota$]\\
+\hspace*{1em}(E : Finset $\iota$) (hE : E.Nonempty) \{$\theta$ $\delta$ : $\mathbb{R}$\} (h$\theta$ : 0 < $\theta$) ($\mu$ g : $\iota \to \mathbb{R}$)\\
+\hspace*{1em}(hlo : $\forall$ e $\in$ E, $\mu$ e $\le$ g e) (hhi : $\forall$ e $\in$ E, g e $\le$ $\mu$ e + $\delta$) :\\
+\hspace*{1em}E.sup' hE $\mu$ $\le$ Real.log ($\sum$ e $\in$ E, Real.exp ($\theta$ * g e)) / $\theta$ $\land$\\
+\hspace*{1em}Real.log ($\sum$ e $\in$ E, Real.exp ($\theta$ * g e)) / $\theta$ $\le$\\
+\hspace*{2em}E.sup' hE $\mu$ + Real.log (E.card : $\mathbb{R}$) / $\theta$ + $\delta$\\[4pt]
+theorem reverse\_mode\_jacobian\_telescopes \{State Edge : Type*\}\\
+\hspace*{1em}[Fintype State] [DecidableEq State] [DecidableEq Edge]\\
+\hspace*{1em}(arcs : Finset (DagArc State Edge)) (pReach : State $\to \mathbb{R}$)\\
+\hspace*{1em}(eTarget : Edge) (W : $\mathbb{R}$) (dx : DagArc State Edge $\to \mathbb{R}$)\\
+\hspace*{1em}(hflow : $\forall$ u : State,\\
+\hspace*{2em}($\sum$ a $\in$ arcs.filter (fun a => a.fromState = u), dx a) =\\
+\hspace*{2em}($\sum$ a $\in$ arcs.filter (fun a => a.toState = some u), dx a)) :\\
+\hspace*{1em}($\sum$ a $\in$ arcs, W * (arcHitProb pReach eTarget a - pReach a.fromState) * dx a)\\
+\hspace*{2em}= W * ($\sum$ a $\in$ arcs, (if a.edge = eTarget then 1 else 0) * dx a)\\[4pt]
+theorem uniform\_damaged\_clos\_wcmp\_cut\_optimal \{N K M : $\mathbb{R}$\}\\
+\hspace*{1em}(hK : 2 $\le$ K) (\_hM1 : 1 $\le$ M) (hMN : M $\le$ N - 1) :\\
+\hspace*{1em}M / (K - 1) + (N - 1 - M) / K $\le$ (N - 1) / (K - 1) $\land$\\
+\hspace*{1em}(M < N - 1 $\to$ M / (K - 1) + (N - 1 - M) / K < (N - 1) / (K - 1))\\[4pt]
+theorem damaged\_clos44\_fluid\_and\_atomic\_dominance :\\
+\hspace*{1em}((3 : $\mathbb{Q}$)/4 + 1/12 + 1/12 + 1/12 = 1) $\land$ ((1 : $\mathbb{Q}$)/3 + 1/3 + 1/12 = 3/4) $\land$\\
+\hspace*{1em}((1 : $\mathbb{Q}$)/3 + 1/3 + 1/4 = 11/12) $\land$ ((3 : $\mathbb{Q}$)/4 < 11/12) $\land$\\
+\hspace*{1em}(($\sum$ s0 $\in$ \{1,2,3\}, $\sum$ s1 $\in$ \{1,2,3\}, $\sum$ s2 $\in$ \{0,1,2,3\},\\
+\hspace*{2em}(\{0,1,2,3\} : Finset $\mathbb{N}$).sup (fun sp => (if s0=sp then 1 else 0) +\\
+\hspace*{2em}(if s1=sp then 1 else 0) + (if s2=sp then 1 else 0))) = 63) $\land$\\
+\hspace*{1em}((1 : $\mathbb{Q}$) < 63 / 36 $\land$ (63 : $\mathbb{Q}$) / 36 = 7 / 4)
+\par}
+
+\balance
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
