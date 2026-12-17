@@ -3219,6 +3219,21 @@
                 PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_allocation_iterated.py
                 touch "$out"
               '';
+          chernoff-cdn-trace =
+            pkgs.runCommand "spraypoint-chernoff-cdn-trace"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.numpy
+                    ps.scipy
+                  ]))
+                ];
+              }
+              ''
+                export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+                PYTHONPATH=${./analysis} python -m unittest discover -s ${./analysis} -p test_chernoff_cdn_trace.py
+                touch "$out"
+              '';
           graph-reference =
             pkgs.runCommand "spraypoint-graph-reference"
               {
