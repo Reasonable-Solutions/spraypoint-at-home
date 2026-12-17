@@ -66,14 +66,44 @@ class TestChernoffCdnTrace(unittest.TestCase):
             prefix_aware=True,
         )
         ch = res["Chernoff-Sketch"]
+        ab = res["Chernoff-AutoBlend"]
         lp = res["LP-MinMax"]
         cp = res["Cap-Prop"]
         un = res["Uniform-1/K"]
 
         self.assertLess(ch["analytic_bound"], lp["analytic_bound"])
         self.assertLess(ch["req_peak_p95"], cp["req_peak_p95"])
+        self.assertLess(ab["req_peak_p95"], cp["req_peak_p95"])
         self.assertLess(ch["req_peak_p95"], un["req_peak_p95"])
         self.assertLessEqual(ch["lru_byte_miss"], cp["lru_byte_miss"])
+
+    def test_autoblend_hedges_unseen_singleton_regime(self):
+        rng = np.random.default_rng(77)
+        n_req = 8_000
+        # Sparse uniform mice everywhere, plus rare unrepeated 800 MB singletons hitting random keys
+        keys = rng.integers(0, 2_000_000, size=n_req, dtype=np.int64)
+        ctypes = rng.integers(0, 32, size=n_req, dtype=np.int64)
+        sizes = rng.uniform(10e3, 25e3, size=n_req)
+        singleton_idx = rng.choice(n_req, size=40, replace=False)
+        sizes[singleton_idx] = 800e6
+        caps = np.array([4.0, 4.0, 1.0, 1.0, 1.0, 1.0], dtype=float)
+
+        res = evaluate_trace_arrays(
+            keys,
+            ctypes,
+            sizes,
+            caps,
+            n_buckets=16,
+            k_rep=3,
+            n_epochs=5,
+            bursts_per_epoch=10,
+            prefix_aware=True,
+            burst_horizon_scaling=False,
+        )
+        ch = res["Chernoff-Sketch"]
+        ab = res["Chernoff-AutoBlend"]
+        self.assertGreater(ab["blend_lambda_mean"], 0.35)
+        self.assertLess(ab["req_peak_p95"], ch["req_peak_p95"])
 
 
 if __name__ == "__main__":

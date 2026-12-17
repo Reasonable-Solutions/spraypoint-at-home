@@ -147,6 +147,41 @@ class ChernoffMmTests(unittest.TestCase):
         )
         self.assertLess(sol_atomic["chernoff_bound"], 1.15)
 
+    def test_causal_bipartite_blend_persists_or_hedges(self):
+        # 2 big servers (cap=4 => cost=0.25) + 2 small servers (cap=1 => cost=1.0)
+        cost = np.tile(np.array([0.25, 0.25, 1.0, 1.0]), (4, 1))
+        mask = np.ones((4, 4), dtype=bool)
+        fallback = np.tile(np.array([0.4, 0.4, 0.1, 0.1]), (4, 1))
+
+        w_prev = [
+            cmm.FlowSketch.from_items([100.0]),
+            cmm.FlowSketch.from_items([100.0]),
+            cmm.FlowSketch.from_items([0.2] * 100),
+            cmm.FlowSketch.from_items([0.2] * 100),
+        ]
+        x_prev = cmm.solve_bipartite_chernoff(cost, mask, w_prev, seed=11)["x"]
+
+        # Persistent skew keeps lambda* near 0
+        x_persist_ch = cmm.solve_bipartite_chernoff(cost, mask, w_prev, seed=11)["x"]
+        x_blend_p, lam_p = cmm.calibrate_bipartite_blend(
+            cost, mask, w_prev, x_prev, fallback, x_persist_ch
+        )
+        self.assertLessEqual(lam_p, 0.15)
+        self.assertTrue(np.allclose(x_blend_p.sum(axis=1), 1.0))
+
+        # Surprise singleton hitting formerly-quiet mouse class 2 (parked on small server) dials lambda* -> fallback
+        w_flip = [
+            cmm.FlowSketch.from_items([0.2] * 100),
+            cmm.FlowSketch.from_items([0.2] * 100),
+            cmm.FlowSketch.from_items([100.0]),
+            cmm.FlowSketch.from_items([0.2] * 100),
+        ]
+        x_flip_ch = cmm.solve_bipartite_chernoff(cost, mask, w_flip, seed=11)["x"]
+        _, lam_f = cmm.calibrate_bipartite_blend(
+            cost, mask, w_flip, x_prev, fallback, x_flip_ch
+        )
+        self.assertGreaterEqual(lam_f, 0.75)
+
 
 if __name__ == "__main__":
     unittest.main()

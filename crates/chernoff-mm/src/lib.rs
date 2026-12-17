@@ -621,6 +621,135 @@ pub fn solve_bipartite_sketch(
     })
 }
 
+/// Evaluate the exact self-tilting two-moment Chernoff CGF surrogate `(bound, theta_star)`
+/// of a candidate dispatch matrix `probs` (`probs[i][k]` matching `prob.eligible[i][k]`).
+pub fn bipartite_chernoff_bound(
+    prob: &BipartiteProblem,
+    probs: &[Vec<f64>],
+) -> Result<(f64, f64), LpError> {
+    let n = prob.eligible.len();
+    let m = prob.num_resources;
+    if prob.sketches.len() != n || probs.len() != n || n == 0 || m == 0 {
+        return Err(LpError::InvalidInput(
+            "empty or mismatched bipartite bound inputs",
+        ));
+    }
+    let mut mu = vec![0.0; m];
+    let mut edges: Vec<(usize, usize, f64, f64)> = Vec::new();
+    for (i, p_row) in probs.iter().enumerate() {
+        let row = &prob.eligible[i];
+        if row.is_empty() || row.len() != p_row.len() {
+            return Err(LpError::InvalidInput(
+                "row length mismatch in bipartite_chernoff_bound",
+            ));
+        }
+        let sk = &prob.sketches[i];
+        let d_eff = sk.effective_size();
+        for (&(j, cost), &xi_raw) in row.iter().zip(p_row.iter()) {
+            if j >= m || cost < 0.0 {
+                return Err(LpError::InvalidInput("invalid resource index or cost"));
+            }
+            let xi = xi_raw.clamp(0.0, 1.0);
+            mu[j] += sk.sum_d * cost * xi;
+            if xi > 1e-15 && d_eff * cost > 0.0 {
+                edges.push((j, i, xi, d_eff * cost));
+            }
+        }
+    }
+    let n_eff_vec: Vec<f64> = prob
+        .sketches
+        .iter()
+        .map(FlowSketch::effective_count)
+        .collect();
+    let z_scale = mu.iter().copied().fold(0.0f64, f64::max).max(1e-6);
+    let center = -z_scale.ln();
+    let (log_th, val) = minimize_scalar_1d(
+        |lt| {
+            let th = lt.exp();
+            let mut lam = vec![0.0; m];
+            for &(j, i, xi, w) in &edges {
+                let a = th * w;
+                let em = (-a).exp();
+                let denom = ((1.0 - xi) * em + xi).max(1e-300);
+                lam[j] += n_eff_vec[i] * (a + denom.ln());
+            }
+            let mx = lam.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let lse = mx + lam.iter().map(|&l| (l - mx).exp()).sum::<f64>().ln();
+            lse / th
+        },
+        center - 5.0,
+        center + 6.0,
+        1e-2,
+    );
+    Ok((val, log_th.exp()))
+}
+
+/// Form the row-stochastic convex blend `(1 - lambda) * primary + lambda * fallback`
+/// (`lambda` clamped to `[0, 1]`).
+pub fn blend_bipartite_probs(
+    primary: &[Vec<f64>],
+    fallback: &[Vec<f64>],
+    lambda: f64,
+) -> Result<Vec<Vec<f64>>, LpError> {
+    if primary.len() != fallback.len() || primary.is_empty() {
+        return Err(LpError::InvalidInput(
+            "mismatched row count in blend_bipartite_probs",
+        ));
+    }
+    let lam = lambda.clamp(0.0, 1.0);
+    let mut out = Vec::with_capacity(primary.len());
+    for (p_row, f_row) in primary.iter().zip(fallback.iter()) {
+        if p_row.is_empty() || p_row.len() != f_row.len() {
+            return Err(LpError::InvalidInput(
+                "mismatched column count in blend_bipartite_probs",
+            ));
+        }
+        let mut row: Vec<f64> = p_row
+            .iter()
+            .zip(f_row.iter())
+            .map(|(&p, &f)| ((1.0 - lam) * p + lam * f).max(0.0))
+            .collect();
+        let s: f64 = row.iter().sum();
+        if s > 1e-15 {
+            for v in &mut row {
+                *v /= s;
+            }
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// Causal walk-forward operational convex-blend safeguard (`Chernoff-AutoBlend`).
+///
+/// Evaluates how last window's specialized weights `prev_primary` (`x_Ch^{(t-1)}`) blended
+/// with a safe baseline `fallback` (such as capacity-proportional `x_Cap`) scored against the
+/// just-observed window `prob_cur` (window `t`) across `grid_steps` in `[0, 1]`, and applies
+/// the winning `lambda_star` to the current window's specialized weights `cur_primary`
+/// (`(1 - lambda_star) * cur_primary + lambda_star * fallback`) for window `t + 1`.
+pub fn calibrate_bipartite_blend(
+    prob_cur: &BipartiteProblem,
+    prev_primary: &[Vec<f64>],
+    fallback: &[Vec<f64>],
+    cur_primary: &[Vec<f64>],
+    grid_steps: usize,
+) -> Result<(Vec<Vec<f64>>, f64), LpError> {
+    let steps = grid_steps.max(2);
+    let mut best_val = f64::INFINITY;
+    let mut lam_star = 0.0;
+    for k in 0..steps {
+        let lam = k as f64 / (steps - 1) as f64;
+        let cand = blend_bipartite_probs(prev_primary, fallback, lam)?;
+        let (val, _) = bipartite_chernoff_bound(prob_cur, &cand)?;
+        if val < best_val - 1e-9 {
+            best_val = val;
+            lam_star = lam;
+        }
+    }
+    let deployed = blend_bipartite_probs(cur_primary, fallback, lam_star)?;
+    Ok((deployed, lam_star))
+}
+
 // ============================================================================
 // 2. Multi-hop acyclic DAG / FIB weight optimization
 // ============================================================================
@@ -1788,6 +1917,78 @@ mod tests {
         assert!(
             s0.max(s1).max(s2) <= 0.50 + 1e-6 && s1 > s0 && s2 > s0,
             "ft6 4-QP should forbid single-Agg pinning and down-weight damaged Agg 1, got ({s0:.3}, {s1:.3}, {s2:.3})"
+        );
+    }
+
+    #[test]
+    fn causal_bipartite_blend_keeps_persistent_skew_and_hedges_regime_flips() {
+        // 4 servers: 2 big (cap=4 => cost=0.25) + 2 small (cap=1 => cost=1.0).
+        let eligible_row = vec![(0, 0.25), (1, 0.25), (2, 1.0), (3, 1.0)];
+        let eligible = vec![eligible_row; 4];
+        let fallback = vec![vec![0.4, 0.4, 0.1, 0.1]; 4];
+
+        let prob_prev = BipartiteProblem {
+            num_resources: 4,
+            eligible: eligible.clone(),
+            sketches: vec![
+                FlowSketch::from_items(&[100.0]),
+                FlowSketch::from_items(&[100.0]),
+                FlowSketch::from_items(&[0.2; 100]),
+                FlowSketch::from_items(&[0.2; 100]),
+            ],
+            elastic_streams: Vec::new(),
+        };
+        let sol_prev =
+            solve_bipartite_sketch(&prob_prev, &ChernoffConfig::default()).expect("prev solves");
+
+        // Case A: Persistent skew in window t -> walk-forward calibration keeps specialization (low lambda*).
+        let prob_persist = prob_prev.clone();
+        let sol_persist = solve_bipartite_sketch(&prob_persist, &ChernoffConfig::default())
+            .expect("persist solves");
+        let (blended_persist, lam_persist) = calibrate_bipartite_blend(
+            &prob_persist,
+            &sol_prev.probs,
+            &fallback,
+            &sol_persist.probs,
+            21,
+        )
+        .expect("persist blend calibrates");
+        assert!(
+            lam_persist <= 0.15,
+            "persistent skew should keep lambda* near 0, got {lam_persist:.2}"
+        );
+        let (b_persist, _) =
+            bipartite_chernoff_bound(&prob_persist, &blended_persist).expect("bound ok");
+        let (b_fallback, _) =
+            bipartite_chernoff_bound(&prob_persist, &fallback).expect("fallback bound ok");
+        assert!(b_persist < b_fallback);
+
+        // Case B: Surprise singleton hits formerly-quiet mouse class 2 (parked on a small server)
+        // -> walk-forward calibration sees prev_primary burned and dials lambda* toward fallback.
+        let prob_flipped = BipartiteProblem {
+            num_resources: 4,
+            eligible,
+            sketches: vec![
+                FlowSketch::from_items(&[0.2; 100]),
+                FlowSketch::from_items(&[0.2; 100]),
+                FlowSketch::from_items(&[100.0]),
+                FlowSketch::from_items(&[0.2; 100]),
+            ],
+            elastic_streams: Vec::new(),
+        };
+        let sol_flipped = solve_bipartite_sketch(&prob_flipped, &ChernoffConfig::default())
+            .expect("flipped solves");
+        let (_, lam_flipped) = calibrate_bipartite_blend(
+            &prob_flipped,
+            &sol_prev.probs,
+            &fallback,
+            &sol_flipped.probs,
+            21,
+        )
+        .expect("flipped blend calibrates");
+        assert!(
+            lam_flipped >= 0.75,
+            "regime flip onto small servers should dial lambda* toward fallback, got {lam_flipped:.2}"
         );
     }
 }

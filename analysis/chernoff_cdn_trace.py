@@ -1,6 +1,7 @@
 """Offline public CDN trace calculator and out-of-sample LRU replay for `Chernoff-MM`.
 
-Evaluates two-counter `Chernoff-Sketch` (`sum_bytes`, `sum_bytes_sq`) against:
+Evaluates two-counter `Chernoff-Sketch` (`sum_bytes`, `sum_bytes_sq`) and its causal
+walk-forward convex-hedging operational safeguard `Chernoff-AutoBlend` against:
   - `Uniform-1/K` (standard equal-weight K-replica consistent hashing / Maglev)
   - `Cap-Prop`    (capacity-proportional K-replica consistent hashing)
   - `LP-MinMax`   (expected-rate traffic-engineering LP)
@@ -37,6 +38,7 @@ import numpy as np
 from chernoff_benchmarks import solve_milp_assignment, solve_minmax_lp
 from chernoff_mm import (
     FlowSketch,
+    blend_bipartite_weights,
     exact_chernoff_bound_bipartite,
     solve_bipartite_chernoff,
 )
@@ -169,7 +171,7 @@ def evaluate_trace_arrays(
     cache_working_set_frac: float = 0.35,
     salts: tuple[int, ...] = (11, 22, 33, 44),
 ) -> dict[str, dict[str, float]]:
-    """Run out-of-sample epoch-t -> epoch-(t+1) evaluation across all five policies."""
+    """Run out-of-sample epoch-t -> epoch-(t+1) evaluation across all six policies."""
     n_servers = len(caps)
     cost = (1.0 / caps)[None, :] * np.ones((n_buckets, 1))
     mask = build_k_replica_mask(n_buckets, n_servers, k_rep, seed=101)
@@ -177,10 +179,18 @@ def evaluate_trace_arrays(
     sizes_mb = sizes_bytes.astype(np.float64) / 1e6
 
     ep_edges = np.linspace(0, len(sizes_mb), n_epochs + 1, dtype=int)
-    policies = ["Uniform-1/K", "Cap-Prop", "LP-MinMax", "MILP-Det", "Chernoff-Sketch"]
+    policies = [
+        "Uniform-1/K",
+        "Cap-Prop",
+        "LP-MinMax",
+        "MILP-Det",
+        "Chernoff-Sketch",
+        "Chernoff-AutoBlend",
+    ]
     req_peaks: dict[str, list[float]] = {p: [] for p in policies}
     key_peaks: dict[str, list[float]] = {p: [] for p in policies}
     analytic_b: dict[str, list[float]] = {p: [] for p in policies}
+    chosen_lambdas: list[float] = []
 
     x_unif = mask.astype(float)
     x_unif /= x_unif.sum(axis=1, keepdims=True)
@@ -189,6 +199,7 @@ def evaluate_trace_arrays(
 
     last_weights: dict[str, np.ndarray] = {}
     scale = (1.0 / bursts_per_epoch) if burst_horizon_scaling else 1.0
+    prev_x_ch: np.ndarray | None = None
 
     for ep in range(n_epochs - 1):
         i0, i1 = int(ep_edges[ep]), int(ep_edges[ep + 1])
@@ -213,12 +224,50 @@ def evaluate_trace_arrays(
             x_milp = x_lp.copy()
         x_ch = solve_bipartite_chernoff(cost, mask, sketches)["x"]
 
+        # Causal walk-forward selection of lambda_t in [0, 1] using ONLY the completed
+        # window `ep` [i0:i1] and `prev_x_ch` from `ep - 1` (zero lookahead into `ep + 1`).
+        if prev_x_ch is None:
+            lam_star = 0.25
+        else:
+            tr_edges = np.linspace(i0, i1, bursts_per_epoch + 1, dtype=int)
+            u_tr = splitmix64_uniform(np.arange(i0, i1, dtype=np.int64), 77)
+            best_score = float("inf")
+            lam_star = 0.0
+            for lam in np.linspace(0.0, 1.0, 21):
+                x_cand = blend_bipartite_weights(prev_x_ch, x_cap, float(lam))
+                cdf = np.cumsum(x_cand, axis=1)
+                cdf[:, -1] = 1.0 + 1e-9
+                srv = np.argmax(u_tr[:, None] < cdf[b_tr], axis=1)
+                peaks = []
+                for bi in range(bursts_per_epoch):
+                    a0 = int(tr_edges[bi] - i0)
+                    a1 = int(tr_edges[bi + 1] - i0)
+                    if a1 <= a0:
+                        continue
+                    lp_s = max(float(s_tr[a0:a1].sum() / caps.sum()), 1e-9)
+                    ld = (
+                        np.bincount(
+                            srv[a0:a1], weights=s_tr[a0:a1], minlength=n_servers
+                        )
+                        / caps
+                    )
+                    peaks.append(float(ld.max()) / lp_s)
+                arr = np.asarray(peaks, dtype=float)
+                score = 0.5 * float(arr.mean()) + 0.5 * float(np.percentile(arr, 95))
+                if score < best_score - 1e-9:
+                    best_score = score
+                    lam_star = float(lam)
+        chosen_lambdas.append(lam_star)
+        prev_x_ch = x_ch
+        x_auto = blend_bipartite_weights(x_ch, x_cap, lam_star)
+
         w_map = {
             "Uniform-1/K": x_unif,
             "Cap-Prop": x_cap,
             "LP-MinMax": x_lp,
             "MILP-Det": x_milp,
             "Chernoff-Sketch": x_ch,
+            "Chernoff-AutoBlend": x_auto,
         }
         if ep == n_epochs - 2:
             last_weights = w_map
@@ -294,6 +343,11 @@ def evaluate_trace_arrays(
             "key_peak_mean": float(kp.mean()),
             "key_peak_p95": float(np.percentile(kp, 95)),
             "lru_byte_miss": float(miss_ratio),
+            "blend_lambda_mean": (
+                float(np.mean(chosen_lambdas))
+                if p == "Chernoff-AutoBlend"
+                else (1.0 if p == "Cap-Prop" else 0.0)
+            ),
         }
     return out
 
@@ -414,16 +468,20 @@ def load_meta_cdn(trace_dir: Path):
 def print_result_table(title: str, res: dict[str, dict[str, float]]) -> None:
     print(f"\n=== {title} ===")
     print(
-        f"{'Policy':<17} | {'Analytic B*':>11} | {'Req-Hash mean/p95':>19} | "
+        f"{'Policy':<18} | {'Analytic B*':>11} | {'Req-Hash mean/p95':>19} | "
         f"{'Key-Sticky mean/p95':>19} | {'LRU ByteMiss':>12}"
     )
-    print("-" * 88)
+    print("-" * 89)
     for p, m in res.items():
         print(
-            f"{p:<17} | {m['analytic_bound']:11.3f} | "
+            f"{p:<18} | {m['analytic_bound']:11.3f} | "
             f"{m['req_peak_mean']:8.3f} / {m['req_peak_p95']:8.3f} | "
             f"{m['key_peak_mean']:8.3f} / {m['key_peak_p95']:8.3f} | "
             f"{m['lru_byte_miss'] * 100:11.2f}%"
+        )
+    if "Chernoff-AutoBlend" in res:
+        print(
+            f"  (causal walk-forward mean lambda* = {res['Chernoff-AutoBlend']['blend_lambda_mean']:.2f})"
         )
 
 

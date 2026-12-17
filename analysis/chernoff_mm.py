@@ -135,6 +135,45 @@ def exact_chernoff_bound_bipartite(x, cost, workloads, mask, z_scale=None):
     return float(res.fun), float(np.exp(res.x))
 
 
+def blend_bipartite_weights(x_primary, x_fallback, lam: float) -> np.ndarray:
+    """Row-stochastic convex blend `(1 - lam) * x_primary + lam * x_fallback` (`lam in [0, 1]`)."""
+    xp = np.asarray(x_primary, dtype=float)
+    xf = np.asarray(x_fallback, dtype=float)
+    w = float(np.clip(lam, 0.0, 1.0))
+    out = np.maximum((1.0 - w) * xp + w * xf, 0.0)
+    rs = out.sum(axis=1, keepdims=True)
+    return np.where(rs > 1e-15, out / np.maximum(rs, 1e-15), xf)
+
+
+def calibrate_bipartite_blend(
+    cost,
+    mask,
+    workloads_cur,
+    x_prev_primary,
+    x_fallback,
+    x_cur_primary,
+    *,
+    grid_steps: int = 21,
+) -> tuple[np.ndarray, float]:
+    """Causal walk-forward operational convex-blend safeguard (`Chernoff-AutoBlend`).
+
+    Scores `(1 - lam) * x_prev_primary + lam * x_fallback` on the just-completed window
+    `workloads_cur` via the closed-form two-moment Chernoff CGF bound across `grid_steps`
+    in `[0, 1]`, and returns `((1 - lam_star) * x_cur_primary + lam_star * x_fallback, lam_star)`.
+    """
+    cost_arr = np.asarray(cost, dtype=float)
+    mask_arr = np.asarray(mask, dtype=bool)
+    best_b = float("inf")
+    lam_star = 0.0
+    for lam in np.linspace(0.0, 1.0, max(2, int(grid_steps))):
+        xc = blend_bipartite_weights(x_prev_primary, x_fallback, float(lam))
+        b_val, _ = exact_chernoff_bound_bipartite(xc, cost_arr, workloads_cur, mask_arr)
+        if b_val < best_b - 1e-9:
+            best_b = b_val
+            lam_star = float(lam)
+    return blend_bipartite_weights(x_cur_primary, x_fallback, lam_star), lam_star
+
+
 def solve_bipartite_chernoff(
     cost,
     mask,
