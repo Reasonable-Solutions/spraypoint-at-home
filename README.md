@@ -131,8 +131,9 @@ and [scenario semantics](docs/scenarios.md).
 - `haskell`: `-XSafe` Haskell GADT safety kernel, `planHitlessWaves`, and five-axis
   combinator library (`checks.x86_64-linux.haskell-alacarte`).
 - `blog`: seventeen-part mdBook engineering log (`.#blog`).
-- `paper`: 6-page ACM HotNets LaTeX submission (`.#paper-hotnets`, double-blind) and
-  named preprint (`.#paper-preprint`), built hermetically via pinned TeX Live.
+- `paper`: 6-page ACM HotNets LaTeX submission (`.#paper-hotnets`, double-blind),
+  named preprint (`.#paper-preprint`), and self-contained `Chernoff-MM` optimization
+  primer (`.#paper-chernoff-primer`), built hermetically via pinned TeX Live.
 - `nix/tests`: parameterized real-kernel fabric and independent packet observer.
 - `scenarios`: versioned, reproducible examples and golden digests.
 

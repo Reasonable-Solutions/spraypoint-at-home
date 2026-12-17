@@ -1,0 +1,566 @@
+\documentclass[acmsmall, 10pt, nonacm]{acmart}
+\settopmatter{printfolios=true, printccs=false, printacmref=false}
+
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\emergencystretch=1.5em
+
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\LSE}{\mathrm{LSE}}
+
+\begin{document}
+
+\title{From Simplex Vertices to Self-Tilting \texttt{Chernoff-MM}}
+\subtitle{A Self-Contained Optimization Primer on Oblivious Randomized Load Balancing}
+
+\author{SprayPoint-at-Home Technical Note}
+\affiliation{\institution{Companion Preliminaries to \texttt{crates/chernoff-mm} and \texttt{ChernoffMm.lean}}\country{Norway}}
+
+\begin{abstract}
+Standard network traffic engineering and server load-balancing formulations solve a Linear Program (LP) that minimizes the \emph{maximum expected load} across links or servers. Whenever traffic is assigned by static hash weights (such as switch WCMP tables, consistent-hashing rings, or epoch-refreshed MoE token dispatchers) without per-item queue polling, that fluid LP harbors a systematic flaw: its optimal face is a flat plateau that routinely parks split probabilities near $x = 1/2$, right where random coin-flip variance $x(1-x)$ is \emph{worst}.
+
+This primer builds the mathematics of \textbf{Chernoff Cumulant-Generating-Function Majorization-Minimization (\texttt{Chernoff-MM})} from scratch, assuming only half a semester each of undergraduate Linear and Nonlinear Optimization. Starting from a two-flow coin-flip paradox, we derive Moment and Cumulant Generating Functions (MGFs/CGFs), prove the self-tilting Chernoff--LogSumExp upper bound on expected peak load $\E[\max_j L_j]$, resolve why single-stream elephants ($Q=1$) snap to disjoint \code{0/1} paths while multi-QP elastic flows ($Q \ge 2$) spread across links, show how Majorization-Minimization turns curved concave penalties back into ordinary Simplex LPs, walk through a complete numerical Clos example by hand, and derive the reverse-mode DAG Jacobian that makes multi-hop solutions realizable in commodity destination-based switch FIBs.
+\end{abstract}
+
+\maketitle
+
+\section*{Quick Bridge: Your Optimization Toolkit $\longleftrightarrow$ \texttt{Chernoff-MM}}
+
+Before diving into equations, Table~\ref{tab:bridge} maps every building block of \code{Chernoff-MM} directly onto standard undergraduate Linear Programming (LP) and Nonlinear Programming (NLP) concepts.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{0.34\linewidth}p{0.61\linewidth}@{}}
+\toprule
+\textbf{Concept from LP / NLP Class} & \textbf{How \texttt{Chernoff-MM} Uses It} \\
+\midrule
+\textbf{Probability simplex} $\Delta$: $x_{ij} \ge 0$, $\sum_{j=1}^M x_{ij} = 1$ & Decision variables are the static hash weights (coin-flip probabilities) routing demand class $i$ across eligible resources $j$. \\
+\addlinespace[3pt]
+\textbf{Epigraph trick} for min-max LPs: $\min_x \max_j a_j^\top x \iff \min_{x,z} z \text{ s.t. } a_j^\top x \le z$ & Converts worst-link peak load into $M$ linear inequality constraints solved by Revised Simplex (\code{crates/chernoff-mm/src/lp.rs}). \\
+\addlinespace[3pt]
+\textbf{Optimal polytope face / plateau} & In a fluid LP, $50/50$ splitting and $100/0$ pinning often have identical expected load $z^*$. Simplex stops anywhere on the face---ignoring hash collisions. \\
+\addlinespace[3pt]
+\textbf{Convex} ($f'' > 0$, bowl $\cup$) vs.\ \textbf{Concave} ($f'' < 0$, dome $\cap$) & Inside one resource, Bernoulli CGF $\log(1 + ax)$ is \emph{strictly concave} ($\cap$, penalizing interior splits). Across resources, $\LSE$ is \emph{convex} ($\cup$, penalizing uneven peaks). \\
+\addlinespace[3pt]
+\textbf{Jensen's inequality}: for convex $\psi$, $\psi(\E[Y]) \le \E[\psi(Y)]$ & Applied to $\psi(u) = e^{\theta u}$ ($\theta > 0$) to turn the non-smooth expectation $\E[\max_j L_j]$ into a smooth, differentiable $\mathrm{LogSumExp}$ curve $B_\theta(x)$. \\
+\addlinespace[3pt]
+\textbf{1st-order Taylor tangent bound} for concave $g$: $g(x) \le g(x^{(t)}) + \nabla g(x^{(t)})^\top(x - x^{(t)})$ & \textbf{Majorization-Minimization (MM / CCCP)}: replace each curved concave resource cost with its tangent hyperplane at $x^{(t)}$, solve \emph{one ordinary LP}, and repeat. \\
+\addlinespace[3pt]
+\textbf{Multivariable chain rule} on a DAG & Reverse-mode dynamic programming (identical to neural-net backprop) computes exact edge sensitivities $\partial q_{p,e}/\partial x_a$ across multi-hop routing DAGs in $O(|E|)$ time. \\
+\bottomrule
+\end{tabular}
+\caption{Every ingredient of \texttt{Chernoff-MM} in undergraduate optimization terms.}
+\label{tab:bridge}
+\end{table}
+
+\section{Why Your Linear Program Lies About Random Coins}
+\label{sec:lp-trap}
+
+Suppose you control a load balancer---a switch WCMP group table, an Envoy/Pingora consistent-hashing ring, or an MoE token router---that distributes $N$ persistent flows across $M$ parallel links or servers. Crucially, the datapath is \textbf{oblivious} at packet/request arrival time: it cannot poll all $M$ queues before forwarding each packet. Instead, you program static split weights
+\begin{equation}
+  x_{ij} \ge 0 \qquad \text{with} \qquad \sum_{j=1}^M x_{ij} = 1 \quad \text{for each flow } i \in \{1,\dots,N\},
+\end{equation}
+and a 5-tuple hash function independently assigns each arriving flow (or subflow) $r$ of class $i$ (having demand $d_{ir}$ and per-unit resource cost $c_{ij} = 1/C_j$) to resource $j$ with probability $x_{ij}$.
+
+Write $Z_{ijr} \in \{0, 1\}$ for the indicator coin flip that equals $1$ (with probability $x_{ij}$) if item $(i,r)$ hashes onto resource $j$, and $0$ (with probability $1 - x_{ij}$) otherwise. Resource $j$'s realized load is the random variable
+\begin{equation}
+  L_j(x) \;=\; \sum_{i=1}^N \sum_{r} w_{ijr}\, Z_{ijr}, \qquad \text{where } w_{ijr} = d_{ir} c_{ij} = \frac{d_{ir}}{C_j}.
+\end{equation}
+
+\subsection{The Classical Fluid LP (Raghavan--Thompson)}
+Because $\E[Z_{ijr}] = x_{ij}$, linearity of expectation gives resource $j$'s \emph{expected} load:
+\begin{equation}
+  \mu_j(x) \;=\; \E[L_j(x)] \;=\; \sum_{i=1}^N \Big(\sum_r d_{ir}\Big) c_{ij}\, x_{ij} \;=\; \sum_{i=1}^N M_i c_{ij}\, x_{ij},
+\end{equation}
+where $M_i = \sum_r d_{ir}$ is class $i$'s total volume. Minimizing the worst expected load $\max_{1 \le j \le M} \mu_j(x)$ via the epigraph variable $z$ yields the textbook \textbf{fluid min-max LP}:
+\begin{equation}
+\label{eq:fluid-lp}
+  \min_{x,\, z} \; z \qquad \text{subject to} \qquad \sum_{i=1}^N M_i c_{ij}\, x_{ij} \le z \;\;\;(\forall j), \qquad \sum_{j=1}^M x_{ij} = 1 \;\;\;(\forall i), \qquad x_{ij} \ge 0.
+\end{equation}
+
+\subsection{The Two-Elephant Paradox (The ``Flat Optimum Trap'')}
+Why does solving~\eqref{eq:fluid-lp} perform poorly when flows are heavy? Consider the simplest possible network:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Inputs:} $N = 2$ elephant flows of size $d_1 = 1,\; d_2 = 1$ sharing $M = 2$ identical links of capacity $C_1 = 1,\; C_2 = 1$ (so $w_{ij} = 1$).
+  \item \textbf{What the fluid LP sees:} Any assignment with $x_{1,1} + x_{2,1} = 1$ (for instance, \textbf{50/50 ECMP} where both flows set $x = (0.5, 0.5)$, \emph{or} \textbf{dedicated pinning} where Flow~1 sets $(1, 0)$ and Flow~2 sets $(0, 1)$) achieves $\mu_1(x) = 1$ and $\mu_2(x) = 1$. To LP~\eqref{eq:fluid-lp}, the entire line segment $x_{1,1} = p,\; x_{2,1} = 1 - p$ ($p \in [0, 1]$) is an \textbf{optimal plateau} with LP value $z^* = 1.00$.
+  \item \textbf{What actually happens to packets:}
+    \begin{enumerate}
+      \item Under \textbf{50/50 ECMP} ($p = 0.5$), each elephant flips a fair coin:
+        \begin{itemize}
+          \item Both land on Link~1 (prob.\ $1/4$): loads $(2, 0) \implies \max = 2$.
+          \item Both land on Link~2 (prob.\ $1/4$): loads $(0, 2) \implies \max = 2$.
+          \item They land on opposite links (prob.\ $1/2$): loads $(1, 1) \implies \max = 1$.
+        \end{itemize}
+        The actual expected bottleneck load is $\E[\max(L_1, L_2)] = \frac{1}{4}(2) + \frac{1}{4}(2) + \frac{1}{2}(1) = \mathbf{1.50}$---a \textbf{+50\% overload} on half of all epochs!
+      \item Under \textbf{disjoint pinning} ($x_1 = (1, 0),\; x_2 = (0, 1)$), Link~1 always gets Flow~1 and Link~2 always gets Flow~2: $\E[\max(L_1, L_2)] = \mathbf{1.00}$ with \textbf{zero variance}.
+    \end{enumerate}
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+  % Panel (a): Flat mean vs concave x(1-x) variance
+  \begin{axis}[
+    name=plotA,
+    width=0.45\linewidth,
+    height=4.6cm,
+    xmin=0, xmax=1,
+    ymin=0.9, ymax=1.6,
+    xlabel={Split probability $p = x_{1,1}$ (with $x_{2,1} = 1 - p$)},
+    ylabel={Load on 2-Link Example},
+    title={\textbf{(a) Fluid LP Plateau vs.\ True Peak}},
+    title style={font=\footnotesize},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    legend style={font=\scriptsize, at={(0.5,0.97)}, anchor=north, draw=none, fill=white, fill opacity=0.85},
+    grid=major,
+    grid style={gray!20}
+  ]
+    \addplot[thick, dashed, blue!75!black, domain=0:1, samples=50] {1.0};
+    \addlegendentry{Fluid LP objective $\max_j \mu_j = 1.0$}
+    \addplot[very thick, red!75!black, domain=0:1, samples=60] {1.0 + 2*x*(1-x)};
+    \addlegendentry{True $\E[\max(L_1,L_2)] = 1 + 2p(1-p)$}
+    \addplot[only marks, mark=*, mark size=2.2pt, red!75!black] coordinates {(0.5, 1.5)};
+    \node[font=\scriptsize, text=red!75!black, below] at (axis cs:0.5,1.47) {ECMP ($1.50$)};
+    \addplot[only marks, mark=*, mark size=2.2pt, green!50!black] coordinates {(0, 1.0) (1, 1.0)};
+  \end{axis}
+
+  % Panel (b): Concave function & affine majorizer tangent
+  \begin{axis}[
+    name=plotB,
+    at={($(plotA.east)+(1.4cm,0)$)},
+    anchor=west,
+    width=0.45\linewidth,
+    height=4.6cm,
+    xmin=0, xmax=1,
+    ymin=0, ymax=1.45,
+    xlabel={Bernoulli probability $x \in [0, 1]$},
+    ylabel={Per-flow CGF cost $g(x; \theta)$},
+    title={\textbf{(b) Concave CGF \& Tangent Plane}},
+    title style={font=\footnotesize},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west, draw=none, fill=white, fill opacity=0.85},
+    grid=major,
+    grid style={gray!20}
+  ]
+    % True linear load w*x for w=1
+    \addplot[thick, dotted, gray!80!black, domain=0:1, samples=40] {x};
+    \addlegendentry{Mean load $w x$}
+    % CGF (1/theta)*ln(1 + (e^{theta*w}-1)*x) for theta=2.2, w=1 -> a = e^2.2 - 1 = 8.025
+    \addplot[very thick, teal!75!black, domain=0:1, samples=80] {ln(1 + 8.025*x)/2.2};
+    \addlegendentry{Exact CGF $\frac{1}{\theta}\log(1 - x + x e^{\theta w})$}
+    % Tangent at x^(t) = 0.35: val = ln(1 + 8.025*0.35)/2.2 = 0.608; slope = (8.025 / (1 + 2.80875))/2.2 = 0.958
+    \addplot[thick, orange!85!black, dashed, domain=0:1, samples=40] {0.608 + 0.958*(x - 0.35)};
+    \addlegendentry{Affine majorizer $\hat{g}(x; x^{(t)})$}
+    \addplot[only marks, mark=*, mark size=2.2pt, orange!85!black] coordinates {(0.35, 0.608)};
+    \node[font=\scriptsize, text=orange!85!black, below right] at (axis cs:0.35,0.60) {$x^{(t)}$};
+  \end{axis}
+\end{tikzpicture}
+\caption{(a) For two unit elephants on two unit links, the fluid LP sees a flat line of value $1.0$, whereas true expected peak load $1 + 2p(1-p)$ is a concave dome peaking at $p = 0.5$ ($1.50$) and minimized at the corners $p \in \{0, 1\}$ ($1.00$). (b) Inside a single resource, the per-flow CGF $\frac{1}{\theta}\log(1 - x + x e^{\theta w})$ is strictly concave ($\cap$), equals deterministic load $0$ or $w$ at the corners $x \in \{0, 1\}$, and lies everywhere below its Taylor tangent line $\hat{g}(x; x^{(t)})$.}
+\label{fig:paradox}
+\end{figure}
+
+The culprit is \textbf{Bernoulli variance}. Because $Z^2 = Z$ for a $\{0,1\}$ coin,
+\begin{equation}
+  \Var(Z_{ijr}) \;=\; \E[Z_{ijr}^2] - (\E[Z_{ijr}])^2 \;=\; x_{ij} - x_{ij}^2 \;=\; x_{ij}(1 - x_{ij}).
+\end{equation}
+As Figure~\ref{fig:paradox}(a) illustrates, $x(1 - x)$ is an \textbf{upside-down parabola (strictly concave)}: it vanishes at the deterministic corners $x \in \{0, 1\}$ and reaches its maximum at $x = 1/2$. When we \emph{minimize} a cost containing $+x(1-x)$, the optimizer wants to roll downhill off the dome toward $0$ or $1$---unless doing so would overload a link's mean capacity. Balancing those two forces across heterogeneous flow sizes is the entire problem.
+
+\section{MGFs, CGFs, and the Self-Tilting Chernoff Bound}
+\label{sec:cgf}
+
+\subsection{Why Not Just Minimize $\mu_j + k \sigma_j$?}
+A natural first attempt (which we call \code{Concave-MM}) is to penalize each resource by mean plus $k$ standard deviations:
+\begin{equation}
+  f_j(x) \;=\; \mu_j(x) \;+\; k \sqrt{\sum_{i,r} w_{ijr}^2\, x_{ij}(1 - x_{ij})}.
+\end{equation}
+While $f_j(x)$ is indeed concave in $x$, it suffers from three practical and theoretical flaws:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{You have to guess $k$:} Should $k = 1.5$ or $k = 3.0$? The right $k$ depends on how many links $M$ compete to be the maximum (more links $\implies$ higher extreme-value peak $\sqrt{2\log M}$) and on how heavy-tailed the flows are.
+  \item \textbf{Dead gradient at $x = 1/2$:} Notice $\frac{d}{dx}[x(1-x)] = 1 - 2x = 0$ right at $x = 1/2$! Starting at symmetric $50/50$ ECMP leaves zero variance gradient to break symmetry.
+  \item \textbf{Blindness to skewness (3rd+ moments):} Standard deviation treats a single rare elephant spike identically to symmetrical Gaussian wiggle of the same variance, systematically under-pricing heavy right tails.
+\end{enumerate}
+
+\subsection{Building the Cumulant Generating Function (CGF) From One Coin Flip}
+Instead of guessing $k$, pass resource $j$'s random load $L_j$ through an \textbf{exponential magnifying glass} $e^{\theta L_j}$, where $\theta > 0$ is a tilt parameter (think ``risk-aversion temperature''):
+\begin{itemize}[leftmargin=*]
+  \item When $\theta \to 0^+$, $e^{\theta L_j} \approx 1 + \theta L_j$ cares only about average load $\E[L_j]$.
+  \item When $\theta$ is large, $e^{\theta L_j}$ blows up large overload spikes exponentially.
+\end{itemize}
+
+Let us compute $\E[e^{\theta L_j}]$ from scratch:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{One coin flip:} For a single item of weight $w = w_{ijr}$ and coin $Z \in \{0, 1\}$ ($\Prob(Z=1) = x$, $\Prob(Z=0) = 1 - x$), there are only two outcomes:
+  \begin{equation}
+    M(x; \theta) \;=\; \E\!\left[e^{\theta w Z}\right] \;=\; (1 - x)\,e^{\theta w \cdot 0} \;+\; x\,e^{\theta w \cdot 1} \;=\; 1 - x + x e^{\theta w}.
+  \end{equation}
+  This function $M(x; \theta)$ is the \textbf{Moment Generating Function (MGF)} of $w Z$. Notice how simple it is: setting $a = e^{\theta w} - 1 > 0$, $M(x; \theta) = 1 + a x$ is just an \emph{affine line} in $x$.
+  \item \textbf{Sum of independent coins on link $j$:} Because $L_j = \sum_{i,r} w_{ijr} Z_{ijr}$ is a sum of independent random variables and $e^{A+B} = e^A e^B$, the expectation of the product equals the product of expectations:
+  \begin{equation}
+    M_j(x; \theta) \;=\; \E\!\left[e^{\theta L_j(x)}\right] \;=\; \prod_{i,r} \Big(1 - x_{ij} + x_{ij} e^{\theta w_{ijr}}\Big).
+  \end{equation}
+  \item \textbf{Take the logarithm to turn products back into sums:} Define the \textbf{Cumulant Generating Function (CGF)} $\Lambda_j(x; \theta) := \log M_j(x; \theta)$:
+  \begin{equation}
+  \label{eq:cgf}
+    \Lambda_j(x; \theta) \;=\; \log \E\!\left[e^{\theta L_j(x)}\right] \;=\; \sum_{i,r} \log\!\Big(1 - x_{ij} + x_{ij} e^{\theta w_{ijr}}\Big).
+  \end{equation}
+\end{enumerate}
+
+Why is it called the \emph{cumulant} generating function? Divide one term $\log(1 - x + x e^{\theta w})$ by $\theta$ and take its Taylor series around $\theta = 0$:
+\begin{equation}
+\label{eq:cumulants}
+  \frac{1}{\theta}\log\!\big(1 - x + x e^{\theta w}\big)
+  \;=\; \underbrace{w x}_{\text{mean}}
+  \;+\; \frac{\theta}{2}\underbrace{w^2 x(1 - x)}_{\text{variance}}
+  \;+\; \frac{\theta^2}{6}\underbrace{w^3 x(1 - x)(1 - 2x)}_{\text{skewness (breaks } x=1/2\text{!)}}
+  \;+\; O(\theta^3).
+\end{equation}
+Look at what~\eqref{eq:cumulants} gives us automatically, as plotted in Figure~\ref{fig:paradox}(b):
+\begin{itemize}[leftmargin=*]
+  \item At $x = 0$, $\frac{1}{\theta}\log(1) = 0$. At $x = 1$, $\frac{1}{\theta}\log(e^{\theta w}) = w$. \textbf{Zero penalty at deterministic $\{0,1\}$ corners!}
+  \item For tiny mice ($w \ll 1/\theta$), $w^2$ and $w^3$ are negligible, so mice are priced linearly by mean load $w x$.
+  \item For large elephants ($w \sim 1/\theta$), the concave dome rises sharply above $w x$ on the interior $x \in (0, 1)$, and its skewness term $(1 - 2x)$ is positive for $x < 1/2$, breaking the $x = 1/2$ symmetry trap automatically!
+\end{itemize}
+
+\subsection{Three Lines of Algebra: The Chernoff--LogSumExp Upper Bound}
+How do the per-link CGFs $\Lambda_1, \dots, \Lambda_M$ bound the expected worst link $\E[\max_{1 \le j \le M} L_j(x)]$? Fix \emph{any} $\theta > 0$:
+\begin{align}
+  \exp\!\Big(\theta\, \E\!\big[\max_j L_j\big]\Big)
+  &\;\le\; \E\!\Big[\exp\!\big(\theta \max_j L_j\big)\Big] && \text{(Jensen: $e^{\theta(\cdot)}$ is convex)} \nonumber \\
+  &\;=\; \E\!\Big[\max_j e^{\theta L_j}\Big] && \text{(monotone for $\theta > 0$)} \nonumber \\
+  &\;\le\; \E\!\left[\sum_{j=1}^M e^{\theta L_j}\right] \;=\; \sum_{j=1}^M \E\!\big[e^{\theta L_j}\big] \;=\; \sum_{j=1}^M e^{\Lambda_j(x; \theta)} && \text{($\max_j \le \sum_j$ for $e^{\theta L_j} > 0$)}. \label{eq:jensen-chain}
+\end{align}
+Take $\log$ of both sides of~\eqref{eq:jensen-chain} and divide by $\theta > 0$:
+\begin{equation}
+\label{eq:chernoff-bound}
+  \E\!\left[\max_{1 \le j \le M} L_j(x)\right]
+  \;\le\; \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\big(\Lambda_j(x; \theta)\big) \;=:\; B_\theta(x).
+\end{equation}
+Because~\eqref{eq:chernoff-bound} holds for \textbf{every} $\theta > 0$, it holds for the $\theta > 0$ that makes the right-hand side \emph{smallest}! Defining
+\begin{equation}
+\label{eq:self-tilting}
+  B(x) \;:=\; \min_{\theta > 0}\; \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\big(\Lambda_j(x; \theta)\big)
+\end{equation}
+gives our \textbf{self-tilting Chernoff objective}.
+
+\paragraph{Where the magic constant $k$ went}
+Watch what happens when $M_{\text{eff}}$ bottleneck links tie with mean $\mu$ and variance $\sigma^2$, so $\Lambda_j(x; \theta) \approx \theta \mu + \frac{\theta^2}{2}\sigma^2$:
+\begin{equation}
+  B_\theta(x) \;\approx\; \frac{1}{\theta}\log\!\Big(M_{\text{eff}}\, e^{\theta\mu + \frac{\theta^2}{2}\sigma^2}\Big) \;=\; \mu \;+\; \frac{\theta}{2}\sigma^2 \;+\; \frac{\log M_{\text{eff}}}{\theta}.
+\end{equation}
+Set the derivative with respect to $\theta$ to zero ($\frac{1}{2}\sigma^2 - \frac{\log M_{\text{eff}}}{\theta^2} = 0$): the optimal tilt is $\theta^* = \frac{\sqrt{2\log M_{\text{eff}}}}{\sigma}$, and plugging $\theta^*$ back in yields
+\begin{equation}
+  B(x) \;\approx\; \mu \;+\; \sqrt{2 \log M_{\text{eff}}}\,\sigma.
+\end{equation}
+Minimizing over $\theta$ in~\eqref{eq:self-tilting} (via 40 evaluations of 1D golden-section search per outer step) \emph{derives} the exact extreme-value risk weight $k = \sqrt{2\log M_{\text{eff}}}$---plus all higher-order heavy-tail cumulants---from the workload itself!
+
+\section{Curvature Geometry: Why $Q=1$ Snaps to \texttt{0/1} While $Q \ge 2$ Spreads}
+\label{sec:curvature}
+
+Here is the sharpest mathematical subtlety in \code{Chernoff-MM} (and a classic trap if you only look at a single link in isolation):
+\begin{itemize}[leftmargin=*]
+  \item For $a = e^{\theta w} - 1 > 0$, differentiate $\phi(x) = \log(1 + ax)$ twice:
+  \begin{equation}
+    \phi'(x) = \frac{a}{1 + ax} > 0, \qquad \phi''(x) = -\frac{a^2}{(1 + ax)^2} < 0.
+  \end{equation}
+  Every link's CGF $\Lambda_j(x; \theta)$ is \textbf{strictly concave} in $x$.
+  \item Meanwhile, across links, the outer $\mathrm{LogSumExp}$ map $(u_1,\dots,u_M) \mapsto \frac{1}{\theta}\log \sum_{j=1}^M e^{\theta u_j}$ is \textbf{convex} in $u$.
+\end{itemize}
+
+Now ask: suppose a flow of total demand $d$ is split into $Q$ independent subflows of size $d/Q$ each (for example, $Q = 1$ single-QP RDMA Write vs.\ $Q = 4$ parallel RDMA QPs) across $K$ symmetric links ($q_1 + \dots + q_K = 1$, capacity $C = 1$). On each link $e$, the CGF is
+\begin{equation}
+  \Lambda_e(q_e) \;=\; Q \log(1 + a_Q q_e), \qquad a_Q = e^{\theta d / Q} - 1 > 0.
+\end{equation}
+Notice $\Lambda_e''(q_e) = -Q a_Q^2 / (1 + a_Q q_e)^2 < 0$ is \textbf{strictly concave for every $Q \ge 1$}, including $Q = 4$! If $\Lambda_e$ is concave for both $Q = 1$ and $Q = 4$, \emph{why does \code{Chernoff-MM} snap $Q = 1$ flows onto single links ($q_e \in \{0, 1\}$) while spreading $Q = 4$ flows uniformly ($q_e = 1/K$)?}
+
+\paragraph{The answer lies in $\sum_e \exp(\Lambda_e) = \sum_e M_e$}
+Look inside the outer logarithm of~\eqref{eq:chernoff-bound}:
+\begin{equation}
+  B_\theta(q) \;=\; \frac{1}{\theta}\log \left(\sum_{e=1}^K \exp\!\big(\Lambda_e(q_e)\big)\right) \;=\; \frac{1}{\theta}\log \left(\sum_{e=1}^K M_e(q_e)\right).
+\end{equation}
+Because $u \mapsto \frac{1}{\theta}\log u$ is strictly increasing, minimizing $B_\theta(q)$ is \textbf{100\% equivalent to minimizing the sum of link MGFs $\sum_{e=1}^K M_e(q_e)$}! Now compute the second derivative of $M_e(q_e) = (1 + a_Q q_e)^Q$:
+\begin{equation}
+\label{eq:mgf-curvature}
+  M_e''(q_e) \;=\; Q(Q - 1)\, a_Q^2\, (1 + a_Q q_e)^{Q - 2}.
+\end{equation}
+Equation~\eqref{eq:mgf-curvature} splits the universe cleanly at $Q = 1$ vs.\ $Q \ge 2$ (Figure~\ref{fig:q1-vs-q4}):
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Multi-stream regime ($Q \ge 2$, e.g., 4-QP RDMA): $M_e''(q_e) > 0$ (strictly convex $\cup$)!}
+    For a single 4-QP flow across $K$ symmetric links, $M_e(q_e) = (1 + a_4 q_e)^4$ is strictly convex. By Jensen's inequality on the simplex $\sum_{e=1}^K q_e = 1$,
+    \begin{equation}
+      \sum_{e=1}^K (1 + a_Q q_e)^Q \;\ge\; K \left(1 + \frac{a_Q}{K}\right)^Q,
+    \end{equation}
+    with strict minimum at \textbf{uniform spreading $q_e = 1/K$}. Physically: pinning all 4 QPs to one link guarantees a 4-way self-collision of load $d$, whereas spreading lets the 4 independent coins disperse across links.
+  \item \textbf{Atomic elephant regime ($Q = 1$, e.g., 1-QP elephant): $M_e''(q_e) = 0$ (affine)!}
+    At $Q = 1$, $M_e(q_e) = 1 + a_1 q_e$. For \emph{one isolated elephant} alone on $K$ empty links, $\sum_{e=1}^K (1 + a_1 q_e) = K + a_1$ is completely flat---one indivisible elephant lands on \emph{some} link with load $d$ no matter how you weight the coin! Now put \textbf{$P \ge 2$ elephants} on those $K$ links. Because independent MGFs \emph{multiply} on shared links, link $e$'s MGF for $P = 2$ elephants is
+    \begin{equation}
+      M_e(q_{1,e}, q_{2,e}) \;=\; (1 + a_1 q_{1,e})(1 + a_1 q_{2,e}) \;=\; 1 + a_1(q_{1,e} + q_{2,e}) \;+\; \underbrace{a_1^2\, q_{1,e} q_{2,e}}_{\text{cross-collision term } \ge 0}.
+    \end{equation}
+    Summing across all $K$ links gives
+    \begin{equation}
+      \sum_{e=1}^K M_e(q) \;=\; K + 2a_1 \;+\; a_1^2 \sum_{e=1}^K q_{1,e} q_{2,e}.
+    \end{equation}
+    Since $q_{1,e}, q_{2,e} \ge 0$ and $\sum_e q_{p,e} = 1$, the collision penalty $a_1^2 \sum_e q_{1,e} q_{2,e}$ vanishes ($\equiv 0$) \textbf{if and only if $q_{1,e} q_{2,e} = 0$ on every link}---i.e., the two elephants snap to \textbf{disjoint \code{0/1} links}!
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+  % Panel (a): Q=1 two elephants -> sum_e M_e vs p (symmetric q1=(p,1-p), q2=(1-p,p))
+  \begin{axis}[
+    name=qA,
+    width=0.45\linewidth,
+    height=4.4cm,
+    xmin=0, xmax=1,
+    ymin=7.5, ymax=13.5,
+    xlabel={Elephant 1 weight $p$ on Link 1 (Elephant 2 has $1-p$)},
+    ylabel={$\sum_{e=1}^2 M_e(q)$ ($\theta d = 1.1$)},
+    title={\textbf{(a) $Q = 1$ (2 Elephants): Snaps to \texttt{0/1}}},
+    title style={font=\footnotesize},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    grid=major,
+    grid style={gray!20}
+  ]
+    \addplot[very thick, red!75!black, domain=0:1, samples=60] {8.0 + 18.0*x*(1-x)};
+    \addplot[only marks, mark=*, mark size=2.4pt, green!50!black] coordinates {(0, 8.0) (1, 8.0)};
+    \addplot[only marks, mark=*, mark size=2.4pt, red!75!black] coordinates {(0.5, 12.5)};
+    \node[font=\scriptsize, text=red!75!black, fill=white, inner sep=1pt] at (axis cs:0.5,11.35) {50/50 collision peak};
+    \node[font=\scriptsize, text=green!50!black, fill=white, inner sep=1pt, above right] at (axis cs:0.06,8.05) {Disjoint $(1,0)/(0,1)$};
+  \end{axis}
+
+  % Panel (b): Q=4 one multi-QP flow -> sum_{e=1}^2 (1 + a4*q_e)^4
+  \begin{axis}[
+    name=qB,
+    at={($(qA.east)+(1.4cm,0)$)},
+    anchor=west,
+    width=0.45\linewidth,
+    height=4.4cm,
+    xmin=0, xmax=1,
+    ymin=3.5, ymax=6.9,
+    xlabel={4-QP Flow split share $q_1$ on Link 1 ($q_2 = 1 - q_1$)},
+    ylabel={$\sum_{e=1}^2 (1 + a_4 q_e)^4$},
+    title={\textbf{(b) $Q = 4$ (4 QPs): Spreads to $1/2$}},
+    title style={font=\footnotesize},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    grid=major,
+    grid style={gray!20}
+  ]
+    \addplot[very thick, blue!75!black, domain=0:1, samples=60] {(1 + 0.5*x)^4 + (1 + 0.5*(1-x))^4};
+    \addplot[only marks, mark=*, mark size=2.4pt, green!50!black] coordinates {(0.5, 4.8828)};
+    \addplot[only marks, mark=*, mark size=2.4pt, red!75!black] coordinates {(0, 6.0625) (1, 6.0625)};
+    \node[font=\scriptsize, text=green!50!black, fill=white, inner sep=1pt] at (axis cs:0.5,4.28) {Uniform $50/50$ optimum};
+    \node[font=\scriptsize, text=red!75!black, fill=white, inner sep=1pt, above right] at (axis cs:0.06,6.12) {1-link self-collision};
+  \end{axis}
+\end{tikzpicture}
+\caption{Why $\sum_e M_e(q) = \sum_e \exp(\Lambda_e(q))$ separates $Q = 1$ from $Q = 4$ even though $\Lambda_e$ is concave in both cases: (a) for two $Q = 1$ elephants, product MGF cross-terms $a_1^2 q_{1,e} q_{2,e}$ create a concave dome minimized at disjoint \code{0/1} corners; (b) for one $Q = 4$ multi-QP flow, $M_e(q_e) = (1 + a_4 q_e)^4$ is strictly convex, creating a bowl minimized at uniform $50/50$ spreading.}
+\label{fig:q1-vs-q4}
+\end{figure}
+
+\section{Majorization-Minimization: Turning Curves Back Into LPs}
+\label{sec:mm}
+
+We want to minimize $B(x) = \min_{\theta > 0} B_\theta(x)$ over the linear polytope $\Delta$. At fixed $\theta > 0$, each resource's scaled CGF $g_j(x; \theta) := \Lambda_j(x; \theta) / \theta$ is \textbf{strictly concave} ($\cap$). Minimizing a function built out of concave domes is \emph{non-convex} (there can be multiple equivalent corner permutations, like ``Flow~1 on Link~1, Flow~2 on Link~2'' vs.\ the reverse), so we cannot just feed $B_\theta(x)$ to a convex QP solver.
+
+Instead, \textbf{Majorization-Minimization (MM)}, also known as the \textbf{Concave-Convex Procedure (CCCP)}, turns each iteration into \textbf{one ordinary Linear Program}:
+
+\subsection{Step 1: Upper-Bound Each Concave Dome by Its Taylor Tangent Plane}
+From undergraduate calculus, a concave function $g_j(x)$ lies everywhere \emph{below} its first-order Taylor expansion around your current iterate $x^{(t)}$ (Figure~\ref{fig:paradox}(b)):
+\begin{equation}
+\label{eq:affine-majorizer}
+  g_j(x; \theta) \;\le\; \hat{g}_j(x; x^{(t)}) \;:=\; g_j(x^{(t)}; \theta) \;+\; \sum_{i=1}^N \frac{\partial g_j(x^{(t)}; \theta)}{\partial x_{ij}}\, \big(x_{ij} - x_{ij}^{(t)}\big),
+\end{equation}
+with exact equality at $x = x^{(t)}$.
+
+\paragraph{Overflow-safe gradient formula.}
+Differentiating $\frac{1}{\theta}\log(1 - x + x e^{\theta w})$ gives $\frac{1}{\theta}\frac{e^{\theta w} - 1}{1 - x + x e^{\theta w}}$. In IEEE-754 \code{f64}, $e^{\theta w}$ overflows to \code{Inf} whenever $\theta w > 709.78$! Dividing numerator and denominator by $e^{\theta w}$ gives the algebraically identical formula used in \code{crates/chernoff-mm} (and proved equal in \code{ChernoffMm.lean}):
+\begin{equation}
+  \frac{\partial g_j(x; \theta)}{\partial x_{ij}} \;=\; \frac{1}{\theta} \sum_{r} \frac{1 - e^{-\theta w_{ijr}}}{(1 - x_{ij}) e^{-\theta w_{ijr}} + x_{ij}}.
+\end{equation}
+Because $\theta w_{ijr} \ge 0$, every exponential $e^{-\theta w_{ijr}}$ sits safely in $(0, 1]$---zero overflow at any $\theta$!
+
+\subsection{Step 2: Linearize the Outer \texttt{LogSumExp} Into a Single Sparse LP}
+Here is a crucial optimization detail: if we substitute the affine upper bounds $\hat{g}_j(x)$ into $B_\theta(x)$, we obtain $\frac{1}{\theta}\log \sum_{j=1}^M e^{\theta \hat{g}_j(x)}$. That is $\mathrm{LogSumExp}$ of affine functions---which is \emph{convex}, not linear! To use a fast, zero-dependency Revised Simplex LP solver instead of an interior-point exponential-cone solver, we linearize the outer $\mathrm{LogSumExp}$ as well using two standard properties:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Upper max-envelope:} Since $\sum_{j=1}^M e^{\theta \hat{g}_j} \le M \max_j e^{\theta \hat{g}_j}$, we always have
+  \begin{equation}
+    B_\theta(x) \;\le\; \frac{\log M}{\theta} \;+\; \max_{1 \le j \le M} \hat{g}_j(x; x^{(t)}).
+  \end{equation}
+  Minimizing $\max_j \hat{g}_j(x; x^{(t)})$ is the classic epigraph LP $\min_{x,z} z$ subject to $\hat{g}_j(x; x^{(t)}) \le z$.
+  \item \textbf{5\% outer-\texttt{LSE} softmax tangent tie-breaker (on multi-hop DAGs):} In a large network, suppose one damaged pod cut fixes the global maximum $z = 0.90$, while an unrelated healthy pod has links sitting around $0.40$. A pure min-max LP gives \emph{zero} objective pressure to links at $0.40 < 0.90$, leaving them parked at arbitrary Simplex vertices! Differentiating the outer $\mathrm{LogSumExp}$ $\frac{1}{\theta}\log \sum_j e^{\theta g_j}$ with respect to $g_j$ gives the \textbf{softmax weights}
+  \begin{equation}
+    w_j^{(t)} \;=\; \frac{\exp(\Lambda_j(x^{(t)}; \theta))}{\sum_{k=1}^M \exp(\Lambda_k(x^{(t)}; \theta))}, \qquad \sum_{j=1}^M w_j^{(t)} = 1.
+  \end{equation}
+  Minimizing the blended linear objective $(1 - \varepsilon) z + \varepsilon \sum_{j=1}^M w_j^{(t)} \hat{g}_j(x; x^{(t)})$ (with $\varepsilon = 0.05$) adds \emph{zero} extra rows or variables to the LP while gently pushing every non-bottleneck component downhill along $\nabla B_\theta$!
+  \item \textbf{Damped line search on exact $B(x)$:} Because the outer $\mathrm{LogSumExp}$ was linearized, moving all the way to the LP vertex $x_{\mathrm{LP}}$ can occasionally overshoot when $\mathrm{LogSumExp}$ curvature across near-tied links is sharp. We simply evaluate step sizes $\alpha \in \{1.0, 0.5, 0.25\}$ along $x^{(t)} + \alpha(x_{\mathrm{LP}} - x^{(t)})$ (feasible by convexity of $\Delta$!) directly on the \textbf{exact} $\mathrm{LogSumExp}$ objective $B(x)$ and accept the best decreasing iterate.
+\end{enumerate}
+
+\subsection{Step 3: $\theta$-Continuation (Smoothing Away Local Corner Traps)}
+Why not run MM straight at $\theta^*$ from iteration~1? At large $\theta$, the concave domes are steep, so whichever flow starts slightly closer to Link~1 greedily claims Link~1. Starting from the fluid min-max LP solution $x^{(0)}$ and ramping $\theta$ geometrically across four short stages---$0.15\,\theta^* \to 0.40\,\theta^* \to 0.75\,\theta^* \to 1.00\,\theta^*$ (3 LP steps per stage, followed by exact-$\theta^*$ polish)---acts like \textbf{graduated non-convexity / homotopy continuation}: large imbalances resolve smoothly first while mice stay fluid, and elephants lock cleanly onto disjoint corners as $\theta$ sharpens.
+
+\section{Worked Numerical Example: Damaged \texttt{Clos(4, 4)} $3 \to 1$ Gather}
+\label{sec:example}
+
+Let us trace real numbers on a concrete fabric where Google WCMP fails in \emph{both} the fluid limit and the 1-QP elephant limit, and watch \code{Chernoff-MM} solve both automatically.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  sw/.style={draw, rounded corners=2pt, minimum width=1.45cm, minimum height=0.52cm, font=\scriptsize\sffamily, fill=gray!10},
+  dst/.style={draw, rounded corners=2pt, minimum width=1.65cm, minimum height=0.52cm, font=\scriptsize\sffamily\bfseries, fill=green!12},
+  sp/.style={draw, rounded corners=2pt, minimum width=1.25cm, minimum height=0.50cm, font=\scriptsize\sffamily, fill=blue!10}
+]
+  \node[sp] (s0) at (0, 2.0) {Spine 0};
+  \node[sp] (s1) at (2.2, 2.0) {Spine 1};
+  \node[sp] (s2) at (4.4, 2.0) {Spine 2};
+  \node[sp] (s3) at (6.6, 2.0) {Spine 3};
+
+  \node[sw] (l0) at (0, 0) {Leaf 0 ($d=1$)};
+  \node[sw] (l1) at (2.2, 0) {Leaf 1 ($d=1$)};
+  \node[sw] (l2) at (4.4, 0) {Leaf 2 ($d=1$)};
+  \node[dst] (l3) at (6.6, 0) {Leaf 3 (dst)};
+
+  % Cut links L0-S0 and L1-S0
+  \draw[red!75!black, dashed, thick] (l0.north) -- node[pos=0.45, left=1pt, fill=white, inner sep=1pt, font=\scriptsize, text=red!75!black] {$\times$ cut} (s0.south);
+  \draw[red!75!black, dashed, thick] (l1.north) -- node[pos=0.68, right=2pt, fill=white, inner sep=1pt, font=\scriptsize, text=red!75!black] {$\times$ cut} (s0.south);
+
+  % Healthy uplinks
+  \foreach \l in {l0,l1} {
+    \foreach \s in {s1,s2,s3} {
+      \draw[gray!55, thin] (\l.north) -- (\s.south);
+    }
+  }
+  \foreach \s in {s1,s2,s3} {
+    \draw[gray!55, thin] (l2.north) -- (\s.south);
+  }
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (l2.north) -- node[pos=0.33, below=2pt, fill=white, inner sep=1.2pt, rounded corners=1pt, font=\scriptsize\bfseries, text=teal!80!black] {Chernoff shifts Leaf 2 $\to$ Sp 0} (s0.south);
+
+  % Downlinks to Leaf 3
+  \foreach \s in {s0,s1,s2,s3} {
+    \draw[blue!70!black, thick, -{Stealth[length=4pt]}] (\s.south) -- (l3.north);
+  }
+\end{tikzpicture}
+\caption{Damaged \code{Clos(4,4)} with uplinks \code{(Leaf 0, Spine 0)} and \code{(Leaf 1, Spine 0)} cut, under a $3 \to 1$ gather where Leaves $0, 1, 2$ each send rate $1$ to \code{Leaf 3} (all surviving links have capacity $C = 1$).}
+\label{fig:clos44}
+\end{figure}
+
+In Figure~\ref{fig:clos44}, Leaves $0, 1, 2$ each send demand $M_p = 1$ to \code{Leaf 3}. All four downlinks $\code{Spine } k \to \code{Leaf 3}$ ($k \in \{0,1,2,3\}$) are healthy ($C = 1$), whereas uplinks \code{(Leaf 0, Spine 0)} and \code{(Leaf 1, Spine 0)} have failed:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{What Google WCMP does (myopic downstream capacity):} Every surviving spine still has $1$ healthy link down to \code{Leaf 3}! So WCMP assigns equal weights across surviving uplinks:
+    \begin{itemize}
+      \item Leaves $0$ and $1$ each split $(0,\; 1/3,\; 1/3,\; 1/3)$ across Spines $1..3$.
+      \item Healthy Leaf $2$ splits $(1/4,\; 1/4,\; 1/4,\; 1/4)$ across Spines $0..3$.
+    \end{itemize}
+    Look at the four downlinks into \code{Leaf 3}:
+    \begin{equation*}
+      \mu(\code{Sp0}\to\code{L3}) = \frac{1}{4} = 0.2500, \qquad \mu(\code{Sp1..3}\to\code{L3}) = \frac{1}{3} + \frac{1}{3} + \frac{1}{4} = \frac{11}{12} \approx \mathbf{0.9167}.
+    \end{equation*}
+    Even worse, if those three demands are \textbf{single 1-QP elephants} ($n_{\text{eff}} = 1$), enumerating all $3 \times 3 \times 4 = 36$ equally likely hash outcomes under WCMP gives $3$ three-way collisions (peak $3$), $21$ two-way collisions (peak $2$), and only $12$ collision-free outcomes (peak $1$):
+    \begin{equation*}
+      \E_{\text{WCMP}}\!\big[\max_e L_e\big] \;=\; \frac{3(3) + 21(2) + 12(1)}{36} \;=\; \frac{63}{36} \;=\; \mathbf{1.7500}.
+    \end{equation*}
+  \item \textbf{Regime A --- Fluid \code{Chernoff-MM} ($n_{\text{eff}} = 1000$ mice per leaf):} When $n_{\text{eff}} \to \infty$, $w = d_{\text{eff}}/C = 1/1000 \to 0$, so every gradient $\partial g_e / \partial q_{p,e} \to 1$ is constant! In \textbf{one LP step}, \code{Chernoff-MM} keeps Leaves $0, 1$ at $(0, 1/3, 1/3, 1/3)$ and shifts healthy Leaf $2$ to $(3/4,\; 1/12,\; 1/12,\; 1/12)$ (quantized to \code{252:28:28:28} in hardware), equalizing \emph{all four} downlinks to \code{Leaf 3} at $\frac{1}{3} + \frac{1}{3} + \frac{1}{12} = \mathbf{0.7500}$ (\textbf{-18.2\%} vs.\ WCMP).
+  \item \textbf{Regime B --- Atomic \code{Chernoff-MM} ($n_{\text{eff}} = 1$ elephant per leaf):} Starting from the fluid optimum above, Spines $1..3$ still carry fractional triples $(1/3, 1/3, 1/12)$ whose product MGF incurs collision variance, while \code{Leaf 2} has deterministic corner access to \code{Spine 0}! Differentiating $\Lambda_e$ pushes \code{Leaf 2} all the way to $(1, 0, 0, 0)$ on \code{Spine 0}, and symmetry-breaks \code{Leaf 0} $\to$ $(0, 1, 0, 0)$ (\code{Spine 1}) and \code{Leaf 1} $\to$ $(0, 0, 1, 0)$ (\code{Spine 2}). All three elephants traverse disjoint spines with realized peak $\mathbf{1.0000}$ (\textbf{-42.9\%} vs.\ WCMP)---formalized end-to-end in \code{damaged\_clos44\_fluid\_and\_atomic\_dominance} in \code{ChernoffMm.lean}!
+\end{itemize}
+
+\section{Two-Counter Sketches and Multi-Hop Switch FIBs}
+\label{sec:sketches-dag}
+
+Two final pieces take \code{Chernoff-MM} from a textbook bipartite solver to a real network control plane.
+
+\subsection{Two-Counter Moment Sketches (\texttt{FlowSketch}): Power and Honest Limits}
+Real switches and gateways rarely store a list of every individual flow size $\{d_{ir}\}$. Suppose instead we maintain just \textbf{two running sums} per traffic class $i$ over an EWMA telemetry window:
+\begin{equation}
+  M_i \;=\; \sum_{r} d_{ir} \quad\text{(total bytes/tokens)}, \qquad\qquad V_i \;=\; \sum_{r} d_{ir}^2 \quad\text{(sum of squared sizes)}.
+\end{equation}
+Define the \textbf{effective item size} and \textbf{effective item count}:
+\begin{equation}
+  d_{\text{eff}, i} \;:=\; \frac{V_i}{M_i}, \qquad\qquad n_{\text{eff}, i} \;:=\; \frac{M_i^2}{V_i}.
+\end{equation}
+Check how cleanly $(n_{\text{eff}, i}, d_{\text{eff}, i})$ reconstructs both counters:
+\begin{itemize}[leftmargin=*]
+  \item $n_{\text{eff}, i} \cdot d_{\text{eff}, i} = \frac{M_i^2}{V_i}\cdot\frac{V_i}{M_i} = M_i$ (exact 1st moment), and $n_{\text{eff}, i} \cdot d_{\text{eff}, i}^2 = \frac{M_i^2}{V_i}\cdot\frac{V_i^2}{M_i^2} = V_i$ (exact 2nd moment).
+  \item \emph{1 elephant of size 100:} $M = 100,\; V = 10{,}000 \implies d_{\text{eff}} = 100,\; n_{\text{eff}} = \mathbf{1}$.
+  \item \emph{100 mice of size 1:} $M = 100,\; V = 100 \implies d_{\text{eff}} = 1,\; n_{\text{eff}} = \mathbf{100}$.
+  \item \emph{1 elephant of 80 + 20 mice of 1:} $M = 100,\; V = 6{,}420 \implies d_{\text{eff}} = 64.2,\; n_{\text{eff}} = \mathbf{1.56}$ (dominated by the elephant, smoothly fractional!).
+\end{itemize}
+
+Substituting $n_{\text{eff}, i}$ effective items of size $d_{\text{eff}, i}$ into~\eqref{eq:cgf} gives the sketch CGF $\Lambda_j^{\text{sk}}(x; \theta) = \sum_i n_{\text{eff}, i} \log(1 - x_{ij} + x_{ij} e^{\theta d_{\text{eff}, i} c_{ij}})$.
+
+\paragraph{Two honest boundaries to remember:}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Exact bound vs.\ two-moment surrogate:} When exact item sizes $\{d_{ir}\}$ are known (\code{solve\_bipartite\_exact}), $B(x)$ in~\eqref{eq:self-tilting} is a rigorous mathematical upper bound on $\E[\max_j L_j(x)]$. Once you compress $\{d_{ir}\}$ into two moments $(M_i, V_i)$ (\code{FlowSketch}), fixing $\sum d$ and $\sum d^2$ matches the 1st and 2nd cumulants identically in~\eqref{eq:cumulants}, \emph{not} arbitrary 3rd+ cumulants of an adversarial distribution. Thus \code{FlowSketch} is a \textbf{two-moment CGF surrogate} (which empirically tracks full histograms to 3 decimal places across Pareto and mixed workloads).
+  \item \textbf{Temporal persistence:} Weights fitted on window $t$ reduce peak load on window $t + 1$ only if differences in $(n_{\text{eff}}, d_{\text{eff}})$ across classes \emph{persist} across windows (e.g., long-lived RDMA collectives, hot KV-cache prefixes, prefill vs.\ decode ranks). If every class resamples memoryless Pareto bursts independently each millisecond, uniform capacity-proportional splitting is optimal by symmetry.
+\end{enumerate}
+
+\subsection{Multi-Hop Switch FIBs and the Reverse-Mode DAG Jacobian}
+In a multi-hop network (like a 3-tier Fat-Tree or expander), you might be tempted to assign a flow-conservation variable $f_{p,e}$ to every source-destination pair $p = (s, t)$ on every link $e$, solve an LP, and try to install the result. \textbf{Commodity switches cannot execute that solution!} An L3 switch FIB looks up the \emph{destination IP} $t$ (plus our 1-bit ingress/transit table selector: \code{SPRAY\_TABLE} at hop~1 $\to$ \code{POINTING\_TABLE} at hops~2+), \emph{not} the packet's original source ToR $s$ at transit hops!
+
+\code{DagProblem} in \code{crates/chernoff-mm} builds \textbf{destination-FIB realizability} directly into its state graph:
+\begin{itemize}[leftmargin=*]
+  \item For each destination $t$, DAG nodes are pairs $u = (\text{router}, \text{context\_bit})$.
+  \item Source $s$'s traffic enters at $u_0 = (s, \code{Spray})$. Because only $s$'s directly attached hosts enter $(s, \code{Spray})$, hop-1 \code{SPRAY\_TABLE} arcs give \textbf{independent per-$(s, t)$ split variables} (this is why Leaves $0, 1, 2$ in Figure~\ref{fig:clos44} could each choose their own spine weights!).
+  \item Every hop-1 arc transitions into $(v, \code{Pointing})$. At $(v, \code{Pointing})$, \textbf{all sources heading to $t$ share a single split vector $x_a$} ($\sum_{a \in \text{out}(v)} x_a = 1$), matching a single per-destination \code{POINTING\_TABLE} WCMP group in hardware!
+\end{itemize}
+
+\paragraph{How we differentiate edge load $q_{p,e}(x)$ through a multi-hop shared DAG}
+On a multi-hop DAG, changing split weight $x_{a_k}$ on outgoing arc $a_k = (u \to v_k)$ at transit node $u$ changes the probability $q_{p,e}(x)$ that pair $p$ traverses \emph{every} downstream edge $e$! Computing $\partial q_{p,e}/\partial x_{a_k}$ naively for all pairs, edges, and arcs would be slow, so we use \textbf{reverse-mode dynamic programming} (backpropagation on a Markov chain):
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Topological forward pass:} Propagate source reach probabilities $\mathrm{reach}[s, u]$ (probability a packet from source $s$ visits state $u$) and edge traversal probabilities $q_{p,e}$ from ingress to sink $t$.
+  \item \textbf{Reverse-topological backward pass:} For each state $u$ and downstream edge $e$, compute the downstream reachability $P(u \leadsto e)$ backward from $t$:
+  \begin{equation}
+    H_{a_k}(e) \;:=\; \mathbf{1}_{[\text{edge}(a_k) = e]} + P(v_k \leadsto e), \qquad P(u \leadsto e) \;=\; \sum_{k} p_{a_k}\, H_{a_k}(e),
+  \end{equation}
+  where $p_{a_k} = x_{a_k} / S_u$ ($S_u = \sum_m x_{a_m} = 1$ on the simplex).
+  \item \textbf{Exact chain-rule Jacobian:} By the quotient rule, nudging $x_{a_k}$ shifts local branch probabilities by $\frac{\partial p_{a_j}}{\partial x_{a_k}} = \mathbf{1}_{[j=k]} - p_{a_j}$ (at $S_u = 1$), which changes every arriving source's probability of hitting downstream edge $e$ by $\mathrm{reach}[s, u] \cdot \big(H_{a_k}(e) - P(u \leadsto e)\big)$! Summing $\frac{\partial g_e}{\partial q_{p,e}}$ weighted by each source's arrival share at $u$ ($\bar{W}_{u,e} = \sum_s \mathrm{reach}[s, u]\,\frac{\partial g_e}{\partial q_{(s,t),e}}$) gives the exact linear constraint coefficient for arc $a_k$ on edge row $e$:
+  \begin{equation}
+  \label{eq:dag-jacobian}
+    \frac{\partial g_e}{\partial x_{a_k}} \;=\; \bar{W}_{u,e}\,\Big(H_{a_k}(e) - P(u \leadsto e)\Big).
+  \end{equation}
+\end{enumerate}
+
+Notice a beautiful sanity check (proved in \code{reverse\_mode\_jacobian\_telescopes} in \code{ChernoffMm.lean}): in the fluid limit ($n_{\text{eff}} \to \infty$), $\partial g_e / \partial q_{p,e} \to M_p / C_e$ is independent of $q$, and summing~\eqref{eq:dag-jacobian} telescopes every multi-hop chain rule term right back into the exact one-shot fractional multicommodity-flow LP!
+
+\section{Putting It All Together: The Complete Algorithm}
+\label{sec:algo}
+
+Every line of \code{solve\_dag\_sketch} in \code{crates/chernoff-mm/src/lib.rs} is now completely transparent:
+
+\begin{center}
+\fbox{\parbox{0.94\linewidth}{
+\small
+\textbf{Algorithm 1: Self-Tilting \texttt{Chernoff-MM} Over a Destination-Rooted State DAG}\\[3pt]
+\textbf{Inputs:} Verified state DAG $\mathcal{D}$ (per-$(s,t)$ \code{Spray} hop~1 $\to$ shared per-$t$ \code{Pointing} hops~2+), edge capacities $C_e$, two-counter sketches $(M_p, V_p) \mapsto (d_{\text{eff},p}, n_{\text{eff},p})$.\\[2pt]
+\textbf{1. Fluid initialization:} Solve the 1-step constant-gradient fluid min-max LP to obtain $x^{(0)}$ (and optionally a shortest-hop uniform start for \code{multi\_starts = 2}).\\
+\textbf{2. Self-tilting $\theta^*$:} Run forward pass $q(x^{(0)})$; minimize $B_\theta(x^{(0)}) = \frac{1}{\theta}\log \sum_e \exp(\Lambda_e(q; \theta))$ over $\log \theta$ via 1D golden-section search to get $\theta^*$.\\
+\textbf{3. $\theta$-Continuation \& MM-LP polish:} For scale $s \in [0.15, 0.40, 0.75, 1.00]$ (and final exact-$\theta^*$ polish):
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=1pt]
+  \item Set $\theta \leftarrow s \cdot \theta^*$. Compute overflow-safe edge CGFs $g_e = \Lambda_e / \theta$, softmax weights $w_e \propto e^{\Lambda_e}$, and reverse-mode DAG Jacobians $G_{e, a_k} = \bar{W}_{u,e}(H_{a_k}(e) - P(u \leadsto e))$ via~\eqref{eq:dag-jacobian}.
+  \item Solve \textbf{one sparse Simplex LP}: $\min_{x \in \Delta(\mathcal{D}),\, z}\; (1 - \varepsilon) z + \varepsilon \sum_e w_e \hat{g}_e(x)$ subject to $\hat{g}_e(x) \le z$ ($\forall e \in E$).
+  \item Evaluate damped line search $\alpha \in \{1.0, 0.5, 0.25\}$ along $x + \alpha(x_{\mathrm{LP}} - x)$ on exact $B(x)$ (re-optimizing $\theta^*$); keep the best decreasing iterate.
+\end{itemize}
+\textbf{4. Hardware quantization:} Quantize each state's split vector $x_{\text{out}(u)}$ into integer WCMP buckets $1\dots W$ ($W \le 252$ on Linux/Spectrum, $W \le 64$ on Broadcom) and re-verify against the certified base pointing DAG.
+}}
+\end{center}
+
+\paragraph{Where to inspect each piece in the repository:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Zero-dependency Rust solver:} \code{crates/chernoff-mm/src/lib.rs} and Revised Simplex \code{crates/chernoff-mm/src/lp.rs}.
+  \item \textbf{Lean~4.35 + Mathlib4 proofs (zero \code{sorry}):} \code{lean/SpraypointProofs/ChernoffMm.lean} (concavity, stabilized gradient equivalence, global affine majorizer, fluid sandwich, $\mathrm{LogSumExp}$ envelope, reverse-mode Jacobian telescoping, and damaged-\code{Clos(4,4)} WCMP dominance).
+  \item \textbf{Benchmarks \& applications:} \code{analysis/chernoff\_benchmarks.py}, Blog Parts~16--17, and LLM-inference prefix-affinity / Wide-EP MoE dispatch notes in \code{crates/chernoff-mm/README.md}.
+\end{itemize}
+
+\end{document}

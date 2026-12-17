@@ -154,6 +154,7 @@
             '';
         paper-hotnets = mkPaper "hotnets-anon" "hotnets";
         paper-preprint = mkPaper "preprint" "preprint";
+        paper-chernoff-primer = mkPaper "chernoff-mm-primer" "chernoff-primer";
       in
       {
         packages = {
@@ -183,6 +184,7 @@
             haskell-alacarte
             paper-hotnets
             paper-preprint
+            paper-chernoff-primer
             ;
           spraypointd = spraypoint-sim;
           spraypoint-experiments = pkgs.writeShellApplication {
@@ -3068,6 +3070,7 @@
             haskell-alacarte
             paper-hotnets
             paper-preprint
+            paper-chernoff-primer
             ;
           regime =
             pkgs.runCommand "spraypoint-regime"
