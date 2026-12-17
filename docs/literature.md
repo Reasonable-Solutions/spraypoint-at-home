@@ -28,8 +28,8 @@ papers that directly inform our experiments and host-side `tc` eBPF dataplane.
      motivates our **Linux 6.18 MPTCP + per-subflow FlowCut/ECN rerouting**
      experiment track ("Ordered Chaos at home" from a single application socket).
 
-3. **FlowCut Switching: High-Performance Adaptive Routing with In-Order Delivery Guarantees**
-   — *2026 journal publication* (preprint 2025)
+3. **Flowcut Switching: High-Performance Adaptive Routing with In-Order Delivery Guarantees**
+   — Bonato, De Sensi, Di Girolamo, Bataineh, Hewson, Roweth, and Hoefler, *IEEE/ACM Transactions on Networking*, Vol. 34, pp. 1974–1987 (2026; preprint *arXiv:2506.21406*, 2025)
    - Link: <https://spcl.inf.ethz.ch/Publications/.pdf/Flowcut_Latest.pdf>
    - Summary: Rather than guessing an idle gap, tracks outstanding packets and
      switches paths only after they drain—briefly pausing continuous traffic to
