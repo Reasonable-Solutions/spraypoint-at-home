@@ -1,6 +1,6 @@
 # Part 15: The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP
 
-*Part 15 of [SprayPoint at Home](./). Previous: [Part 14: Swapping the DAG Underneath](14-swapping-the-dag-underneath.md). Next: [Part 16: Escaping Networking — Hyperparameter-Free `Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch](16-chernoff-mm-oblivious-dispatch.md).*
+*Part 15 of [SprayPoint at Home](./). Previous: [Part 14: Swapping the DAG Underneath](14-swapping-the-dag-underneath.md). Next: [Part 16: Escaping Networking — Self-Tilting `Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch](16-chernoff-mm-oblivious-dispatch.md).*
 
 [Part 14](14-swapping-the-dag-underneath.md) replaced AWS’s $(p, h, \ell)$ waypoint rings with `ShortestPathDag` and `Slack1Dag` behind the 1-bit `Spray -> Pointing` boundary, matching `WaypointRings` on expanders and recovering ECMP on healthy `clos(16, 4)`. Two questions follow:
 
@@ -95,4 +95,4 @@ nix develop -c cargo run --release -p spraypoint-experiments --example clos_wcmp
 ./scripts/run-sokk02-clos-wcmp.sh
 ```
 
-One reverse-Kahn verifier, one `spraypointd` daemon, and one 1-bit `Spray -> Pointing` dataplane now cover expanders, healthy Clos/Fat-Trees, and damaged Clos/Fat-Trees. Moving beyond myopic topology-only weights takes two final steps: [Part 16](16-chernoff-mm-oblivious-dispatch.md) steps outside networking to derive zero-hyperparameter **`Chernoff-MM`** oblivious dispatch from two-counter telemetry sketches, and [Part 17](17-closing-the-clos-loop.md) brings `Chernoff-MM` back onto damaged RoCEv2 fabrics alongside Lean 4 proofs of WCMP subsumption and recovery.
+One reverse-Kahn verifier, one `spraypointd` daemon, and one 1-bit `Spray -> Pointing` dataplane now cover expanders, healthy Clos/Fat-Trees, and damaged Clos/Fat-Trees. Moving beyond myopic topology-only weights takes two final steps: [Part 16](16-chernoff-mm-oblivious-dispatch.md) steps outside networking to derive self-tilting **`Chernoff-MM`** oblivious dispatch from two-counter telemetry sketches, and [Part 17](17-closing-the-clos-loop.md) brings `Chernoff-MM` back onto damaged RoCEv2 fabrics alongside Lean 4 proofs of WCMP subsumption and recovery.

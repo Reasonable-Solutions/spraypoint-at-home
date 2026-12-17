@@ -108,7 +108,7 @@ and [scenario semantics](docs/scenarios.md).
 
 ## Layout
 
-- `chernoff-mm`: standalone zero-dependency Rust solver for hyperparameter-free
+- `chernoff-mm`: standalone zero-dependency Rust solver for self-tilting
   `Chernoff-MM` oblivious randomized dispatch over bipartite pools and multi-hop DAGs
   (with LLM-inference breakout notes in `crates/chernoff-mm/README.md`).
 - `spraypoint-graph`: standalone graphs, generators, nauty adapters/codecs, exact

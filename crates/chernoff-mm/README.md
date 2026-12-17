@@ -1,4 +1,4 @@
-# `chernoff-mm` — Hyperparameter-Free Oblivious Dispatch via Two-Counter CGF Majorization
+# `chernoff-mm` — Self-Tilting Oblivious Dispatch via Two-Counter CGF Majorization
 
 `chernoff-mm` is a standalone, zero-external-dependency Rust crate (`std` only, bundled sparse Revised Simplex LP solver) for **static / epoch-refreshed oblivious randomized load balancing** over heterogeneous resources and multi-hop DAGs.
 
@@ -6,7 +6,7 @@ Given $N$ demand classes, $M$ resources (or directed edges $e \in E$ of an arbit
 
 $$B(x) \;=\; \min_{\theta > 0} \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\left(\sum_{i=1}^N n_{\text{eff}, i} \log\!\Big(1 - x_{ij} + x_{ij}\, e^{\theta d_{\text{eff}, i} c_{ij}}\Big)\right), \qquad d_{\text{eff}, i} = \frac{V_i}{M_i},\quad n_{\text{eff}, i} = \frac{M_i^2}{V_i}.$$
 
-Because $\log(1 - x + x e^{\theta w})$ is **strictly concave** in the Bernoulli dispatch probability $x \in [0, 1]$ for all $\theta w > 0$, linearizing $\Lambda_j(x; \theta)/\theta$ at $x^{(t)}$ yields a global affine upper bound (Majorization-Minimization / CCCP) solved by one sparse LP per step—with **zero tuning hyperparameters** ($\theta$ is chosen by 1D golden-section minimization of $B(x)$ itself, with geometric $\theta$-continuation).
+Because $\log(1 - x + x e^{\theta w})$ is **strictly concave** in the Bernoulli dispatch probability $x \in [0, 1]$ for all $\theta w > 0$, linearizing $\Lambda_j(x; \theta)/\theta$ at $x^{(t)}$ yields a global affine upper bound (Majorization-Minimization / CCCP) solved by one sparse LP per step. Unlike mean-variance heuristics ($\mu_j + k\sigma_j$) that require tuning a workload-dependent risk weight $k$ and support threshold $\tau$, the objective $B(x)$ eliminates $k$ by selecting $\theta^*$ via 1D golden-section minimization of the bound itself—leaving only a fixed non-convex solver schedule (`ChernoffConfig`: $\theta$-continuation, multi-starts, optional `elastic_slack_beta`) and the deployment's telemetry window horizon.
 
 ### Core Regimes Unified on One Continuous Scale
 1. **Fluid limit ($n_{\text{eff}} \to \infty$):** Variance vanishes as $O(1/\sqrt{n_{\text{eff}}})$ and `Chernoff-MM` reduces in one LP step to exact fractional min-max multicommodity flow / capacity-proportional splitting.

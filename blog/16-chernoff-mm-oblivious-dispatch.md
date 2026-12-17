@@ -1,4 +1,4 @@
-# Part 16: Escaping Networking — Hyperparameter-Free `Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch
+# Part 16: Escaping Networking — Self-Tilting `Chernoff-MM`, Two-Counter Sketches, and Oblivious Dispatch
 
 *Part 16 of [SprayPoint at Home](./). Previous: [Part 15: The Pointing-DAG Zoo, Loop-Free Valley Routing, and Generalizing Google WCMP](15-dag-zoo-and-wcmp-valleys.md). Next: [Part 17: Closing the Clos Loop — Campaign 17 RoCEv2, Elastic Multi-QP Bounds, and Lean-Verified WCMP Subsumption](17-closing-the-clos-loop.md).*
 
@@ -12,7 +12,7 @@ This post replaces Part 5’s discrete 48-point threshold-coarsening grid with *
 
 ---
 
-## 1. From $q(1 - q)$ Coarsening to Hyperparameter-Free `Chernoff-MM`
+## 1. From $q(1 - q)$ Coarsening to Self-Tilting `Chernoff-MM`
 
 Part 5 approximated resource $j$’s peak load by $\mu_j(x) + k\sigma_j(x)$ ($k = 1.5$) over thresholded supports ($\tau \in \{0.10, \dots, 0.50\}$). Two continuous **Majorization-Minimization (CCCP)** formulations eliminate the threshold grid, solving one LP per iteration:
 
@@ -23,14 +23,14 @@ $$f_j(x) \;\le\; f_j(x^{(t)}) + \sum_i \left(M_{ij} + \frac{k S_{ij}(1 - 2x^{(t)
 
 Minimizing the maximum of those affine bounds over $x \in \Delta$ gives monotone descent on $\max_j (\mu_j + k\sigma_j)$, but retains the empirical Gaussian constant $k = 1.5$ (under-pricing heavy-tailed skewness) and has a vanishing variance gradient $(1 - 2x) = 0$ at $x = 1/2$.
 
-### Version 2: `Chernoff-MM` (Exact Concave CGF, Zero Hyperparameters)
+### Version 2: `Chernoff-MM` (Exact Concave CGF, Self-Tilting $\theta^*$)
 Write the cumulant generating function (log-MGF) of resource $j$’s load $L_j = \sum_{i,r} w_{ijr} Z_{ijr}$ for independent $Z_{ijr} \sim \text{Bernoulli}(x_{ij})$ and $w_{ijr} = d_{ir} c_{ij}$:
 
 $$\Lambda_j(x; \theta) \;=\; \log \mathbb{E}\!\left[e^{\theta L_j}\right] \;=\; \sum_{i, r} \log\!\big(1 - x_{ij} + x_{ij} e^{\theta w_{ijr}}\big).$$
 
 1. **Non-asymptotic upper bound on $\mathbb{E}[\max_j L_j]$:** By Jensen’s inequality and the union bound, for every $d_{ir} \ge 0$, $x \in \Delta$, and $\theta > 0$,
    $$\mathbb{E}\!\left[\max_j L_j(x)\right] \;\le\; \min_{\theta > 0} \frac{1}{\theta} \log \sum_{j=1}^M \exp\!\big(\Lambda_j(x; \theta)\big) \;\le\; \frac{\log M}{\theta} + \max_j \frac{\Lambda_j(x; \theta)}{\theta}.$$
-   Both $k$ and $\tau$ drop out; $\theta$ is selected by 1D scalar minimization of the bound itself.
+   Both the workload-dependent variance weight $k$ and the threshold grid $\tau$ drop out of the objective; $\theta^*$ is selected by 1D scalar minimization of the bound itself (leaving only a fixed non-convex solver schedule—continuation scales and multi-starts—and the deployment's telemetry window horizon).
 2. **Strict concavity in $x$:** For $a = e^{\theta w} - 1 > 0$, $\phi(x) = \log(1 + ax)$ has $\phi''(x) = -a^2 / (1 + ax)^2 < 0$. Linearizing $g_j(x; \theta) = \Lambda_j(x; \theta)/\theta$ at $x^{(t)}$ gives a global affine majorizer solved by one LP per step, with overflow-safe gradient
    $$\frac{\partial g_j}{\partial x_{ij}} \;=\; \frac{1}{\theta} \sum_r \frac{1 - e^{-\theta w_{ijr}}}{(1 - x_{ij}) e^{-\theta w_{ijr}} + x_{ij}}.$$
 3. **Variance and skewness in one objective:** At $x_{ij} \in \{0, 1\}$, $g_j$ reduces to deterministic load ($0$ or $w_{ijr}$) with zero variance penalty; for small $\theta$,
@@ -77,7 +77,7 @@ Running `Concave-MM` and `Chernoff-MM` on the frozen SprayPoint panel from [Part
 | `Concave-MM(k = 1.5)` (continuous, no grid) | 1.5093 | -3.08% | matches uniform LOOCV (1.5086) |
 | Iterated risk-set LOOCV (`allocation-iterated-v1`, 48 weightings) | 1.5007 | -3.63% | 18W / 6L |
 | *Iterated grid per-case ORACLE* (best of 48 per case) | *1.4880* | *-4.44%* | *oracle ceiling of Part 5* |
-| **`Chernoff-MM-Cont` (zero hyperparameters)** | **1.4542** | **-6.62%** | **18W / 6T / 0L** *(cold-start: 1.4638)* |
+| **`Chernoff-MM-Cont` (self-tilting $\theta^*$)** | **1.4542** | **-6.62%** | **18W / 6T / 0L** *(cold-start: 1.4638)* |
 
 Across the full 32-case panel (including `bridge32`, which drops from 1.0245 to the exact 1.0000 physical bound), all 12 ties were already at 1.0000; on all **20/20 non-trivial cases**, `Chernoff-MM-Cont` strictly improved over `LP-Control` with zero regressions (-4.85% on equal flows, -8.35% on 80% elephants, -9.28% on `all-pairs`, and up to -21.4% on `regular16` `all-pairs-elephant80`).
 

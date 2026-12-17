@@ -1,4 +1,4 @@
-//! Zero-hyperparameter Chernoff cumulant-generating-function Majorization-Minimization
+//! Self-tilting Chernoff cumulant-generating-function Majorization-Minimization
 //! (`Chernoff-MM`) for oblivious randomized dispatch and multipath routing.
 //!
 //! # Core mathematical insight
@@ -12,7 +12,7 @@
 //!
 //! which is **strictly concave in `x`** for every `theta > 0`, vanishes at `x = 0`,
 //! equals the exact deterministic load `theta * d * c` at `x = 1`, and yields the
-//! provable, hyperparameter-free Chernoff upper bound on expected peak load:
+//! provable, self-tilting Chernoff upper bound on expected peak load:
 //!
 //! ```text
 //! E[max_j L_j] <= min_{theta > 0} (1 / theta) * log( sum_j exp(Lambda_j(x; theta)) )
@@ -20,9 +20,10 @@
 //!
 //! Linearizing the strictly concave `Lambda_j(x; theta) / theta` at the current iterate
 //! yields a tight global affine majorizer, turning each step into a single small LP.
-//! Combining this with geometric `theta`-continuation and a 2-counter `(sum_d, sum_d2)`
-//! telemetry sketch (`d_eff = sum_d2 / sum_d`, `n_eff = sum_d^2 / sum_d2`) requires
-//! zero tuning parameters and zero external solver dependencies.
+//! Optimizing `theta` directly eliminates workload-dependent variance weights (`mu + k * sigma`),
+//! leaving only the fixed non-convex solver schedule (`ChernoffConfig`) over a 2-counter
+//! `(sum_d, sum_d2)` telemetry sketch (`d_eff = sum_d2 / sum_d`, `n_eff = sum_d^2 / sum_d2`)
+//! with zero external solver dependencies.
 
 pub mod lp;
 
@@ -290,7 +291,7 @@ pub struct BipartiteProblem {
 pub struct BipartiteSolution {
     /// Dispatch probabilities matching `eligible[i]`: `probs[i][k]` is `x_{i, eligible[i][k].0}`.
     pub probs: Vec<Vec<f64>>,
-    /// Exact hyperparameter-free Chernoff upper bound `min_{theta>0} (1/theta) log sum_j exp(Lambda_j)`.
+    /// Exact self-tilting Chernoff upper bound `min_{theta>0} (1/theta) log sum_j exp(Lambda_j)`.
     pub chernoff_bound: f64,
     /// Optimal tilting parameter `theta*`.
     pub theta_star: f64,
@@ -683,7 +684,7 @@ pub struct DagSolution {
     /// Conserved normalized flow on each arc in `problem.arcs` (sum of outgoing arcs at
     /// each state defines the optimal split ratio for that FIB group).
     pub arc_flows: Vec<f64>,
-    /// Exact hyperparameter-free Chernoff upper bound on `E[max_e utilization_e]`.
+    /// Exact self-tilting Chernoff upper bound on `E[max_e utilization_e]`.
     pub chernoff_bound: f64,
     /// Optimal tilting parameter `theta*`.
     pub theta_star: f64,

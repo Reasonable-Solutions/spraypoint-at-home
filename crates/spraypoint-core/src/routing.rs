@@ -757,7 +757,7 @@ pub enum Strategy {
     /// fallback only for dead-end switches that have zero up/down paths).
     Wcmp,
     SpfEcmp,
-    /// Zero-hyperparameter Chernoff cumulant-generating-function Majorization-Minimization
+    /// Self-tilting Chernoff cumulant-generating-function Majorization-Minimization
     /// weight optimizer over any verified base strategy's permitted forwarding DAG.
     /// Rewrites only nexthop group weights (`1..=max_weight`) on strict subsets of the
     /// base strategy's verified DAG, preserving loop-freedom by construction.
@@ -2642,7 +2642,7 @@ fn apply_resolved_group_weights(
 }
 
 /// Optimize nexthop group weights of an already-calculated, verified `ForwardingState`
-/// using zero-hyperparameter `Chernoff-MM` from 2-counter `(sum_d, sum_d2)` flow sketches.
+/// using self-tilting `Chernoff-MM` from 2-counter `(sum_d, sum_d2)` flow sketches.
 fn reweight_forwarding_chernoff(
     topology: &Topology,
     hosts: &[Host],

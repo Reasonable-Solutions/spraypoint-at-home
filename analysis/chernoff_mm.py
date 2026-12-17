@@ -1,4 +1,4 @@
-"""Zero-hyperparameter Chernoff CGF Majorization-Minimization (`Chernoff-MM`).
+"""Self-tilting Chernoff CGF Majorization-Minimization (`Chernoff-MM`).
 
 HiGHS-backed Python companion library to `crates/chernoff-mm` for:
   1. Single-stage bipartite oblivious dispatch (`solve_bipartite_chernoff`)
@@ -98,7 +98,7 @@ def _solve_bipartite_lp(edges, n, m, grad_edge, const_res):
 
 
 def exact_chernoff_bound_bipartite(x, cost, workloads, mask, z_scale=None):
-    """Compute exact hyperparameter-free Chernoff bound `min_{theta>0} (1/theta) log sum_j exp(Lambda_j)`."""
+    """Compute exact self-tilting Chernoff bound `min_{theta>0} (1/theta) log sum_j exp(Lambda_j)`."""
     comp, totals = _compress_workloads(workloads)
     n, m = cost.shape
     mask_rows = [np.where(mask[i])[0] for i in range(n)]
