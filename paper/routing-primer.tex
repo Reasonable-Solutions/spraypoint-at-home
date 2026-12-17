@@ -1,0 +1,394 @@
+\documentclass[acmsmall, 10pt, nonacm]{acmart}
+\settopmatter{printfolios=true, printccs=false, printacmref=false}
+
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,fit}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\emergencystretch=1.5em
+
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+\newcommand{\spTable}{{\small\texttt{SPRAY\_TABLE}}}
+\newcommand{\ptTable}{{\small\texttt{POINTING\_TABLE}}}
+
+\begin{document}
+
+\title{From Shortest Paths to the 1-Bit \texttt{Spray} $\to$ \texttt{Point} Boundary}
+\subtitle{A Self-Contained Datacenter Routing Primer: SPF, ECMP, Clos, Google WCMP, Expanders, Flowcut RoCEv2, Hitless \texttt{oFIB} Waves, and SONiC VRFs}
+
+\author{SprayPoint-at-Home Technical Note}
+\affiliation{\institution{Companion Routing Preliminaries to the HotNets Paper, \texttt{spraypoint-core}, and \texttt{lean/}}\country{Norway}}
+
+\begin{abstract}
+Datacenter networking papers compress three decades of routing folklore---SPF, ECMP, folded Clos trees, valley-free rules, Google WCMP, expander graphs, Valiant Load Balancing, RoCEv2 Go-Back-N, flowlets/Flowcut, ordered FIB (\code{oFIB}) convergence, and SONiC VRFs---into dense three-letter acronyms. Yet underneath the jargon, a commodity Layer-3 Ethernet switch is an extraordinarily simple state machine: it looks up a destination IP in a table, hashes five header fields into an array of weighted output ports, and decrements \code{TTL}.
+
+This primer builds every routing, transport, control-plane, and hardware concept behind \textbf{1-bit \texttt{Spray} $\to$ \texttt{Point} multipath routing} from scratch, assuming zero prior networking background beyond basic graph theory (BFS/DAGs) and hash tables. Along the way, it shows why every seemingly disparate datacenter routing mechanism---expander spraying, healthy Clos ECMP, damaged-Clos Google WCMP, loop-free 1-bounce valley detours, and hitless reverse-Kahn update waves---collapses onto one 1-bit table transition.
+\end{abstract}
+
+\maketitle
+
+\section*{Quick Decoder: Networking Jargon in Plain CS Terms}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.68\linewidth}@{}}
+\toprule
+\textbf{Networking Term} & \textbf{What It Actually Is in Software / Graph Terms} \\
+\midrule
+\textbf{FIB} \& \textbf{Nexthop Group} (\code{NHA\_GROUP}) & The hardware lookup table inside a switch chip: \code{dst\_ip -> group\_id -> buckets[0..W-1]}, where each bucket holds an output port and next-hop MAC. \\
+\addlinespace[2.5pt]
+\textbf{5-Tuple Stateless Hash} & Pure $O(1)$ silicon hash \code{h = hash(src\_ip, dst\_ip, proto, sport, dport)} picking \code{buckets[h \% W]} so packets of one socket stay on one path in order. \\
+\addlinespace[2.5pt]
+\textbf{SPF} (Shortest Path First) \& \textbf{IGP} (IS-IS / OSPF) & Switches flood local link states into a shared graph (\code{LSDB}) and run BFS / Dijkstra backward from each destination $t$ to keep edges with $d(v,t) < d(u,t)$. \\
+\addlinespace[2.5pt]
+\textbf{ECMP} vs.\ \textbf{WCMP} & \textbf{Equal-Cost} (\code{[P1, P2]}) vs.\ \textbf{Weighted-Cost} (\code{[P1, P1, P1, P2]}, $3\!:\!1$) bucket arrays over multiple permitted next-hop ports. \\
+\addlinespace[2.5pt]
+\textbf{Clos / Leaf--Spine / Fat-Tree} & Tiered bipartite trees wired so every rack pair has $K$ equal-length \emph{up-then-down} (``valley-free'') shortest paths---at the cost of dedicated spine/core switches. \\
+\addlinespace[2.5pt]
+\textbf{Flat Expander} ($d$-regular) & Spine-free graph where switches wire directly to hosts and to $d$ peer switches. Cheaper hardware, no tiers, and most parallel capacity sits on $+1/+2$-hop detours. \\
+\addlinespace[2.5pt]
+\textbf{1-Bit \texttt{Spray} $\to$ \texttt{Point}} & Two ordinary FIB tables per switch: host ports look up \spTable{} (hop~1 may pick any neighbor); inter-switch ports look up \ptTable{} (a certified sink DAG to $t$). \\
+\addlinespace[2.5pt]
+\textbf{RoCEv2 Go-Back-N} \& \textbf{Flowcut} & Standard RDMA NICs reject out-of-order packets and retransmit the whole window. \textbf{Flowcut} pauses 2--4\,ms on ECN until in-flight packets ACK before rotating \code{sport}. \\
+\addlinespace[2.5pt]
+\textbf{Micro-Loops} \& \textbf{\texttt{oFIB} Waves} & Updating switches in arbitrary order creates temporary $A \leftrightarrow B$ loops. Updating outward from $t$ in reverse-Kahn rank shells (\textbf{waves}) makes every mid-update graph a DAG. \\
+\addlinespace[2.5pt]
+\textbf{VRF} \& \textbf{802.1Q VLAN Tag} & A \textbf{VRF} is an isolated FIB table instance on one switch ASIC; asymmetric \code{.10/.11/.20} wire VLAN tags flip packets from \code{Vrf\_spray} to \code{Vrf\_point} across a cable. \\
+\bottomrule
+\end{tabular}
+\caption{Every acronym in the HotNets paper translated into plain data-structure and graph primitives.}
+\label{tab:decoder}
+\end{table}
+
+\section{What a Layer-3 Switch Actually Does in Silicon}
+\label{sec:fib}
+
+Forget control-plane protocols for a moment and picture a single packet arriving at a 32-port datacenter switch ASIC (or a Linux kernel router). At 400\,GbE line rate, a 512-byte packet arrives every \textbf{10 nanoseconds}. The switch chip has no time to run graph search, maintain per-connection state, or remember which path earlier packets took. Instead, forwarding a packet executes three tiny $O(1)$ hardware steps:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Table Selection \& Longest-Prefix Match (FIB Lookup):} Based on which physical interface (or VRF table) the packet entered on, the ASIC looks up the packet's \textbf{destination IP address} $t$ in a Forwarding Information Base (\textbf{FIB}). That route entry points to a \textbf{Nexthop Group ID} $g$.
+  \item \textbf{Stateless 5-Tuple Hash:} The ASIC computes a deterministic hash over five immutable packet header fields (e.g., CRC32 or SipHash with a per-switch random seed $s_u$ so different switches do not correlate hashes):
+  \begin{equation}
+    h \;=\; \mathrm{hash}_{s_u}\big(\code{src\_ip},\; \code{dst\_ip},\; \code{ip\_proto},\; \code{l4\_sport},\; \code{l4\_dport}\big).
+  \end{equation}
+  \item \textbf{Bucket Array Indexing (ECMP / WCMP):} Group $g$ is stored in SRAM as a flat array of $W$ hardware buckets ($1 \le W \le 252$ on Linux/NVIDIA Spectrum; $W \le 64$ or $128$ on Broadcom banks). The ASIC indexes \code{bucket = group[g].buckets[h mod W]}, rewrites the Ethernet MAC addresses, decrements \code{IP.TTL} by $1$ (dropping the packet if \code{TTL} hits $0$), and transmits it out \code{bucket.port}.
+\end{enumerate}
+
+\paragraph{ECMP vs.\ WCMP in one line}
+If group $g$ has two output ports \code{P1} and \code{P2}, \textbf{Equal-Cost Multipath (ECMP)} allocates $W=2$ buckets \code{[P1, P2]} ($50\% / 50\%$). \textbf{Weighted-Cost Multipath (WCMP)} repeats ports proportionally to integer weights---for example, weights $3\!:\!1$ allocate $W=4$ buckets \code{[P1, P1, P1, P2]} ($75\% / 25\%$).
+
+\paragraph{Two hardware rules that shape all of datacenter routing}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Destination-only memoryless transit:} A transit switch does \emph{not} know how many hops a packet has already traveled, nor which choices upstream switches made (unless you burn custom header bytes). Standard L3 routing tables key \emph{only} on destination prefix $t$ plus the local ingress port/VRF.
+  \item \textbf{Flow pinning:} Every packet of a single TCP connection or single RDMA Queue Pair shares the exact same 5-tuple, so \code{h mod W} hits the \textbf{exact same output port} for the lifetime of the flow. Thus 5-tuple WCMP spreads \emph{many} flows across links in proportion to bucket weights without ever reordering packets within a single flow.
+\end{enumerate}
+
+\section{SPF, Sink DAGs, and Why Detours Normally Loop}
+\label{sec:spf-dag}
+
+How do we decide which output ports are \emph{safe} to put inside switch $u$'s nexthop group for destination $t$?
+
+\subsection{Shortest Path First (SPF-ECMP) and Distributed IGPs}
+In a distributed link-state Interior Gateway Protocol (\textbf{IGP}) such as \textbf{IS-IS} (implemented in our stack by Holo~0.9.0) or \textbf{OSPF}, every switch broadcasts a small announcement listing its live neighbors. Within milliseconds, every switch holds an identical copy of the physical network graph $G = (V, E)$ (the Link-State Database, \textbf{LSDB}).
+
+To route toward destination switch $t$, each switch runs Breadth-First Search (or Dijkstra's algorithm if links carry weights) backward from $t$, labeling every switch $u \in V$ with its shortest hop distance $d(u, t)$. \textbf{SPF-ECMP} permits edge $(u \to v)$ for destination $t$ if and only if $v$ steps strictly closer to $t$:
+\begin{equation}
+  D_{\mathrm{SPF}}(u, t) \;=\; \big\{\, v \in N_G(u) \;:\; d(v, t) = d(u, t) - 1 \,\big\}.
+\end{equation}
+Why can packets \emph{never} loop under SPF-ECMP? Because $d(\cdot, t) \in \mathbb{N}$ acts as a \textbf{strictly decreasing Lyapunov potential}: every hop subtracts $1$ from $d$, so every packet reaches $d(t, t) = 0$ in exactly $d(s, t)$ hops.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  sw/.style={draw, rounded corners=2pt, minimum width=1.25cm, minimum height=0.52cm, font=\scriptsize\sffamily, fill=gray!10},
+  dst/.style={draw, rounded corners=2pt, minimum width=1.25cm, minimum height=0.52cm, font=\scriptsize\sffamily\bfseries, fill=green!14}
+]
+  % Left panel: Single-table sideways detour loop
+  \node[font=\footnotesize\bfseries] at (1.95, 2.40) {(a) Naive Single-Table Detours Loop Forever};
+  \node[sw] (a1) at (0.0, 1.35) {Switch $A$ ($d=1$)};
+  \node[sw] (b1) at (3.9, 1.35) {Switch $B$ ($d=1$)};
+  \node[dst] (t1) at (1.95, 0.0) {Dest $t$ ($d=0$)};
+
+  \draw[blue!70!black, thick, -{Stealth[length=4pt]}] (a1.south east) -- node[below left, font=\scriptsize] {direct} (t1.north west);
+  \draw[blue!70!black, thick, -{Stealth[length=4pt]}] (b1.south west) -- node[below right, font=\scriptsize] {direct} (t1.north east);
+  \draw[red!75!black, very thick, -{Stealth[length=4pt]}, bend left=16] (a1.east) to node[above=1pt, font=\scriptsize\bfseries, text=red!75!black] {detour $A \to B$} (b1.west);
+  \draw[red!75!black, very thick, -{Stealth[length=4pt]}, bend left=16] (b1.west) to node[below=1.5pt, fill=white, inner sep=0.8pt, font=\scriptsize\bfseries, text=red!75!black] {detour $B \to A$ (loop)} (a1.east);
+
+  % Right panel: Arbitrary verified sink DAG via Reverse-Kahn rank
+  \node[font=\footnotesize\bfseries] at (8.9, 2.40) {(b) Certified \texttt{PointingDAG} (Strict Reverse-Kahn Rank)};
+  \node[sw] (b2) at (10.6, 1.40) {$B$ ($\mathrm{rank}=2$)};
+  \node[sw] (a2) at (7.2, 1.40) {$A$ ($\mathrm{rank}=1$)};
+  \node[dst] (t2) at (8.9, 0.0) {Dest $t$ ($\mathrm{rank}=0$)};
+
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (b2.west) -- node[above=1pt, font=\scriptsize, text=teal!80!black] {$2 \to 1$ (lateral)} (a2.east);
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (b2.south west) -- node[below right, font=\scriptsize, text=teal!80!black] {$2 \to 0$} (t2.north east);
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (a2.south east) -- node[below left, font=\scriptsize, text=teal!80!black] {$1 \to 0$} (t2.north west);
+\end{tikzpicture}
+\caption{(a) In a single routing table, letting both $A$ and $B$ detour sideways through each other when congested creates a permanent forwarding cycle $A \leftrightarrow B$ until \code{IP.TTL} expires. (b) Orienting lateral edges asymmetrically ($B \to A$ allowed, $A \to B$ forbidden) yields a valid \textbf{multipath sink DAG} certified by reverse-Kahn ranks $\mathrm{rank}(B)=2 > \mathrm{rank}(A)=1 > \mathrm{rank}(t)=0$.}
+\label{fig:single-table-loop}
+\end{figure}
+
+\subsection{Why Single-Table Detours Loop---and How Reverse-Kahn Certifies Any Sink DAG}
+Suppose link $(A \to t)$ in Figure~\ref{fig:single-table-loop}(a) gets congested, so you add sideways detour $(A \to B)$ into $A$'s table for $t$, and symmetrically add $(B \to A)$ into $B$'s table for $t$. Remember Section~\ref{sec:fib}: when $B$ receives a packet from $A$, $B$ does \emph{not} know $A$ already detoured it! If the flow's hash at $B$ picks $(B \to A)$, the packet ping-pongs $A \to B \to A \to B$ until \code{TTL = 0} drops it.
+
+As Figure~\ref{fig:single-table-loop}(b) shows, you can allow non-shortest paths in a single table \emph{only} if all permitted arrows for destination $t$ form a \textbf{Directed Acyclic Graph (DAG) rooted at sink $t$} where every switch $u \ne t$ has at least one outgoing arrow. Our verifier (\code{verify\_destination\_dag} in \code{spraypoint-core}) checks this in linear $O(|V| + |E|)$ time via \textbf{reverse-Kahn topological peeling} from $t$:
+\begin{equation}
+\label{eq:rev-kahn}
+  \mathrm{rank}(t, t) = 0, \qquad \mathrm{rank}(u, t) \;=\; 1 \;+\; \max_{(u \to v) \in D(u, t)} \mathrm{rank}(v, t).
+\end{equation}
+Start a queue at $Q = [t]$; peel nodes whose outgoing arrows all lead to already-peeled nodes. Every node receives a finite rank if and only if $D(\cdot, t)$ has \textbf{zero dead ends and zero cycles}, and $\mathrm{rank}(u, t)$ equals the exact worst-case hop count from $u$ to $t$!
+
+Even with an oriented DAG like Figure~\ref{fig:single-table-loop}(b), notice a limitation of having \emph{only one} table: $B$ can detour through $A$, \emph{or} $A$ can detour through $B$, \textbf{never both}. Keep that asymmetry in mind---Section~\ref{sec:spray-point} breaks right through it with 1 bit.
+
+\section{Clos Fabrics, Valley-Free Paths, and Google WCMP}
+\label{sec:clos-wcmp}
+
+\subsection{Folded Clos (Leaf--Spine) and 3-Tier Fat-Trees}
+Historically, datacenter architects solved SPF's ``shortest-paths-only'' rigidity by buying extra switches arranged in a \textbf{folded Clos} tree so that \emph{every pair of racks has $K$ parallel shortest paths}:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{2-Tier Leaf--Spine (\code{Clos(N, K)}):} $N$ Top-of-Rack (\textbf{ToR} / Leaf) switches sit at Tier~0 (attaching to servers), and $K$ \textbf{Spine} switches sit at Tier~1 (attaching to zero servers). Every Leaf wires to every Spine. Any packet from $\mathrm{Leaf}\; s$ to $\mathrm{Leaf}\; t$ ($s \ne t$) has $K$ shortest paths of length~$2$: $\mathrm{Leaf}\; s \nearrow \mathrm{Spine}\; k \searrow \mathrm{Leaf}\; t$.
+  \item \textbf{3-Tier $k$-ary Fat-Tree:} Scales further by grouping ToRs (Tier~0) and Aggregation switches (Tier~1) into \textbf{pods}, wired upward to striped \textbf{Core} switches (Tier~2). Cross-pod shortest paths take $4$ hops: $\mathrm{ToR} \nearrow \mathrm{Agg} \nearrow \mathrm{Core} \searrow \mathrm{Agg} \searrow \mathrm{ToR}$.
+\end{itemize}
+
+\paragraph{Valley-free vs.\ valley paths}
+Plot tier number vertically ($0, 1, 2$). A standard Clos path climbs monotonically up to one apex tier ($\nearrow$) and descends monotonically to the destination ToR ($\searrow$)---an inverted ``$\wedge$'' with \textbf{no valley}. A path that goes $\mathrm{up} \nearrow \mathrm{down} \searrow \mathrm{up} \nearrow \mathrm{down} \searrow$ (bouncing off an intermediate Leaf or Agg switch, forming a ``$\vee$'' valley) is called a \textbf{valley path}. Classical Clos routing strictly forbids valleys because unconstrained up-down-up bounces in a single routing table easily loop during failures.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  sw/.style={draw, rounded corners=2pt, minimum width=1.4cm, minimum height=0.48cm, font=\scriptsize\sffamily, fill=gray!10},
+  agg/.style={draw, rounded corners=2pt, minimum width=1.55cm, minimum height=0.48cm, font=\scriptsize\sffamily, fill=blue!10},
+  core/.style={draw, rounded corners=2pt, minimum width=1.15cm, minimum height=0.46cm, font=\scriptsize\sffamily, fill=purple!10},
+  dst/.style={draw, rounded corners=2pt, minimum width=1.55cm, minimum height=0.48cm, font=\scriptsize\sffamily\bfseries, fill=green!14}
+]
+  % Cores
+  \node[core] (c0) at (0.8, 2.7) {Core 0};
+  \node[core] (c1) at (2.5, 2.7) {Core 1};
+  \node[core] (c2) at (4.2, 2.7) {Core 2};
+  \node[core] (c3) at (6.5, 2.7) {Core 3};
+
+  % Source Pod Aggs
+  \node[agg] (a0) at (1.5, 1.35) {Agg 0 ($C_t=3$)};
+  \node[agg] (a1) at (5.3, 1.35) {Agg 1 ($C_t=1$)};
+
+  % Source ToR & Dest Pod
+  \node[sw] (tor) at (3.4, 0.0) {Source ToR $s$};
+  \node[dst] (dstp) at (9.3, 1.35) {Dest Pod $t$};
+
+  % Agg 0 has 3 healthy cores
+  \foreach \c in {c0,c1,c2} {
+    \draw[teal!80!black, thick] (a0.north) -- (\c.south);
+    \draw[gray!60, thin, -{Stealth[length=3.5pt]}] (\c.east) to[out=-10,in=155] (dstp.north west);
+  }
+  % Agg 1 has 2 cut cores, 1 surviving core (Core 3)
+  \draw[red!75!black, dashed, thick] (a1.north west) -- node[pos=0.55, fill=white, inner sep=0.8pt, font=\scriptsize, text=red!75!black] {2 cuts} (c1.south east);
+  \draw[teal!80!black, thick] (a1.north east) -- (c3.south);
+  \draw[gray!60, thin, -{Stealth[length=3.5pt]}] (c3.east) to[out=-10,in=140] (dstp.north);
+
+  % ToR uplinks
+  \draw[blue!80!black, very thick, -{Stealth[length=4.5pt]}] (tor.north west) -- node[below left, font=\scriptsize\bfseries, text=blue!80!black] {WCMP: $3/4$ (ECMP: $1/2$)} (a0.south);
+  \draw[orange!85!black, thick, -{Stealth[length=4.5pt]}] (tor.north east) -- node[below right, font=\scriptsize\bfseries, text=orange!85!black] {WCMP: $1/4$ (ECMP: $1/2$)} (a1.south);
+\end{tikzpicture}
+\caption{Why SPF-ECMP fails on damaged 3-tier Fat-Trees and why Google WCMP (Zhou et al., EuroSys 2014) was invented: when \code{Agg 1} loses 2 of its Core uplinks, both \code{Agg 0} and \code{Agg 1} remain at hop distance $3$ from destination pod $t$. Equal $1\!:\!1$ ECMP overloads \code{Agg 1 $\to$ Core 3} by $+50\%$, whereas WCMP weights \code{ToR $s$}'s uplinks $3\!:\!1$ in proportion to surviving downstream capacity.}
+\label{fig:wcmp}
+\end{figure}
+
+\subsection{Why Damaged Clos Breaks ECMP---and How Google WCMP Fixes It}
+Look at the 3-tier Fat-Tree pod in Figure~\ref{fig:wcmp}: \code{Agg 0} has $3$ healthy Core links reaching destination pod $t$, whereas \code{Agg 1} lost two fibers and has only $1$ surviving Core link:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{SPF-ECMP's blind spot:} Because \code{Agg 1} still has \emph{one} live Core link, its shortest-path distance to $t$ is still $3$ hops---identical to \code{Agg 0}! Plain ECMP splits \code{Source ToR $s$}'s traffic $50\% / 50\%$ ($1\!:\!1$), slamming $50\%$ of the pod's demand into $25\%$ of its surviving Core capacity ($2\times$ congestion on \code{Agg 1 $\to$ Core 3} while \code{Agg 0}'s three Core links run half-empty).
+  \item \textbf{Google WCMP (Zhou et al., EuroSys 2014):} Using explicit Clos tier labels, WCMP sums surviving downstream capacity bottom-up from $t$: $C_t(\code{Agg 0}) = 3$, $C_t(\code{Agg 1}) = 1$. \code{ToR $s$} then programs its hardware nexthop group in ratio \textbf{$3\!:\!1$}, balancing all four surviving Core links equally!
+  \item \textbf{Where Google WCMP hits a wall:}
+    \begin{enumerate}
+      \item \emph{Stranded links \& valley-free blackholes:} If disjoint leaf--spine cuts sever $(L_0, S_1)$ and $(S_0, L_1)$, valley-free WCMP strands \emph{both} $S_0$ and $S_1$ for $(L_0 \to L_1)$ even though the 4-hop valley $L_0 \to S_0 \to L_2 \to S_1 \to L_1$ is wide open! Worse, if all valley-free cuts fail while a valley survives, WCMP drops $100\%$ of traffic.
+      \item \emph{Myopic bottleneck blindness:} Static $3\!:\!1$ weights assume the bottleneck is at the \emph{Core}. If two hosts inside the pod burst at line rate so the local \code{ToR $s \to$ Agg 0} uplink saturates first, sending $75\%$ to \code{Agg 0} overloads that uplink while \code{ToR $s \to$ Agg 1} sits underused! (That second limit is what \code{Chernoff-MM} solves.)
+    \end{enumerate}
+\end{itemize}
+
+\section{Flat Expanders and the 1-Bit \texttt{Spray} $\to$ \texttt{Point} Breakthrough}
+\label{sec:spray-point}
+
+\subsection{Why Build a Flat Expander Instead of a Clos Tree?}
+In a Leaf--Spine or 3-tier Fat-Tree, Spine and Core switches attach to \textbf{zero servers}---they are pure transit overhead (extra switch chassis plus $2\times$ the optical transceivers). In a \textbf{flat $d$-regular expander} (e.g., Jellyfish or AWS RNG), you throw away all spines: every switch is a ToR that attaches to hosts \emph{and} wires its $d$ fabric ports directly to peer ToRs in a well-mixed graph.
+
+\paragraph{Why SPF-ECMP starves on flat expanders}
+Pick two switches $A$ and $B$ in a $6$-regular expander that happen to share a direct cable $(A, B)$:
+\begin{itemize}[leftmargin=*]
+  \item There is \textbf{only 1} shortest path of length $1$ (the direct cable).
+  \item Meanwhile, $A$'s other $5$ fabric ports lead to 2-hop and 3-hop paths ($\Delta = +1, +2$ extra hops) with $5\times$ more aggregate bandwidth---and SPF-ECMP leaves all $5$ ports \textbf{100\% idle} for $(A \to B)$!
+  \item Worse, we already saw in Figure~\ref{fig:single-table-loop}(a) that naively putting $+1/+2$-hop detours into a single routing table creates forwarding loops.
+\end{itemize}
+
+\subsection{The 1-Bit \texttt{Spray} $\to$ \texttt{Point} Architecture (Zero Custom Packet Headers)}
+Classical \textbf{Valiant Load Balancing (VLB)} avoids loops by encapsulating every packet in an outer tunnel to a random intermediate switch $w$ ($s \leadsto w \leadsto t$), doubling hop count even on an empty network and requiring tunnel headers.
+
+AWS SprayPoint's core hardware insight---which we generalize into a universal combinator---achieves loop-free arbitrary-first-hop multipath \textbf{with zero packet header modifications}, using just \textbf{two standard FIB tables per switch} (Figure~\ref{fig:two-table}):
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=3pt, minimum width=2.95cm, minimum height=1.22cm, align=center, font=\scriptsize\sffamily},
+  host/.style={draw, rounded corners=2pt, minimum width=1.35cm, minimum height=0.52cm, font=\scriptsize\sffamily, fill=gray!12},
+  dst/.style={draw, rounded corners=2pt, minimum width=1.50cm, minimum height=0.52cm, font=\scriptsize\sffamily\bfseries, fill=green!14}
+]
+  \node[host] (hs) at (-0.45, 0) {Source Host};
+  \node[box, fill=orange!12, draw=orange!80!black, thick] (sp) at (3.05, 0) {\textbf{Ingress ToR $s$}\\Host port $\Rightarrow$ \spTable{}\\(Context \code{0}: \emph{any} neighbor $v$)};
+  \node[box, fill=teal!10, draw=teal!80!black, thick] (pt1) at (7.35, 0.85) {\textbf{Transit Switch $v_1$}\\Fabric port $\Rightarrow$ \ptTable{}\\(Context \code{1}: $\mathrm{rank} = 2$)};
+  \node[box, fill=teal!10, draw=teal!80!black, thick] (pt2) at (7.35, -0.85) {\textbf{Transit Switch $v_2$}\\Fabric port $\Rightarrow$ \ptTable{}\\(Context \code{1}: $\mathrm{rank} = 1$)};
+  \node[dst] (ht) at (11.05, 0) {Dest ToR $t$ ($\mathrm{rank}=0$)};
+
+  \draw[very thick, orange!85!black, -{Stealth[length=4.5pt]}] (hs.east) -- node[above=1pt, font=\scriptsize\bfseries, text=orange!85!black] {host port} (sp.west);
+  \draw[very thick, orange!85!black, -{Stealth[length=4.5pt]}] (sp.north east) -- node[above left, font=\scriptsize\bfseries, text=orange!85!black] {Hop 1 (uphill ok)} (pt1.west);
+  \draw[very thick, orange!85!black, -{Stealth[length=4.5pt]}] (sp.south east) -- node[below left, font=\scriptsize, text=orange!85!black] {Hop 1 ($\Delta=0$)} (pt2.west);
+  \draw[very thick, teal!80!black, -{Stealth[length=4.5pt]}] (pt1.south) -- node[right=1pt, font=\scriptsize, text=teal!80!black] {$2 \to 1$} (pt2.north);
+  \draw[very thick, teal!80!black, -{Stealth[length=4.5pt]}] (pt1.east) -- node[above right, font=\scriptsize, text=teal!80!black] {$2 \to 0$} (ht.north west);
+  \draw[very thick, teal!80!black, -{Stealth[length=4.5pt]}] (pt2.east) -- node[below right, font=\scriptsize, text=teal!80!black] {$1 \to 0$} (ht.south west);
+\end{tikzpicture}
+\caption{The 1-bit \code{Spray} $\to$ \code{Point} boundary. Host-facing ports bind to \spTable{} (Context \code{0}), allowing hop~1 to spray across \emph{any} neighbor (shortest, sideways, or uphill/valley). Every inter-switch cable lands on a fabric port bound to \ptTable{} (Context \code{1}), locking the packet into a reverse-Kahn-certified sink DAG where $\mathrm{rank}(\cdot, t)$ strictly decreases to $0$.}
+\label{fig:two-table}
+\end{figure}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Context \code{0} --- \spTable{} (bound only to host-facing ports):} When a packet enters its source ToR $s$ from a local server, and \emph{only} on that first hop, the switch looks up \spTable{}. \spTable{} may include \emph{every} live neighbor $v$ of $s$ that can reach $t$---even if $v$ sits sideways ($\Delta = 1$) or further from $t$ ($\Delta = 2$, an uphill/valley bounce)!
+  \item \textbf{Context \code{1} --- \ptTable{} (bound to all inter-switch fabric ports):} The instant that packet crosses \emph{any} inter-switch cable $(s \to v)$, it arrives on a fabric port at $v$. Fabric ports look up \ptTable{}, which is a reverse-Kahn-verified \code{PointingDAG}~\eqref{eq:rev-kahn}. Every subsequent hop arrives on another fabric port, so \textbf{the packet can never re-enter \spTable{}}!
+\end{enumerate}
+
+\paragraph{Why this 1-bit boundary unlocks four results at once}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Ironclad loop-freedom in $\le 1 + R_{\max}$ hops:} Remember Figure~\ref{fig:single-table-loop}(a)? Now \emph{both} $A$ and $B$ can detour through each other on hop~1! When $A$'s local host sprays to $B$, the packet arrives on $B$'s fabric port, which looks up \ptTable{} (not \spTable{}) and marches straight downhill to $t$. At most one non-rank-decreasing hop can ever occur (hop~1), followed by strictly decreasing $\mathrm{rank}(v, t) \to 0$.
+  \item \textbf{Zero-coordination hop-1 weight updates:} Because \emph{no} choice of weights in \spTable{} can ever create a cycle, each switch can update its own \spTable{} weights asynchronously (e.g., decaying $\Delta$-hop detours by $\gamma^{-\Delta}$ and tuning $\gamma \in [2, 16]$ from local port utilization) with zero distributed locking.
+  \item \textbf{Swapping the \texttt{PointingDAG} underneath:} AWS built \ptTable{} from randomized $(p, h, \ell)$ waypoint rings (\code{WaypointRings}), which fail to construct on small graphs and Clos trees. Replacing \ptTable{} with \textbf{\code{Slack1Dag}} ($\le 1$ sideways hop per BFS distance shell) gives $100\%$ connected-graph admissibility and matches AWS rings within $0.44\%$ on expanders with zero $(p,h,\ell)$ parameters.
+  \item \textbf{Recovering Google WCMP + Safe 1-Bounce Valleys on Clos:} Plug \textbf{\code{ShortestPathDag}} into \ptTable{} and compute bottom-up downstream capacity $C(u, t) = \sum_{(u\to v)\in D} \min(\mathrm{cap}_{uv}, C(v,t))$ (\textbf{\code{CapacityHopDecay}}, requiring \emph{zero} Clos tier labels!). On a damaged Clos/Fat-Tree:
+    \begin{itemize}
+      \item All surviving valley-free paths tie at shortest distance ($\Delta = 0$), while any valley bounce takes $+2$ extra hops ($\Delta \ge 2$).
+      \item At large $\gamma$ (pruning $\Delta \ge 2$), hop-1 weights collapse \emph{identically} in integer floor division to Google WCMP!
+      \item At moderate $\gamma \in [2, 16]$ (or when all valley-free cuts fail), hop~1 safely uses $\Delta = 2$ \textbf{1-bounce valley paths}: once a packet bounces down from a stranded spine to a relay leaf, it is already in \ptTable{}, so the 1-bit rule guarantees it climbs straight to the destination without ever bouncing a second time!
+    \end{itemize}
+\end{enumerate}
+
+\section{Packets in Motion: RoCEv2 Go-Back-N, Flowlets, and Flowcut}
+\label{sec:transport}
+
+A common trap for newcomers is confusing the name \emph{SprayPoint} with \textbf{per-packet spraying} (sending packet~1 of a socket left, packet~2 right, packet~3 left). \textbf{SprayPoint switches never spray individual packets of a 5-tuple!} Switches run ordinary deterministic 5-tuple WCMP hashing (Section~\ref{sec:fib}). Why? Because of how real datacenter transports react to packet reordering:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{TCP (CUBIC / DCTCP / BBR + RACK-TLP):} Absorbs mild reordering (1--3\,ms) via Selective ACKs (SACK), though persistent multi-hop delay spread still triggers spurious fast-retransmits if every packet takes a random length path.
+  \item \textbf{RoCEv2 (\code{IBV\_QPT\_RC} --- RDMA over Converged Ethernet v2):} Modern AI training collectives (\code{Ring-AllReduce}, Mixture-of-Experts \code{All-to-All}) run RDMA inside UDP port \code{4791}. Standard Reliable Connection (\code{RC}) NICs stamp a 24-bit Packet Sequence Number (\code{BTH.PSN}) on every packet and maintain \emph{one} expected counter \code{ePSN} at the receiver:
+    \begin{itemize}
+      \item If Packet~\#100 takes a 3-hop expander detour ($3\,\text{ms}$) and Packet~\#101 takes a 1-hop direct cable ($1\,\text{ms}$), Packet~\#101 arrives $2\,\text{ms}$ early!
+      \item Without specialized out-of-order placement silicon, the receiver immediately rejects \#101 with a \code{PSN Sequence Error} NAK (\code{0x60}), throws away every subsequent in-flight packet, and forces the sender to rewind and retransmit the entire window (\textbf{Go-Back-N}). In our Linux~7.3.7 \code{rdma\_rxe} tests, per-packet spraying collapsed RoCEv2 goodput by \textbf{91--99\%}!
+    \end{itemize}
+\end{itemize}
+
+\paragraph{How hosts spread load cleanly above the 1-bit FIB}
+Because switches hash on the outer UDP source port \code{sport}, hosts control granularity entirely at the edge without touching switch hardware:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Multi-QP striping ($4\text{--}8$ QPs per peer):} Collective libraries (NCCL/UCC) open $4$ or $8$ independent RDMA Queue Pairs per destination, each with its own fixed \code{sport} and independent \code{PSN} counter. Every QP arrives strictly in order, while 5-tuple hashing spreads the $4\text{--}8$ QPs across \spTable{} buckets!
+  \item \textbf{Flowlets (LetFlow) vs.\ PSN-Drained Flowcut (Bonato et al., 2026):} What if two heavy QPs accidentally hash onto the same bottleneck link?
+    \begin{itemize}
+      \item \emph{Flowlet switching} waits for an idle gap larger than path-delay spread $\Delta_{\mathrm{RTT}}$ before picking a new \code{sport}. Continuous RDMA bulk writes never pause, and short idle timers accidentally re-roll uncongested 64\,KB RPC mice onto busy elephant links!
+      \item \emph{Flowcut collision-escape (\code{MODE\_FLOWCUT})} sets idle-gap switching to \textbf{zero} (uncongested flows stay pinned forever). Only when congested queues set an Explicit Congestion Notification (\textbf{ECN}) mark echoed back in \code{BTH.BECN} does the host eBPF shim arm a switch: it briefly holds new packets for $2\text{--}4\,\text{ms}$ until the receiver ACKs the last sent \code{cut\_psn} (proving the old path's pipe is completely empty), then rotates \code{sport}---delivering \textbf{\code{0.0000} out-of-order packets}!
+    \end{itemize}
+\end{enumerate}
+
+\section{Live Table Updates: Transient Micro-Loops and \texttt{oFIB} Waves}
+\label{sec:ofib}
+
+Even when both your \emph{old} pointing DAG $D_{\mathrm{old}}$ and your \emph{new} pointing DAG $D_{\mathrm{new}}$ (after a link failure or maintenance drain) are 100\% loop-free individually, \textbf{updating switches one by one in arbitrary order can create violent temporary loops.}
+
+\paragraph{A 2-switch concrete micro-loop}
+Suppose $A$ and $B$ both reach destination $t$:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Before failure ($D_{\mathrm{old}}$):} $B$ has a fast direct link $B \to t$ ($\mathrm{rank}_{\mathrm{old}}(B)=1$), and $A$ routes through $B$: $A \to B \to t$ ($\mathrm{rank}_{\mathrm{old}}(A)=2$).
+  \item \textbf{Event:} Link $(B \to t)$ is cut! Now $B$ must route through $A$'s backup link to $t$: in $D_{\mathrm{new}}$, $A \to t$ ($\mathrm{rank}_{\mathrm{new}}(A)=1$) and $B \to A \to t$ ($\mathrm{rank}_{\mathrm{new}}(B)=2$).
+  \item \textbf{Wrong update order ($B$ updates before $A$):} For a few milliseconds, $B$ has installed $D_{\mathrm{new}}$ ($B \to A$) while $A$ is still running $D_{\mathrm{old}}$ ($A \to B$). Every packet hitting $A$ or $B$ in \ptTable{} spins around \textbf{$B \to A \to B \to A$} at line rate until \code{TTL} expires!
+\end{itemize}
+
+Why not just ``sort all switches from closest to furthest''? Because Switch~$A$ is closer than $B$ to destination $t_1$, while $B$ is closer than $A$ to destination $t_2$---no global switch order works for all destinations at once!
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  swold/.style={draw, rounded corners=2pt, minimum width=0.96cm, minimum height=0.46cm, font=\scriptsize\sffamily, fill=gray!14},
+  swnew/.style={draw, rounded corners=2pt, minimum width=0.98cm, minimum height=0.46cm, font=\scriptsize\sffamily\bfseries, fill=teal!18, draw=teal!80!black, thick},
+  dst/.style={draw, rounded corners=2pt, minimum width=0.72cm, minimum height=0.46cm, font=\scriptsize\sffamily\bfseries, fill=green!18}
+]
+  % Stage 1: Initial / Wave 0
+  \node[font=\scriptsize\bfseries] at (1.55, 1.90) {Wave 0: Pre-shrink \texttt{Spray}};
+  \node[swold] (b0) at (0.0, 0.95) {$B$ (old)};
+  \node[swold] (a0) at (1.65, 0.95) {$A$ (old)};
+  \node[dst] (t0) at (3.10, 0.95) {$t$};
+  \draw[gray!75!black, thick, -{Stealth[length=3.5pt]}, bend left=20] (a0.west) to node[below=1pt, font=\tiny] {old} (b0.east);
+  \draw[red!75!black, dashed, thick] (b0.north east) to[bend left=28] node[above=1pt, font=\tiny, text=red!75!black] {$\times$ cut} (t0.north west);
+
+  % Stage 2: Wave 1 (rank_new = 1 updates first: A)
+  \node[font=\scriptsize\bfseries] at (6.20, 1.90) {Wave 1 ($\mathrm{rank}_{\mathrm{new}}=1$): Update $A$};
+  \node[swold] (b1) at (4.65, 0.95) {$B$ (old)};
+  \node[swnew] (a1) at (6.30, 0.95) {$A$ (NEW)};
+  \node[dst] (t1) at (7.75, 0.95) {$t$};
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (a1.east) -- node[above=1pt, font=\tiny, text=teal!80!black] {new} (t1.west);
+
+  % Stage 3: Wave 2 (rank_new = 2 updates second: B)
+  \node[font=\scriptsize\bfseries] at (10.85, 1.90) {Wave 2 ($\mathrm{rank}_{\mathrm{new}}=2$): Update $B$};
+  \node[swnew] (b2) at (9.30, 0.95) {$B$ (NEW)};
+  \node[swnew] (a2) at (10.95, 0.95) {$A$ (NEW)};
+  \node[dst] (t2) at (12.40, 0.95) {$t$};
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (b2.east) -- node[above=1pt, font=\tiny, text=teal!80!black] {new} (a2.west);
+  \draw[teal!80!black, very thick, -{Stealth[length=4pt]}] (a2.east) -- node[above=1pt, font=\tiny, text=teal!80!black] {new} (t2.west);
+\end{tikzpicture}
+\caption{Reverse-Kahn \code{oFIB} waves eliminate transient loops with zero packet header version bits. Updating outward from $t$ in shells of $\mathrm{rank}_{\mathrm{new}} = 1, 2, \dots, R_{\max}$ ensures every newly updated switch points \emph{exclusively} into switches that have already updated.}
+\label{fig:waves}
+\end{figure}
+
+\subsection{Reverse-Kahn \texttt{oFIB} Waves: Updating Outward From Each Sink}
+Classic \code{oFIB} (Fran\c{c}ois \& Bonaventure, 2007) solved this for single-table shortest-path trees, and our Theorem~3.1 generalizes it to \emph{arbitrary multipath \code{Spray} $\to$ \code{Point} DAGs} using the exact reverse-Kahn rank $\mathrm{rank}_{\mathrm{new}}(u, t)$ already computed by our verifier (Figure~\ref{fig:waves}):
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Wave~0 (\spTable{} pre-shrink):} Restrict hop-1 \spTable{} entries to surviving/non-draining $D_{\mathrm{old}} \cap D_{\mathrm{new}}$ neighbors so hosts stop spraying toward dead or draining subtrees before transit moves.
+  \item \textbf{Waves $k = 1, 2, \dots, R_{\max}$ (\ptTable{} shells):} In Wave~$k$, update all \ptTable{} entries across the entire network that have $\mathrm{rank}_{\mathrm{new}}(u, t) = k$ (in parallel, in any order within the wave!).
+  \item \textbf{Final Wave:} Open newly restored links in \spTable{} and garbage-collect old groups.
+\end{enumerate}
+
+\paragraph{Why a loop can never form mid-wave (in two sentences)}
+At any instant during Wave~$k$, let $U$ be the set of switches already updated for destination $t$. Because every arrow out of a rank-$k$ switch in $D_{\mathrm{new}}$ points to a switch of $\mathrm{rank}_{\mathrm{new}} < k$ (already in $U$), \textbf{once a packet enters $U$, it can never leave $U$}, and its $\mathrm{rank}_{\mathrm{new}}$ strictly drops on every hop; before it enters $U$, it follows surviving $D_{\mathrm{old}}$ edges where $\mathrm{rank}_{\mathrm{old}}$ strictly drops on every hop. For planned maintenance drains or live DAG swaps (where no cable was unexpectedly severed), every switch retains a live exit at every microsecond: \textbf{zero transient loops and zero packet drops (``hitless'')}.
+
+\section{Real Hardware Realization: Linux, VPP, and SONiC \texttt{802.1Q} VRFs}
+\label{sec:sonic}
+
+How do you implement ``host ports look up \spTable{}, fabric ports look up \ptTable{}'' on real operating systems and merchant-silicon switches without custom chips?
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Unmodified Linux Kernel (\code{spraypoint-linux}):} Linux policy routing natively binds incoming interfaces (\code{iif}) to separate kernel routing tables:
+  \begin{verbatim}
+  ip rule add pref 100 iif host0    lookup 10000   # SPRAY_TABLE
+  ip rule add pref 101 iif fab_eth1 lookup 10001   # POINTING_TABLE
+  \end{verbatim}
+  Both tables reference standalone Netlink \code{RTM\_NEWNEXTHOP} WCMP groups (with L4 hashing enabled via \code{fib\_multipath\_hash\_policy=1}).
+  \item \textbf{FD.io VPP / DPDK (\code{spraypoint-vpp}):} Kernel-bypass DPDK binds each NIC directly to VPP IPv4 FIB table \code{10000} (host NICs) or \code{10001} (fabric NICs).
+  \item \textbf{Commodity SONiC Switch ASICs (NVIDIA Spectrum-2, Broadcom Trident3):}
+    \begin{itemize}
+      \item \emph{What is a VRF?} On an enterprise/datacenter switch running SONiC, a \textbf{Virtual Routing and Forwarding (VRF)} instance is simply a separate, isolated L3 FIB table inside the ASIC (normally used to isolate multi-tenant networks, while leaving production ports untouched in the \code{default} VRF!).
+      \item \emph{The cross-VRF WCMP quirk \& our asymmetric \code{802.1Q} VLAN bypass:} On each switch $A$, we create \code{Vrf\_A\_spray} and \code{Vrf\_A\_point}. While SONiC's Switch Abstraction Interface (SAI) supports weighted hardware nexthop groups \emph{within} a VRF, several SONiC builds reject weighted ECMP when leaking routes \emph{across} two VRFs inside the same switch.
+      \item Instead of crossing VRFs inside switch $A$, we flip the 1-bit context \textbf{on the wire using standard \code{802.1Q} VLAN tags}! On physical fiber $(A, B)$, configure three tagged subinterfaces:
+      \begin{itemize}
+        \item \textbf{VLAN \code{.10} ($A\text{-Spray} \to B\text{-Point}$):} bound to \code{Vrf\_A\_spray} on $A$ and \code{Vrf\_B\_point} on $B$!
+        \item \textbf{VLAN \code{.11} ($B\text{-Spray} \to A\text{-Point}$):} bound to \code{Vrf\_B\_spray} on $B$ and \code{Vrf\_A\_point} on $A$!
+        \item \textbf{VLAN \code{.20} ($\text{Point} \leftrightarrow \text{Point}$):} bound to \code{Vrf\_A\_point} on $A$ and \code{Vrf\_B\_point} on $B$!
+      \end{itemize}
+      When a hop-1 packet in \code{Vrf\_A\_spray} hashes onto outgoing subinterface \code{Ethernet4.10}, $A$ performs an ordinary \emph{intra-VRF} hardware WCMP lookup and slaps VLAN tag \code{10} onto the Ethernet frame; when $B$ receives tag \code{10} on \code{Ethernet4.10}, $B$'s ASIC automatically classifies the frame straight into \code{Vrf\_B\_point}---executing the 1-bit transition at 25/100/400\,GbE line rate with zero TCAM policy rules!
+    \end{itemize}
+\end{enumerate}
+
+\section*{Where Everything Connects in the Repository}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{6-Page HotNets Paper:} \code{paper/body.tex} (built via \code{.\#paper-hotnets}).
+  \item \textbf{Companion Optimization Primer (\code{Chernoff-MM}):} \code{paper/chernoff-primer.tex} (built via \code{.\#paper-chernoff-primer}).
+  \item \textbf{Executable Proofs \& Calculators:} \code{haskell/SprayPoint/Kernel.hs} (1-bit \code{-XSafe} GADT boundary), \code{lean/SpraypointProofs/ContextSafety.lean} (steady-state + reverse-Kahn \code{oFIB} wave theorems), \code{lean/SpraypointProofs/WcmpTopology.lean} (exact integer Google WCMP collapse + valley isolation), and \code{crates/spraypoint-core/src/routing.rs} + \code{reconcile.rs}.
+\end{itemize}
+
+\end{document}

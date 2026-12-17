@@ -155,6 +155,7 @@
         paper-hotnets = mkPaper "hotnets-anon" "hotnets";
         paper-preprint = mkPaper "preprint" "preprint";
         paper-chernoff-primer = mkPaper "chernoff-mm-primer" "chernoff-primer";
+        paper-routing-primer = mkPaper "routing-primer" "routing-primer";
       in
       {
         packages = {
@@ -185,6 +186,7 @@
             paper-hotnets
             paper-preprint
             paper-chernoff-primer
+            paper-routing-primer
             ;
           spraypointd = spraypoint-sim;
           spraypoint-experiments = pkgs.writeShellApplication {
@@ -3071,6 +3073,7 @@
             paper-hotnets
             paper-preprint
             paper-chernoff-primer
+            paper-routing-primer
             ;
           regime =
             pkgs.runCommand "spraypoint-regime"
