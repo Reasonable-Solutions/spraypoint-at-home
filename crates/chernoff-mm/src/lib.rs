@@ -18,12 +18,19 @@
 //! E[max_j L_j] <= min_{theta > 0} (1 / theta) * log( sum_j exp(Lambda_j(x; theta)) )
 //! ```
 //!
-//! Linearizing the strictly concave `Lambda_j(x; theta) / theta` at the current iterate
-//! yields a tight global affine majorizer, turning each step into a single small LP.
-//! Optimizing `theta` directly eliminates workload-dependent variance weights (`mu + k * sigma`),
-//! leaving only the fixed non-convex solver schedule (`ChernoffConfig`) over a 2-counter
-//! `(sum_d, sum_d2)` telemetry sketch (`d_eff = sum_d2 / sum_d`, `n_eff = sum_d^2 / sum_d2`)
-//! with zero external solver dependencies.
+//! Linearizing each strictly concave `g_j(x; theta) = Lambda_j(x; theta) / theta` at
+//! `x^{(t)}` yields a global affine upper bound `g_hat_j(x) >= g_j(x; theta)`. Because
+//! `LogSumExp` of affines is still convex rather than linear, each MM step also bounds/linearizes
+//! the outer `LogSumExp`—minimizing `(1 - eps) * max_j g_hat_j(x) + eps * sum_j w_j * g_hat_j(x)`
+//! (`w_j` proportional to `exp(Lambda_j(x^{(t)}))`, `eps = 0` on bipartite pools and `0.05` on
+//! multi-hop DAGs) in one small sparse LP, followed by damped line search on the exact `LogSumExp`
+//! objective `B(x)`. When exact item sizes `{d_{ir}}` are unknown (`solve_bipartite_sketch` /
+//! `solve_dag_sketch`), replacing `{d_{ir}}` with a 2-counter `(sum_d, sum_d2)` moment sketch
+//! (`d_eff = sum_d2 / sum_d`, `n_eff = sum_d^2 / sum_d2`) yields a two-moment CGF surrogate
+//! matching first and second cumulants (without claiming an MGF upper bound over arbitrary third+
+//! moments). On destination-rooted state DAGs (`DagProblem`), per-source ingress states (e.g.
+//! hop-1 `SPRAY_TABLE`) can transition into shared per-destination transit states (`POINTING_TABLE`),
+//! ensuring solutions are directly realizable in destination-based switch FIBs.
 
 pub mod lp;
 

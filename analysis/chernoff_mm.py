@@ -6,10 +6,15 @@ HiGHS-backed Python companion library to `crates/chernoff-mm` for:
   3. Two-counter `(sum_d, sum_d2)` telemetry sketches (`FlowSketch`)
 
 Mathematical core:
-  Lambda_j(x; theta) = sum_{i,r} log(1 - x_{ij} + x_{ij} * exp(theta * d_{ir} * c_{ij}))
-is strictly concave in x for every theta > 0 and yields the provable upper bound
-  E[max_j L_j(x)] <= min_{theta > 0} (1/theta) * log(sum_j exp(Lambda_j(x; theta))).
-Linearizing Lambda_j(x; theta)/theta yields a tight affine majorizer (1 tiny LP/step).
+  For known item sizes `{d_{ir}}`,
+    Lambda_j(x; theta) = sum_{i,r} log(1 - x_{ij} + x_{ij} * exp(theta * d_{ir} * c_{ij}))
+  is strictly concave in x for every theta > 0 and yields the provable upper bound
+    E[max_j L_j(x)] <= min_{theta > 0} (1/theta) * log(sum_j exp(Lambda_j(x; theta))).
+  Substituting `FlowSketch(sum_d, sum_d2)` (`d_eff = sum_d2 / sum_d`, `n_eff = sum_d^2 / sum_d2`)
+  defines the corresponding two-moment CGF surrogate matching 1st and 2nd cumulants.
+  Each MM step linearizes `g_j = Lambda_j / theta` into `g_hat_j(x)` and solves the outer
+  max-envelope LP (`min_x max_j g_hat_j(x)`), followed by damped line search on the exact
+  LogSumExp objective `B(x)`.
 """
 
 from collections import Counter, defaultdict
